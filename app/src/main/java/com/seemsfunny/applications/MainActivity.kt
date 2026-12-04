@@ -1,11 +1,12 @@
 package com.seemsfunny.applications
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,24 +53,52 @@ private val appEntries = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private var incomingPairCode by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        incomingPairCode = extractPairCode(intent)
         setContent {
             MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color(0xFF071426)
                 ) {
-                    ApplicationsHome()
+                    ApplicationsHome(
+                        pairCode = incomingPairCode,
+                        onPairCodeHandled = { incomingPairCode = null }
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingPairCode = extractPairCode(intent)
+    }
+
+    private fun extractPairCode(intent: Intent?): String? {
+        val uri: Uri = intent?.data ?: return null
+        if (uri.scheme != "seemsfunnyactivity" || uri.host != "connect") return null
+        return uri.getQueryParameter("code")
+            ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+    }
 }
 
 @Composable
-private fun ApplicationsHome() {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+private fun ApplicationsHome(
+    pairCode: String?,
+    onPairCodeHandled: () -> Unit
+) {
+    var selected by rememberSaveable {
+        mutableStateOf(if (pairCode != null) "activity" else null)
+    }
+
+    LaunchedEffect(pairCode) {
+        if (pairCode != null) selected = "activity"
+    }
 
     if (selected == null) {
         Column(
@@ -127,7 +157,11 @@ private fun ApplicationsHome() {
             }
         }
     } else if (selected == "activity") {
-        ActivityFeatureScreen(onBack = { selected = null })
+        ActivityFeatureScreen(
+            onBack = { selected = null },
+            pairCode = pairCode,
+            onPairCodeHandled = onPairCodeHandled
+        )
     } else {
         val entry = appEntries.first { it.id == selected }
         Column(
