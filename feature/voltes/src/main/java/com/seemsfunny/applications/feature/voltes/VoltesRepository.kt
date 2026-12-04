@@ -20,6 +20,7 @@ data class VoltesRide(
     val title: String,
     val date: String,
     val time: String,
+    val timePeriod: String,
     val place: String,
     val done: Boolean,
     val distanceKm: Double,
@@ -32,7 +33,8 @@ data class VoltesRide(
     val attendees: List<String> = emptyList(),
     val temperature: Double? = null,
     val wind: Double? = null,
-    val rain: Double? = null
+    val rain: Double? = null,
+    val publicForecastMinutes: Int? = null
 )
 
 data class VoltesPublicMember(
@@ -192,6 +194,7 @@ object VoltesRepository {
                 title = item.optString("title").ifBlank { "Ποδηλατική βόλτα" },
                 date = item.optString("date"),
                 time = item.optString("time"),
+                timePeriod = item.optString("timePeriod"),
                 place = item.optString("place"),
                 done = item.optBoolean("done"),
                 distanceKm = item.optDouble("km", 0.0),
@@ -205,7 +208,8 @@ object VoltesRepository {
                 attendees = item.optJSONArray("attendees")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 temperature = item.optJSONObject("weather")?.let { if (it.has("temperature")) it.optDouble("temperature") else null },
                 wind = item.optJSONObject("weather")?.let { if (it.has("wind")) it.optDouble("wind") else null },
-                rain = item.optJSONObject("weather")?.let { if (it.has("rain")) it.optDouble("rain") else null }
+                rain = item.optJSONObject("weather")?.let { if (it.has("rain")) it.optDouble("rain") else null },
+                publicForecastMinutes = if (item.isNull("publicForecastMinutes")) null else item.optInt("publicForecastMinutes")
             )
         }
         val publicMembersJson = result.optJSONArray("publicMembers") ?: JSONArray()
