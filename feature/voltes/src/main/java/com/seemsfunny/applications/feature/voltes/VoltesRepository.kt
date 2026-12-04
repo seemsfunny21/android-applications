@@ -50,6 +50,30 @@ data class VoltesState(
 
 data class VoltesMember(val name: String)
 
+data class VoltesBike(
+    val id: String,
+    val name: String,
+    val isDefault: Boolean,
+    val odometerKm: Double,
+    val details: JSONObject
+)
+
+data class VoltesService(
+    val id: String,
+    val bikeId: String,
+    val date: String,
+    val work: String,
+    val km: Double?,
+    val notes: String
+)
+
+data class VoltesBikeState(
+    val bikes: List<VoltesBike>,
+    val services: List<VoltesService>,
+    val memberKm: Double
+)
+
+
 object VoltesRepository {
     private const val BASE = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/"
     private const val PREFS = "voltes-native-secure"
@@ -228,6 +252,82 @@ object VoltesRepository {
             )
         } finally {
             clearMemberToken(context)
+        }
+    }
+
+
+    fun loadBikeState(context: Context, memberName: String): VoltesBikeState {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό σου προφίλ.")
+        val payload = JSONObject()
+            .put("action", "state")
+            .put("memberToken", token)
+            .put("memberName", memberName)
+        val result = postBike(payload)
+        val bikesJson = result.optJSONArray("bikes") ?: JSONArray()
+        val bikes = (0 until bikesJson.length()).mapNotNull { i ->
+            val item = bikesJson.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            if (id.isBlank()) null else VoltesBike(
+                id = id,
+                name = item.optString("name"),
+                isDefault = item.optBoolean("is_default"),
+                odometerKm = item.optDouble("odometer_km", 0.0),
+                details = item.optJSONObject("bike_details") ?: JSONObject()
+            )
+        }
+        val servicesJson = result.optJSONArray("services") ?: JSONArray()
+        val services = (0 until servicesJson.length()).mapNotNull { i ->
+            val item = servicesJson.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            if (id.isBlank()) null else VoltesService(
+                id = id,
+                bikeId = item.optString("bike_id"),
+                date = item.optString("service_date"),
+                work = item.optString("work"),
+                km = if (item.isNull("km")) null else item.optDouble("km"),
+                notes = item.optString("notes")
+            )
+        }
+        return VoltesBikeState(bikes, services, result.optDouble("memberKm", 0.0))
+    }
+
+    fun bikeAction(context: Context, memberName: String, action: String, fields: JSONObject): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό σου προφίλ.")
+        val payload = JSONObject()
+            .put("action", action)
+            .put("memberToken", token)
+            .put("memberName", memberName)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            payload.put(key, fields.get(key))
+        }
+        return postBike(payload)
+    }
+
+    private fun postBike(payload: JSONObject): JSONObject {
+        val connection = (URL(BASE + "bike-services").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Cache-Control", "no-store")
+        }
+        try {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (code !in 200..299 || result.has("error") || (result.has("ok") && !result.optBoolean("ok"))) {
+                throw IllegalStateException(result.optString("error").ifBlank { "Σφάλμα επικοινωνίας ($code)." })
+            }
+            return result
+        } finally {
+            connection.disconnect()
         }
     }
 
