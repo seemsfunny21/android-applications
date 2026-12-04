@@ -99,17 +99,25 @@ class MainActivity : ComponentActivity() {
     val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() }); c.disconnect()
     val tag = j.optString("tag_name")
     val assets = j.getJSONArray("assets")
-    var apkUrl: String? = null; var digest: String? = null
+    var apkUrl: String? = null
+    var checksumUrl: String? = null
     for (i in 0 until assets.length()) {
      val a=assets.getJSONObject(i)
-     if (a.optString("name")=="app-release.apk") {
-      apkUrl=a.optString("browser_download_url")
-      digest=a.optString("digest").removePrefix("sha256:")
-     }
+     if (a.optString("name")=="app-release.apk") apkUrl=a.optString("browser_download_url")
+     if (a.optString("name")=="app-release.apk.sha256") checksumUrl=a.optString("browser_download_url")
     }
-    if (apkUrl!=null && digest?.matches(Regex("^[a-fA-F0-9]{64}$"))==true &&
-     isNewerVersion(tag.removePrefix("v").substringBefore("-"),BuildConfig.VERSION_NAME.substringBefore("-"))) {
-      val info=ReleaseInfo(tag,apkUrl!!,digest!!.lowercase())
+    if (apkUrl!=null && checksumUrl!=null &&
+     isNewerVersion(tag.removePrefix("v").substringBefore("-"),(packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0").substringBefore("-"))) {
+      val checksumConnection=(URL(checksumUrl!!).openConnection() as HttpURLConnection).apply {
+       connectTimeout=15000
+       readTimeout=15000
+       setRequestProperty("User-Agent","SeemsFunny-Android-Updater")
+      }
+      val checksumText=checksumConnection.inputStream.bufferedReader().use { it.readText() }
+      checksumConnection.disconnect()
+      val digest=checksumText.trim().substringBefore(" ").lowercase()
+      if (!digest.matches(Regex("^[a-f0-9]{64}$"))) throw IllegalStateException("Invalid release checksum")
+      val info=ReleaseInfo(tag,apkUrl!!,digest)
       mainHandler.post { availableRelease=info }
     }
    } catch (_: Exception) { /* Offline or no published update: no interruption. */ }
