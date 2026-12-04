@@ -39,7 +39,8 @@ data class VoltesPublicMember(
     val name: String,
     val activityCount: Int,
     val activityTotal: Int,
-    val activityKm: Double
+    val activityKm: Double,
+    val avatarDataUrl: String? = null
 )
 
 data class VoltesState(
@@ -48,7 +49,7 @@ data class VoltesState(
     val publicMembers: List<VoltesPublicMember>
 )
 
-data class VoltesMember(val name: String)
+data class VoltesMember(val name: String, val avatarDataUrl: String? = null)
 
 data class VoltesBike(
     val id: String,
@@ -215,7 +216,8 @@ object VoltesRepository {
                 name = name,
                 activityCount = p.optInt("activityCount"),
                 activityTotal = p.optInt("activityTotal"),
-                activityKm = p.optDouble("activityKm")
+                activityKm = p.optDouble("activityKm"),
+                avatarDataUrl = p.optString("avatar_data_url").takeIf { it.startsWith("data:image/jpeg;base64,") }
             )
         }
         return VoltesState(rides, result.optInt("members"), publicMembers)
@@ -247,8 +249,9 @@ object VoltesRepository {
         val token = memberToken(context) ?: return null
         return try {
             val result = post("member-accounts", JSONObject().put("action", "session").put("memberToken", token))
-            result.optJSONObject("member")?.optString("name")
-                ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+            result.optJSONObject("member")?.let { m ->
+                m.optString("name").takeIf { it.isNotBlank() }?.let { VoltesMember(it, m.optString("avatar_data_url").takeIf { v -> v.startsWith("data:image/jpeg;base64,") }) }
+            }
         } catch (_: Exception) {
             clearMemberToken(context)
             null
