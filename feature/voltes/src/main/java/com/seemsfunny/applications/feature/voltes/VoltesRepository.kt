@@ -1,0 +1,215 @@
+package com.seemsfunny.applications.feature.voltes
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyGenerator
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+data class VoltesRide(
+    val id: String,
+    val title: String,
+    val date: String,
+    val time: String,
+    val place: String,
+    val done: Boolean,
+    val distanceKm: Double,
+    val estimateKm: Double,
+    val participants: Int
+)
+
+data class VoltesState(
+    val rides: List<VoltesRide>,
+    val memberCount: Int
+)
+
+data class VoltesMember(val name: String)
+
+object VoltesRepository {
+    private const val BASE = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/"
+    private const val PREFS = "voltes-native-secure"
+    private const val TOKEN = "member-token"
+    private const val KEY_ALIAS = "seemsfunny.voltes.member.v1"
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun saveSecret(context: Context, name: String, value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(name, packed).commit())
+    }
+
+    private fun readSecret(context: Context, name: String): String? {
+        val packed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(name, null) ?: return null
+        return try {
+            val parts = packed.split(":", limit = 2)
+            require(parts.size == 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                key(),
+                GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP))
+            )
+            String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clearSecret(context, name)
+            null
+        }
+    }
+
+    private fun clearSecret(context: Context, name: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).apply()
+    }
+
+    fun memberToken(context: Context): String? = readSecret(context, TOKEN)
+    private fun saveMemberToken(context: Context, token: String) = saveSecret(context, TOKEN, token)
+    fun clearMemberToken(context: Context) = clearSecret(context, TOKEN)
+
+    private fun post(path: String, payload: JSONObject): JSONObject {
+        val connection = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Cache-Control", "no-store")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(payload.toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (code !in 200..299 || result.has("error") || result.optBoolean("ok") == false) {
+                throw IllegalStateException(result.optString("error").ifBlank { "Σφάλμα επικοινωνίας ($code)." })
+            }
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun loadState(): VoltesState {
+        val payload = JSONObject()
+            .put("action", "state")
+            .put("signupTokens", JSONObject())
+        val result = post("rapid-responder", payload)
+        val ridesJson = result.optJSONArray("rides") ?: JSONArray()
+        val rides = (0 until ridesJson.length()).mapNotNull { index ->
+            val item = ridesJson.optJSONObject(index) ?: return@mapNotNull null
+            VoltesRide(
+                id = item.optString("id"),
+                title = item.optString("title").ifBlank { "Ποδηλατική βόλτα" },
+                date = item.optString("date"),
+                time = item.optString("time"),
+                place = item.optString("place"),
+                done = item.optBoolean("done"),
+                distanceKm = item.optDouble("km", 0.0),
+                estimateKm = item.optDouble("estimate", 0.0),
+                participants = if (item.has("attendeeCount")) item.optInt("attendeeCount")
+                    else item.optInt("signupCount")
+            )
+        }
+        return VoltesState(rides, result.optInt("members"))
+    }
+
+    fun login(context: Context, name: String, password: String, newPassword: String? = null): JSONObject {
+        val payload = JSONObject()
+            .put("action", "login")
+            .put("name", name)
+            .put("password", password)
+        if (newPassword != null) payload.put("newPassword", newPassword)
+        val result = post("member-accounts", payload)
+        result.optString("memberToken").takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+            ?.let { saveMemberToken(context, it) }
+        return result
+    }
+
+    fun register(context: Context, name: String, password: String): JSONObject {
+        val result = post(
+            "member-accounts",
+            JSONObject().put("action", "register").put("name", name).put("password", password)
+        )
+        result.optString("memberToken").takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+            ?.let { saveMemberToken(context, it) }
+        return result
+    }
+
+    fun restoreSession(context: Context): VoltesMember? {
+        val token = memberToken(context) ?: return null
+        return try {
+            val result = post("member-accounts", JSONObject().put("action", "session").put("memberToken", token))
+            result.optJSONObject("member")?.optString("name")
+                ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+        } catch (_: Exception) {
+            clearMemberToken(context)
+            null
+        }
+    }
+
+    fun logout(context: Context) {
+        val token = memberToken(context)
+        try {
+            if (token != null) post(
+                "member-accounts",
+                JSONObject().put("action", "logout").put("memberToken", token)
+            )
+        } finally {
+            clearMemberToken(context)
+        }
+    }
+
+    fun signup(context: Context, rideId: String, name: String) {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό σου προφίλ για να δηλώσεις συμμετοχή.")
+        val cancelToken = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            .joinToString("") { "%02x".format(it) }
+        post(
+            "rapid-responder",
+            JSONObject().put("action", "signup").put("id", rideId)
+                .put("name", name).put("memberToken", token).put("cancelToken", cancelToken)
+        )
+        saveSecret(context, "signup-$rideId", cancelToken)
+    }
+
+    fun cancelSignup(context: Context, rideId: String) {
+        val cancelToken = readSecret(context, "signup-$rideId")
+            ?: throw IllegalStateException("Δεν βρέθηκε τοπικό κλειδί ακύρωσης σε αυτή τη συσκευή.")
+        post(
+            "rapid-responder",
+            JSONObject().put("action", "cancelSignup").put("id", rideId)
+                .put("cancelToken", cancelToken)
+        )
+        clearSecret(context, "signup-$rideId")
+    }
+}
