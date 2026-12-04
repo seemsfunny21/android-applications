@@ -57,6 +57,7 @@ fun ActivityFeatureScreen(
     var permissionGranted by remember { mutableStateOf(false) }
     var allPermissionsGranted by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
+    var autoSyncStarted by remember { mutableStateOf(false) }
     var backgroundEnabled by remember { mutableStateOf(false) }
     var historyRecords by remember { mutableLongStateOf(0L) }
     var steps by remember { mutableLongStateOf(0L) }
@@ -136,7 +137,8 @@ fun ActivityFeatureScreen(
     // Refresh the last seven days whenever the Activity screen opens with
     // both the Health Connect permission and a linked cycling profile.
     LaunchedEffect(connected, permissionGranted) {
-        if (connected && permissionGranted && !loading) {
+        if (connected && permissionGranted && !autoSyncStarted) {
+            autoSyncStarted = true
             loading = true
             message = "Αυτόματος συγχρονισμός κατά το άνοιγμα της Δραστηριότητας…"
             try {
@@ -274,9 +276,11 @@ fun ActivityFeatureScreen(
             try {
                 withContext(Dispatchers.IO) { ActivityCloud.logout(context) }
                 connected = false
+                autoSyncStarted = false
                 message = "Αποσυνδέθηκε το προφίλ της Ποδηλασίας από αυτή τη συσκευή."
             } catch (error: Exception) {
                 connected = false
+                autoSyncStarted = false
                 withContext(Dispatchers.IO) { ActivityCloud.clearToken(context) }
                 message = error.message ?: "Το τοπικό token διαγράφηκε."
             } finally {
