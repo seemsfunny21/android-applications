@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -16,16 +18,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val bg = Color(0xFF071426)
-private val panel = Color(0xFF102844)
-private val accent = Color(0xFF65C7B5)
-private val muted = Color(0xFF9FB4CC)
+private val bg = Color(0xFF0B0F0D)
+private val panel = Color(0xFF19251D)
+private val panelAlt = Color(0xFF19271F)
+private val accent = Color(0xFF4CAF50)
+private val muted = Color(0xFFB3BBB6)
+private val white = Color(0xFFF1F3F2)
 
 @Composable
 fun VoltesFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf(VoltesState(emptyList(), 0)) }
+    var state by remember { mutableStateOf(VoltesState(emptyList(), 0, emptyList())) }
     var member by remember { mutableStateOf<VoltesMember?>(null) }
     var tab by remember { mutableStateOf("rides") }
     var loading by remember { mutableStateOf(false) }
@@ -39,7 +43,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var newPassword by remember { mutableStateOf("") }
     var confirmNew by remember { mutableStateOf("") }
 
-    suspend fun refresh() { state = withContext(Dispatchers.IO) { VoltesRepository.loadState() } }
+    suspend fun refresh() {
+        state = withContext(Dispatchers.IO) { VoltesRepository.loadState(context) }
+    }
 
     LaunchedEffect(Unit) {
         loading = true
@@ -47,171 +53,274 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
             member = withContext(Dispatchers.IO) { VoltesRepository.restoreSession(context) }
             refresh()
             message = "Τα δεδομένα της ομάδας ενημερώθηκαν."
-        } catch (e: Exception) { message = e.message ?: "Δεν ήταν δυνατή η φόρτωση." }
-        finally { loading = false }
+        } catch (e: Exception) {
+            message = e.message ?: "Δεν ήταν δυνατή η φόρτωση."
+        } finally {
+            loading = false
+        }
+    }
+
+    fun runRefresh() {
+        scope.launch {
+            loading = true
+            try {
+                refresh()
+                message = "Η λίστα ανανεώθηκε."
+            } catch (e: Exception) {
+                message = e.message ?: "Αποτυχία ανανέωσης."
+            } finally {
+                loading = false
+            }
+        }
     }
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = bg) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = onBack) { Text("‹ Εφαρμογές", color = accent) }
-                    TextButton(enabled = !loading, onClick = {
-                        scope.launch {
-                            loading = true
-                            try { refresh(); message = "Η λίστα ανανεώθηκε." }
-                            catch (e: Exception) { message = e.message ?: "Αποτυχία ανανέωσης." }
-                            finally { loading = false }
-                        }
-                    }) { Text("Ανανέωση", color = accent) }
+                    TextButton(enabled = !loading, onClick = { runRefresh() }) { Text("↻ Ανανέωση", color = accent) }
                 }
-                Text("Ποδηλασία στα Ιωάννινα", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Η παρέα μας, οι διαδρομές μας", color = muted, fontSize = 13.sp)
+                Text("Ποδηλασία στα Ιωάννινα", color = white, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Η παρέα μας, οι διαδρομές μας", color = muted, fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "profile" to "Προφίλ").forEach { (key, label) ->
-                        Button(onClick = { tab = key }, colors = ButtonDefaults.buttonColors(
-                            containerColor = if (tab == key) accent else panel,
-                            contentColor = if (tab == key) bg else Color.White
-                        )) { Text(label, fontSize = 12.sp) }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "profile" to "Προφίλ").forEach { (key, label) ->
+                        FilterChip(
+                            selected = tab == key,
+                            onClick = { tab = key },
+                            label = { Text(label, fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent,
+                                selectedLabelColor = Color(0xFF07140A),
+                                containerColor = panel,
+                                labelColor = white
+                            )
+                        )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
-                Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
+                if (loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
+                }
+                if (message.isNotBlank()) {
+                    Text(message, color = muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
+                }
 
                 when (tab) {
                     "profile" -> {
                         if (member != null) {
-                            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Το προφίλ σου", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                    Text(member!!.name, color = accent, fontSize = 18.sp)
-                                    Text("Η συνεδρία αποθηκεύεται κρυπτογραφημένα στη συσκευή.", color = muted, fontSize = 12.sp)
-                                    Button(enabled = !loading, onClick = {
-                                        scope.launch {
-                                            loading = true
-                                            try {
-                                                withContext(Dispatchers.IO) { VoltesRepository.logout(context) }
-                                                member = null; message = "Αποσυνδέθηκες."
-                                            } catch (e: Exception) { message = e.message ?: "Η αποσύνδεση απέτυχε." }
-                                            finally { loading = false }
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 24.dp)
+                            ) {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Text("Το προφίλ μου", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                            Text(member!!.name, color = accent, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Σύνδεση με τον υπάρχοντα λογαριασμό της ομάδας.", color = muted, fontSize = 12.sp)
+                                            Button(
+                                                enabled = !loading,
+                                                onClick = {
+                                                    scope.launch {
+                                                        loading = true
+                                                        try {
+                                                            withContext(Dispatchers.IO) { VoltesRepository.logout(context) }
+                                                            member = null
+                                                            message = "Αποσυνδέθηκες."
+                                                        } catch (e: Exception) {
+                                                            message = e.message ?: "Η αποσύνδεση απέτυχε."
+                                                        } finally { loading = false }
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55302D), contentColor = white)
+                                            ) { Text("Αποσύνδεση") }
                                         }
-                                    }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94A55))) { Text("Αποσύνδεση") }
+                                    }
+                                }
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("Τα στοιχεία μου", color = white, fontWeight = FontWeight.Bold)
+                                            Text("Συμμετοχές: ${state.publicMembers.find { it.name == member!!.name }?.activityCount ?: 0}", color = muted)
+                                            Text("Χιλιόμετρα ομάδας: ${state.publicMembers.find { it.name == member!!.name }?.activityKm?.let { "%.1f".format(it) } ?: "0"} km", color = muted)
+                                            Text("Η ενότητα ποδηλάτου και service θα συνδεθεί στο επόμενο στάδιο με το bike-services API.", color = muted, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
                         } else if (bootstrapName != null) {
-                            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("Ορισμός προσωπικού κωδικού", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Text("Αρχικός λογαριασμός: $bootstrapName", color = muted)
-                                    VoltesField("Αρχικός κωδικός", bootstrapPassword, { bootstrapPassword = it }, true)
-                                    VoltesField("Νέος κωδικός", newPassword, { newPassword = it }, true)
-                                    VoltesField("Επιβεβαίωση", confirmNew, { confirmNew = it }, true)
-                                    Button(enabled = !loading, onClick = {
-                                        scope.launch {
-                                            if (!validCredential(newPassword) || newPassword != confirmNew) {
-                                                message = "Ο νέος κωδικός πρέπει να είναι PIN 4–8 ψηφίων ή κωδικός 5–15 χαρακτήρων."
-                                                return@launch
-                                            }
-                                            loading = true
-                                            try {
-                                                val result = withContext(Dispatchers.IO) {
-                                                    VoltesRepository.login(context, bootstrapName!!, bootstrapPassword, newPassword)
+                            LazyColumn {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Text("Ορισμός προσωπικού κωδικού", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text("Αρχικός λογαριασμός: $bootstrapName", color = muted)
+                                            VoltesField("Αρχικός κωδικός", bootstrapPassword, { bootstrapPassword = it }, true)
+                                            VoltesField("Νέος κωδικός", newPassword, { newPassword = it }, true)
+                                            VoltesField("Επιβεβαίωση", confirmNew, { confirmNew = it }, true)
+                                            Button(enabled = !loading, onClick = {
+                                                scope.launch {
+                                                    if (!validCredential(newPassword) || newPassword != confirmNew) {
+                                                        message = "Ο νέος κωδικός πρέπει να είναι PIN 4–8 ψηφίων ή κωδικός 5–15 χαρακτήρων."
+                                                        return@launch
+                                                    }
+                                                    loading = true
+                                                    try {
+                                                        val result = withContext(Dispatchers.IO) {
+                                                            VoltesRepository.login(context, bootstrapName!!, bootstrapPassword, newPassword)
+                                                        }
+                                                        member = result.optJSONObject("member")?.optString("name")
+                                                            ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+                                                        bootstrapName = null
+                                                        bootstrapPassword = ""
+                                                        newPassword = ""
+                                                        confirmNew = ""
+                                                        refresh()
+                                                        message = "Ο προσωπικός κωδικός αποθηκεύτηκε."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η αλλαγή απέτυχε."
+                                                    } finally { loading = false }
                                                 }
-                                                member = result.optJSONObject("member")?.optString("name")
-                                                    ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
-                                                bootstrapName = null; bootstrapPassword = ""; newPassword = ""; confirmNew = ""
-                                                refresh(); message = "Ο προσωπικός κωδικός αποθηκεύτηκε."
-                                            } catch (e: Exception) { message = e.message ?: "Η αλλαγή απέτυχε." }
-                                            finally { loading = false }
+                                            }) { Text("Αποθήκευση") }
                                         }
-                                    }) { Text("Αποθήκευση") }
+                                    }
                                 }
                             }
                         } else {
-                            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text(if (register) "Νέα εγγραφή μέλους" else "Σύνδεση μέλους", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                    Text("Χρησιμοποίησε το υπάρχον προφίλ της ομάδας. Δεν απαιτείται email.", color = muted, fontSize = 12.sp)
-                                    VoltesField("Όνομα ή ψευδώνυμο", name, { name = it })
-                                    VoltesField("PIN ή προσωπικός κωδικός", password, { password = it }, true)
-                                    if (register) VoltesField("Επιβεβαίωση κωδικού", confirm, { confirm = it }, true)
-                                    Button(enabled = !loading, onClick = {
-                                        scope.launch {
-                                            val clean = name.trim()
-                                            val nameOkay = clean.length in 2..70 && (!register || clean.split(Regex("\\s+")).size >= 2)
-                                            val passwordOkay = if (register) validCredential(password) && password == confirm else password.length in 4..64
-                                            if (!nameOkay || !passwordOkay) {
-                                                message = "Έλεγξε το όνομα και τον κωδικό. Για νέα εγγραφή χρειάζεται ονοματεπώνυμο."
-                                                return@launch
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Text(if (register) "Νέα εγγραφή μέλους" else "Σύνδεση μέλους", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                            Text("Χρησιμοποίησε το υπάρχον προφίλ της ομάδας. Δεν απαιτείται email.", color = muted, fontSize = 12.sp)
+                                            VoltesField("Όνομα ή ψευδώνυμο", name, { name = it })
+                                            VoltesField("PIN ή προσωπικός κωδικός", password, { password = it }, true)
+                                            if (register) VoltesField("Επιβεβαίωση κωδικού", confirm, { confirm = it }, true)
+                                            Button(enabled = !loading, onClick = {
+                                                scope.launch {
+                                                    val clean = name.trim()
+                                                    val nameOkay = clean.length in 2..70
+                                                    val passwordOkay = if (register) validCredential(password) && password == confirm else password.length in 4..64
+                                                    if (!nameOkay || !passwordOkay) {
+                                                        message = "Έλεγξε το όνομα και τον κωδικό."
+                                                        return@launch
+                                                    }
+                                                    loading = true
+                                                    try {
+                                                        val result = withContext(Dispatchers.IO) {
+                                                            if (register) VoltesRepository.register(context, clean, password)
+                                                            else VoltesRepository.login(context, clean, password)
+                                                        }
+                                                        if (result.optBoolean("mustChangePassword")) {
+                                                            bootstrapName = clean
+                                                            bootstrapPassword = password
+                                                        } else {
+                                                            member = result.optJSONObject("member")?.optString("name")
+                                                                ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+                                                            refresh()
+                                                            message = if (register) "Το προφίλ δημιουργήθηκε." else "Η σύνδεση ολοκληρώθηκε."
+                                                        }
+                                                        password = ""
+                                                        confirm = ""
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η σύνδεση απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }) { Text(if (register) "Δημιουργία προφίλ" else "Σύνδεση") }
+                                            TextButton(onClick = { register = !register; password = ""; confirm = "" }) {
+                                                Text(if (register) "Έχω ήδη λογαριασμό · Σύνδεση" else "Νέο μέλος · Εγγραφή", color = accent)
                                             }
-                                            loading = true
-                                            try {
-                                                val result = withContext(Dispatchers.IO) {
-                                                    if (register) VoltesRepository.register(context, clean, password)
-                                                    else VoltesRepository.login(context, clean, password)
-                                                }
-                                                if (result.optBoolean("mustChangePassword")) {
-                                                    bootstrapName = clean; bootstrapPassword = password
-                                                } else {
-                                                    member = result.optJSONObject("member")?.optString("name")
-                                                        ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
-                                                    refresh(); message = if (register) "Το προφίλ δημιουργήθηκε." else "Η σύνδεση ολοκληρώθηκε."
-                                                }
-                                                password = ""; confirm = ""
-                                            } catch (e: Exception) { message = e.message ?: "Η σύνδεση απέτυχε." }
-                                            finally { loading = false }
+                                            Text("Τα ήδη καταχωρισμένα μέλη χρειάζονται αρχικό κωδικό από τον Admin.", color = muted, fontSize = 11.sp)
                                         }
-                                    }) { Text(if (register) "Δημιουργία προφίλ" else "Σύνδεση") }
-                                    TextButton(onClick = { register = !register; password = ""; confirm = "" }) {
-                                        Text(if (register) "Έχω ήδη λογαριασμό · Σύνδεση" else "Νέο μέλος · Εγγραφή", color = accent)
                                     }
-                                    Text("Τα ήδη καταχωρισμένα μέλη χρειάζονται αρχικό κωδικό από τον Admin.", color = muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                    "members" -> {
+                        val ordered = state.publicMembers.sortedWith(
+                            compareByDescending<VoltesPublicMember> { it.activityCount }.thenBy { it.name.lowercase() }
+                        )
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                            item {
+                                Text("Μέλη ομάδας", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Κατάταξη βάσει συμμετοχών σε ολοκληρωμένες βόλτες.", color = muted, fontSize = 12.sp)
+                            }
+                            if (ordered.isEmpty()) item {
+                                EmptyCard("Δεν υπάρχουν ακόμη δημόσια στοιχεία μελών.")
+                            }
+                            items(ordered, key = { it.name }) { rider ->
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(rider.name, color = white, fontWeight = FontWeight.SemiBold)
+                                            Text("${rider.activityCount} / ${rider.activityTotal} συμμετοχές", color = muted, fontSize = 12.sp)
+                                        }
+                                        Text("${"%.1f".format(rider.activityKm)} km", color = accent, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
                     }
                     else -> {
+                        val completed = state.rides.filter { it.done }
                         val rides = state.rides.filter { it.done == (tab == "history") }
                             .sortedWith(if (tab == "history") compareByDescending<VoltesRide> { it.date + it.time } else compareBy { it.date + it.time })
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                             item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Metric("Βόλτες", state.rides.count { it.done }.toString())
-                                    Metric("Χιλιόμετρα", state.rides.filter { it.done }.sumOf { it.distanceKm }.toInt().toString())
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Metric("Βόλτες", completed.size.toString())
+                                    Metric("Χιλιόμετρα", completed.sumOf { it.distanceKm }.toInt().toString())
                                     Metric("Μέλη", state.memberCount.toString())
                                 }
                             }
+                            item {
+                                Text(if (tab == "history") "Ιστορικό βόλτας" else "Προγραμματισμένες βόλτες", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            }
                             if (rides.isEmpty()) item {
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                    Text(if (tab == "history") "Δεν υπάρχουν ολοκληρωμένες βόλτες." else "Δεν υπάρχουν προγραμματισμένες βόλτες.", color = muted, modifier = Modifier.padding(16.dp))
-                                }
+                                EmptyCard(if (tab == "history") "Δεν υπάρχουν ολοκληρωμένες βόλτες." else "Δεν υπάρχουν προγραμματισμένες βόλτες.")
                             }
                             items(rides, key = { it.id }) { ride ->
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
-                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Text(ride.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                        Text(listOf(ride.date, ride.time).filter { it.isNotBlank() }.joinToString(" · "), color = accent, fontSize = 13.sp)
-                                        if (ride.place.isNotBlank()) Text("📍 " + ride.place, color = muted, fontSize = 13.sp)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                            Text("🚴 " + (if (ride.done) ride.distanceKm else ride.estimateKm) + " km", color = Color.White)
-                                            Text("👥 " + ride.participants, color = muted)
-                                        }
-                                        if (!ride.done) Button(enabled = !loading && member != null, onClick = {
-                                            scope.launch {
+                                RideCard(
+                                    ride = ride,
+                                    member = member,
+                                    loading = loading,
+                                    onSignup = {
+                                        scope.launch {
+                                            val current = member
+                                            if (current == null) {
+                                                tab = "profile"
+                                                message = "Συνδέσου στο προφίλ σου για να δηλώσεις συμμετοχή."
+                                            } else {
                                                 loading = true
                                                 try {
-                                                    withContext(Dispatchers.IO) { VoltesRepository.signup(context, ride.id, member!!.name) }
-                                                    refresh(); message = "Η συμμετοχή σου δηλώθηκε."
-                                                } catch (e: Exception) { message = e.message ?: "Η δήλωση απέτυχε." }
-                                                finally { loading = false }
+                                                    withContext(Dispatchers.IO) { VoltesRepository.signup(context, ride.id, current.name) }
+                                                    refresh()
+                                                    message = "Η συμμετοχή σου δηλώθηκε."
+                                                } catch (e: Exception) {
+                                                    message = e.message ?: "Η δήλωση απέτυχε."
+                                                } finally { loading = false }
                                             }
-                                        }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) {
-                                            Text(if (member == null) "Συνδέσου από το Προφίλ για συμμετοχή" else "Δήλωση συμμετοχής")
+                                        }
+                                    },
+                                    onCancel = {
+                                        scope.launch {
+                                            loading = true
+                                            try {
+                                                withContext(Dispatchers.IO) { VoltesRepository.cancelSignup(context, ride.id) }
+                                                refresh()
+                                                message = "Η συμμετοχή ακυρώθηκε."
+                                            } catch (e: Exception) {
+                                                message = e.message ?: "Η ακύρωση απέτυχε."
+                                            } finally { loading = false }
                                         }
                                     }
-                                }
+                                )
                             }
                         }
                     }
@@ -222,13 +331,77 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
 }
 
 @Composable
+private fun RideCard(
+    ride: VoltesRide,
+    member: VoltesMember?,
+    loading: Boolean,
+    onSignup: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(ride.title, color = white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("📅 ${ride.date} · ${ride.time}", color = accent, fontSize = 13.sp)
+            if (ride.place.isNotBlank()) Text("📍 Σημείο συνάντησης: ${ride.place}", color = muted, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Text("🚴 ${if (ride.done) ride.distanceKm else ride.estimateKm} km", color = white)
+                Text("👥 ${ride.participants}", color = muted)
+            }
+            if (ride.routePoints.isNotEmpty()) {
+                Text("Διαδρομή", color = white, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(ride.routePoints.joinToString(" → "), color = muted, fontSize = 12.sp)
+            }
+            if (ride.done) {
+                Text(
+                    "Υψομετρική: ${ride.elevationGain?.let { "$it m" } ?: "—"} · Χρόνος κίνησης: ${ride.movingMinutes?.let { "$it λεπτά" } ?: "—"}",
+                    color = muted,
+                    fontSize = 12.sp
+                )
+                if (ride.attendees.isNotEmpty()) Text("Συμμετείχαν: ${ride.attendees.joinToString(", ")}", color = muted, fontSize = 12.sp)
+            } else if (ride.temperature != null || ride.wind != null || ride.rain != null) {
+                Text(
+                    "Καιρός: ${ride.temperature?.let { "%.0f°C".format(it) } ?: "—"} · Άνεμος ${ride.wind?.let { "%.0f km/h".format(it) } ?: "—"} · Βροχή ${ride.rain?.let { "%.0f%%".format(it) } ?: "—"}",
+                    color = muted,
+                    fontSize = 12.sp
+                )
+            }
+            if (!ride.done) {
+                Button(
+                    enabled = !loading && (member != null || !ride.mySignup),
+                    onClick = if (ride.mySignup) onCancel else onSignup,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (ride.mySignup) Color(0xFF55302D) else accent,
+                        contentColor = if (ride.mySignup) white else Color(0xFF07140A)
+                    )
+                ) {
+                    Text(
+                        when {
+                            ride.mySignup -> "Ακύρωση συμμετοχής"
+                            member == null -> "Σύνδεση για συμμετοχή"
+                            else -> "Δήλωση συμμετοχής"
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyCard(label: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+        Text(label, color = muted, modifier = Modifier.fillMaxWidth().padding(18.dp))
+    }
+}
+
+@Composable
 private fun VoltesField(label: String, value: String, change: (String) -> Unit, secret: Boolean = false) {
     OutlinedTextField(
         value = value, onValueChange = change, modifier = Modifier.fillMaxWidth(),
         label = { Text(label) }, singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedTextColor = white, unfocusedTextColor = white,
             focusedLabelColor = accent, unfocusedLabelColor = muted,
             focusedBorderColor = accent, unfocusedBorderColor = muted
         )
@@ -237,8 +410,8 @@ private fun VoltesField(label: String, value: String, change: (String) -> Unit, 
 
 @Composable
 private fun RowScope.Metric(label: String, value: String) {
-    Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = panel)) {
-        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+    Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = panelAlt)) {
+        Column(Modifier.fillMaxWidth().padding(9.dp)) {
             Text(value, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(label, color = muted, fontSize = 10.sp)
         }
