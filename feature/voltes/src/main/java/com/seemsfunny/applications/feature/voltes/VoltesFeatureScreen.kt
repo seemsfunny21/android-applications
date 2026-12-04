@@ -367,7 +367,7 @@ private fun RideCard(
             }
             if (!ride.done) {
                 Button(
-                    enabled = !loading && (member != null || !ride.mySignup),
+                    enabled = !loading && (member != null || ride.mySignup),
                     onClick = if (ride.mySignup) onCancel else onSignup,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (ride.mySignup) Color(0xFF55302D) else accent,
