@@ -24,10 +24,10 @@ private val bikeMuted = Color(0xFFB3BBB6)
 private val bikeWhite = Color(0xFFF1F3F2)
 
 @Composable
-fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: () -> Unit) {
+fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMode: Boolean = false, onNeedLogin: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf(VoltesBikeState(emptyList(), emptyList(), 0.0)) }
+    var state by remember { mutableStateOf(VoltesBikeState(emptyList(), emptyList(), emptyList(), 0.0)) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var newBikeName by remember { mutableStateOf("") }
@@ -36,6 +36,13 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: 
     var serviceWork by remember { mutableStateOf("Γενικό σέρβις") }
     var serviceKm by remember { mutableStateOf("") }
     var serviceNotes by remember { mutableStateOf("") }
+    var maintenanceBikeId by remember { mutableStateOf("") }
+    var maintenanceLabel by remember { mutableStateOf("") }
+    var maintenanceIntervalKm by remember { mutableStateOf("") }
+    var maintenanceIntervalDays by remember { mutableStateOf("") }
+    var maintenanceLastKm by remember { mutableStateOf("") }
+    var maintenanceLastDate by remember { mutableStateOf("") }
+    var maintenanceNotes by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         val current = member ?: return
@@ -70,7 +77,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: 
     if (member == null) {
         Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(if (serviceMode) "Ιστορικό σέρβις" else "Τα ποδήλατά μου", color = bikeWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(if (maintenanceMode) "Προγραμματισμένοι έλεγχοι" else if (serviceMode) "Ιστορικό σέρβις" else "Τα ποδήλατά μου", color = bikeWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Συνδέσου στο προσωπικό σου προφίλ για να δεις τα ποδήλατα και τις εργασίες συντήρησής σου.", color = bikeMuted)
                 Button(onClick = onNeedLogin, colors = ButtonDefaults.buttonColors(containerColor = bikeAccent, contentColor = Color(0xFF07140A))) {
                     Text("Σύνδεση μέλους")
@@ -82,7 +89,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: 
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (serviceMode) "Ιστορικό συντήρησης" else "Πληροφορίες ποδηλάτου", color = bikeWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(if (maintenanceMode) "Προγραμματισμένοι έλεγχοι" else if (serviceMode) "Ιστορικό συντήρησης" else "Πληροφορίες ποδηλάτου", color = bikeWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             TextButton(enabled = !loading, onClick = {
                 scope.launch {
                     loading = true
@@ -143,7 +150,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: 
                     }
                 }
             }
-        } else {
+        } else if (serviceMode) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
@@ -188,6 +195,74 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, onNeedLogin: 
                             Text("🔧 ${service.work}", color = bikeWhite)
                             Text("📅 ${service.date}${service.km?.let { " · ${it.toLong()} km" } ?: ""}", color = bikeMuted, fontSize = 12.sp)
                             if (service.notes.isNotBlank()) Text(service.notes, color = bikeMuted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Νέα προγραμματισμένη εργασία", color = bikeWhite, fontWeight = FontWeight.Bold)
+                            if (state.bikes.isEmpty()) {
+                                Text("Πρόσθεσε πρώτα ένα ποδήλατο.", color = bikeMuted)
+                            } else {
+                                state.bikes.forEach { bike ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        RadioButton(selected = maintenanceBikeId == bike.id, onClick = { maintenanceBikeId = bike.id }, colors = RadioButtonDefaults.colors(selectedColor = bikeAccent))
+                                        Text(bike.name, color = bikeWhite, modifier = Modifier.padding(top = 12.dp))
+                                    }
+                                }
+                                OutlinedTextField(value = maintenanceLabel, onValueChange = { maintenanceLabel = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Εργασία") }, singleLine = true)
+                                OutlinedTextField(value = maintenanceIntervalKm, onValueChange = { maintenanceIntervalKm = it.filter(Char::isDigit).take(6) }, modifier = Modifier.fillMaxWidth(), label = { Text("Κάθε πόσα χιλιόμετρα (προαιρετικό)") }, singleLine = true)
+                                OutlinedTextField(value = maintenanceIntervalDays, onValueChange = { maintenanceIntervalDays = it.filter(Char::isDigit).take(4) }, modifier = Modifier.fillMaxWidth(), label = { Text("Κάθε πόσες ημέρες (προαιρετικό)") }, singleLine = true)
+                                OutlinedTextField(value = maintenanceLastKm, onValueChange = { maintenanceLastKm = it.filter(Char::isDigit).take(7) }, modifier = Modifier.fillMaxWidth(), label = { Text("Χιλιόμετρα τελευταίας εργασίας") }, singleLine = true)
+                                OutlinedTextField(value = maintenanceLastDate, onValueChange = { maintenanceLastDate = it.take(10) }, modifier = Modifier.fillMaxWidth(), label = { Text("Ημερομηνία τελευταίας εργασίας (YYYY-MM-DD)") }, singleLine = true)
+                                OutlinedTextField(value = maintenanceNotes, onValueChange = { maintenanceNotes = it.take(400) }, modifier = Modifier.fillMaxWidth(), label = { Text("Σημειώσεις") }, minLines = 2)
+                                Button(enabled = !loading && maintenanceBikeId.isNotBlank() && maintenanceLabel.trim().isNotEmpty() && (maintenanceIntervalKm.isNotBlank() || maintenanceIntervalDays.isNotBlank()), onClick = {
+                                    val fields = JSONObject()
+                                        .put("bikeId", maintenanceBikeId)
+                                        .put("label", maintenanceLabel.trim())
+                                        .put("intervalKm", maintenanceIntervalKm)
+                                        .put("intervalDays", maintenanceIntervalDays)
+                                        .put("lastKm", maintenanceLastKm)
+                                        .put("lastDate", maintenanceLastDate)
+                                        .put("notes", maintenanceNotes.trim())
+                                    action("saveMaintenance", fields, "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε.")
+                                    maintenanceLabel = ""; maintenanceIntervalKm = ""; maintenanceIntervalDays = ""
+                                    maintenanceLastKm = ""; maintenanceLastDate = ""; maintenanceNotes = ""
+                                }, colors = ButtonDefaults.buttonColors(containerColor = bikeAccent, contentColor = Color(0xFF07140A))) { Text("Αποθήκευση ελέγχου") }
+                            }
+                        }
+                    }
+                }
+                items(state.bikes, key = { it.id }) { bike ->
+                    val tasks = state.maintenance.filter { it.bikeId == bike.id }
+                    Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(bike.name, color = bikeWhite, fontWeight = FontWeight.Bold)
+                            if (tasks.isEmpty()) Text("Δεν υπάρχουν προγραμματισμένοι έλεγχοι.", color = bikeMuted, fontSize = 12.sp)
+                            tasks.forEach { task ->
+                                val elapsedKm = if (task.lastKm != null) (bike.odometerKm - task.lastKm).coerceAtLeast(0.0) else null
+                                val remainingKm = if (task.intervalKm != null && elapsedKm != null) task.intervalKm - elapsedKm else null
+                                val elapsedDays = if (task.lastDate.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) runCatching { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(task.lastDate), java.time.LocalDate.now()).toInt().coerceAtLeast(0) }.getOrNull() else null
+                                val remainingDays = if (task.intervalDays != null && elapsedDays != null) task.intervalDays - elapsedDays else null
+                                val overdue = (remainingKm != null && remainingKm <= 0) || (remainingDays != null && remainingDays <= 0)
+                                Text(task.label + if (overdue) " · ΕΛΕΓΧΟΣ ΤΩΡΑ" else "", color = if (overdue) Color(0xFFE89F39) else bikeWhite, fontWeight = FontWeight.SemiBold)
+                                if (remainingKm != null) Text(if (remainingKm > 0) "Απομένουν ${remainingKm.toInt()} km" else "Έφτασε το όριο χιλιομέτρων", color = bikeMuted, fontSize = 12.sp)
+                                if (remainingDays != null) Text(if (remainingDays > 0) "Απομένουν $remainingDays ημέρες" else "Έφτασε η ημερομηνία ελέγχου", color = bikeMuted, fontSize = 12.sp)
+                                if (task.notes.isNotBlank()) Text(task.notes, color = bikeMuted, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(enabled = !loading, onClick = {
+                                        action("completeMaintenance", JSONObject().put("bikeId", bike.id).put("id", task.id), "Η εργασία καταχωρίστηκε στο ιστορικό.")
+                                    }) { Text("Έγινε · Μηδενισμός") }
+                                    OutlinedButton(enabled = !loading, onClick = {
+                                        action("deleteMaintenance", JSONObject().put("bikeId", bike.id).put("id", task.id), "Η εργασία διαγράφηκε.")
+                                    }) { Text("Διαγραφή") }
+                                }
+                                Divider(color = Color(0xFF304735))
+                            }
                         }
                     }
                 }
