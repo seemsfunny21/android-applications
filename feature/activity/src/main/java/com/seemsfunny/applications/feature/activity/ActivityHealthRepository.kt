@@ -270,12 +270,13 @@ object PrivateStore {
             .put("version", 1)
             .put("records", rows)
             .put("lastSync", Instant.now().toString())
-        val stream = file(context).startWrite()
+        val atomic = file(context)
+        val stream = atomic.startWrite()
         try {
             stream.write(encrypt(result.toString().toByteArray(Charsets.UTF_8)))
-            file(context).finishWrite(stream)
+            atomic.finishWrite(stream)
         } catch (error: Exception) {
-            file(context).failWrite(stream)
+            atomic.failWrite(stream)
             throw error
         }
         return result
