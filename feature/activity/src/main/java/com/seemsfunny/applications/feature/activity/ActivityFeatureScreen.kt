@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
@@ -40,6 +41,8 @@ import java.time.ZoneId
 
 private val activityPanel = Color(0xFF102844)
 private val activityAccent = Color(0xFF65C7B5)
+private const val backgroundReadPermission =
+    "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
 @Composable
 fun ActivityFeatureScreen(
@@ -52,21 +55,35 @@ fun ActivityFeatureScreen(
     val stepsPermission = remember { HealthPermission.getReadPermission(StepsRecord::class) }
     var providerStatus by remember { mutableStateOf("Έλεγχος Health Connect…") }
     var permissionGranted by remember { mutableStateOf(false) }
+    var allPermissionsGranted by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
+    var backgroundEnabled by remember { mutableStateOf(false) }
+    var historyRecords by remember { mutableLongStateOf(0L) }
     var steps by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
+    val permissionsLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         permissionGranted = stepsPermission in granted
-        message = if (permissionGranted) {
-            "Η άδεια πρόσβασης στα βήματα δόθηκε."
+        allPermissionsGranted = HealthReader.permissions.all { it in granted }
+        message = "Επιτράπηκαν ${granted.intersect(HealthReader.permissions).size} από " +
+            "${HealthReader.permissions.size} κατηγορίες μετρήσεων."
+    }
+
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        backgroundEnabled = backgroundReadPermission in granted
+        if (backgroundEnabled) {
+            runCatching { ActivityBackgroundSync.schedule(context) }
+                .onSuccess { message = "Ενεργοποιήθηκε ο ημερήσιος συγχρονισμός περίπου στις 22:00." }
+                .onFailure { message = it.message ?: "Δεν ήταν δυνατός ο προγραμματισμός." }
         } else {
-            "Δεν δόθηκε άδεια πρόσβασης στα βήματα."
+            message = "Δεν δόθηκε άδεια αυτόματης ανάγνωσης στο παρασκήνιο."
         }
     }
 
@@ -81,8 +98,11 @@ fun ActivityFeatureScreen(
         if (status == HealthConnectClient.SDK_AVAILABLE) {
             runCatching {
                 val client = HealthConnectClient.getOrCreate(context)
-                permissionGranted =
-                    stepsPermission in client.permissionController.getGrantedPermissions()
+                val granted = client.permissionController.getGrantedPermissions()
+                permissionGranted = stepsPermission in granted
+                allPermissionsGranted = HealthReader.permissions.all { it in granted }
+                backgroundEnabled = backgroundReadPermission in granted &&
+                    withContext(Dispatchers.IO) { PrivateStore.enabled(context) }
                 connected = withContext(Dispatchers.IO) { ActivityCloud.hasToken(context) }
             }.onFailure {
                 message = it.message ?: "Δεν ήταν δυνατός ο έλεγχος σύνδεσης."
@@ -140,33 +160,74 @@ fun ActivityFeatureScreen(
         }
     }
 
-    fun syncSteps() {
+    fun syncHistory(days: Long) {
         scope.launch {
             loading = true
-            message = "Συγχρονισμός τελευταίων 7 ημερών και έλεγχος ανταμοιβών…"
+            message = "Ανάγνωση και ασφαλής αποθήκευση ιστορικού…"
             try {
                 val result = withContext(Dispatchers.IO) {
                     val client = HealthConnectClient.getOrCreate(context)
-                    ActivityCloud.syncDailySteps(context, client, 7)
+                    val generation = PrivateStore.generation(context)
+                    val incoming = HealthReader.collect(client, days)
+                    val local = PrivateStore.merge(context, incoming, generation)
+                    val savedToCloud = if (connected) {
+                        ActivityCloud.syncDailySteps(context, client, minOf(days, 60)).optInt("saved")
+                    } else 0
+                    Triple(local.getJSONArray("records").length(), incoming.length(), savedToCloud)
                 }
-                val saved = result.optInt("saved")
-                val rewards = result.optJSONArray("rewards")
-                val credited = if (rewards == null) 0 else (0 until rewards.length()).count { index ->
-                    val reward = rewards.optJSONObject(index)
-                    reward?.optBoolean("credited") == true ||
-                        (reward?.optInt("credited", 0) ?: 0) > 0
-                }
-                connected = true
-                message = "Ο συγχρονισμός ολοκληρώθηκε: $saved ημερήσια σύνολα στάλθηκαν. " +
-                    "Ανταμοιβές που αναφέρθηκαν ως πιστωμένες: $credited."
-                readTodaySteps()
+                historyRecords = result.first.toLong()
+                message = "Τοπικό κρυπτογραφημένο ιστορικό: ${result.first} μετρήσεις. " +
+                    "Νέες μετρήσεις περιόδου: ${result.second}. " +
+                    if (connected) "Ημερήσια σύνολα βημάτων που στάλθηκαν: ${result.third}."
+                    else "Δεν στάλθηκαν δεδομένα σε λογαριασμό."
             } catch (error: Exception) {
                 message = error.message
-                    ?: "Αποτυχία συγχρονισμού. Έλεγξε τη σύνδεση και τις άδειες."
+                    ?: "Αποτυχία συγχρονισμού. Έλεγξε τις άδειες Health Connect."
             } finally {
                 loading = false
             }
         }
+    }
+
+    fun enableNightlySync() {
+        scope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(context)
+                val feature = client.features.getFeatureStatus(
+                    HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
+                )
+                if (feature != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) {
+                    message = "Η συσκευή δεν υποστηρίζει αυτόματη ανάγνωση Health Connect στο παρασκήνιο."
+                    return@launch
+                }
+                val granted = client.permissionController.getGrantedPermissions()
+                if (HealthReader.permissions.intersect(granted).isEmpty()) {
+                    message = "Δώσε πρώτα άδεια σε τουλάχιστον μία κατηγορία μετρήσεων."
+                    permissionsLauncher.launch(HealthReader.permissions)
+                    return@launch
+                }
+                if (backgroundReadPermission in granted) {
+                    ActivityBackgroundSync.schedule(context)
+                    backgroundEnabled = true
+                    message = "Ενεργοποιήθηκε ο ημερήσιος συγχρονισμός περίπου στις 22:00."
+                } else {
+                    backgroundLauncher.launch(setOf(backgroundReadPermission))
+                }
+            } catch (error: Exception) {
+                message = error.message ?: "Δεν ήταν δυνατή η ενεργοποίηση."
+            }
+        }
+    }
+
+    fun stopNightlySync() {
+        runCatching { ActivityBackgroundSync.cancel(context) }
+            .onSuccess {
+                backgroundEnabled = false
+                message = "Ο αυτόματος συγχρονισμός απενεργοποιήθηκε."
+            }
+            .onFailure {
+                message = it.message ?: "Δεν ήταν δυνατή η διακοπή του συγχρονισμού."
+            }
     }
 
     fun disconnect() {
@@ -202,7 +263,7 @@ fun ActivityFeatureScreen(
             color = Color.White
         )
         Text(
-            "HEALTH CONNECT · ΣΥΓΧΡΟΝΙΣΜΟΣ",
+            "HEALTH CONNECT · ΠΛΗΡΕΣ ΙΣΤΟΡΙΚΟ",
             style = MaterialTheme.typography.labelMedium,
             color = activityAccent
         )
@@ -228,14 +289,12 @@ fun ActivityFeatureScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         enabled = providerStatus == "Το Health Connect είναι διαθέσιμο." && !loading,
-                        onClick = { permissionLauncher.launch(setOf(stepsPermission)) }
-                    ) {
-                        Text(if (permissionGranted) "Έλεγχος άδειας" else "Παροχή άδειας")
-                    }
+                        onClick = { permissionsLauncher.launch(HealthReader.permissions) }
+                    ) { Text("Άδειες μετρήσεων") }
                     Button(
                         enabled = permissionGranted && !loading,
                         onClick = { readTodaySteps() }
-                    ) { Text("Ανάγνωση") }
+                    ) { Text("Σημερινά βήματα") }
                 }
                 Text(
                     "Για σύνδεση λογαριασμού: άνοιξε την Ποδηλασία στο browser, μπες στο προφίλ σου και επίλεξε «Σύνδεση Activity με το προφίλ μου». Ο σύνδεσμος θα ανοίξει αυτόματα αυτή την εφαρμογή.",
@@ -243,12 +302,37 @@ fun ActivityFeatureScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (connected) {
-                    Button(enabled = !loading, onClick = { syncSteps() }) {
-                        Text("Συγχρονισμός βημάτων και ανταμοιβών")
-                    }
+                    Button(
+                        enabled = permissionGranted && !loading,
+                        onClick = { syncHistory(7) }
+                    ) { Text("Συγχρονισμός 7 ημερών + ανταμοιβές") }
                     Button(enabled = !loading, onClick = { disconnect() }) {
                         Text("Αποσύνδεση προφίλ")
                     }
+                } else {
+                    Button(
+                        enabled = allPermissionsGranted && !loading,
+                        onClick = { syncHistory(7) }
+                    ) { Text("Αποθήκευση τοπικού ιστορικού 7 ημερών") }
+                }
+                Button(
+                    enabled = allPermissionsGranted && !loading,
+                    onClick = { syncHistory(30) }
+                ) { Text("Αποθήκευση ιστορικού 30 ημερών") }
+                Text(
+                    if (backgroundEnabled) "Αυτόματος συγχρονισμός: ενεργός"
+                    else "Αυτόματος συγχρονισμός: ανενεργός",
+                    color = if (backgroundEnabled) activityAccent else Color(0xFFB8C7D9)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        enabled = allPermissionsGranted && !loading,
+                        onClick = { enableNightlySync() }
+                    ) { Text("Ενεργοποίηση 22:00") }
+                    Button(
+                        enabled = backgroundEnabled && !loading,
+                        onClick = { stopNightlySync() }
+                    ) { Text("Διακοπή") }
                 }
             }
         }
@@ -268,7 +352,7 @@ fun ActivityFeatureScreen(
                     style = MaterialTheme.typography.displaySmall
                 )
                 Text(
-                    "Βήματα που έχουν καταγραφεί στο Health Connect",
+                    "Τοπικό ιστορικό: $historyRecords μετρήσεις",
                     color = Color(0xFFB8C7D9)
                 )
             }
@@ -276,7 +360,7 @@ fun ActivityFeatureScreen(
         if (loading) CircularProgressIndicator(color = activityAccent)
         Text(message, color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "Προς το παρόν αποστέλλονται μόνο ημερήσια σύνολα βημάτων για την επιβράβευση. Άλλες μετρήσεις και τοπικό ιστορικό θα προστεθούν σε επόμενο στάδιο.",
+            "Οι μετρήσεις αποθηκεύονται κρυπτογραφημένες στη συσκευή. Προς τον διακομιστή αποστέλλονται μόνο τα ημερήσια σύνολα βημάτων για την επιβράβευση. Δεν αποστέλλονται καρδιακοί παλμοί, ύπνος, οξυγόνο ή διαδρομές GPS.",
             color = Color(0xFF9FB4CC),
             style = MaterialTheme.typography.bodySmall
         )
