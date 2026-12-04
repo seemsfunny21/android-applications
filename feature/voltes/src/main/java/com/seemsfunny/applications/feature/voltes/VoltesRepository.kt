@@ -24,12 +24,28 @@ data class VoltesRide(
     val done: Boolean,
     val distanceKm: Double,
     val estimateKm: Double,
-    val participants: Int
+    val participants: Int,
+    val mySignup: Boolean = false,
+    val elevationGain: Int? = null,
+    val movingMinutes: Int? = null,
+    val routePoints: List<String> = emptyList(),
+    val attendees: List<String> = emptyList(),
+    val temperature: Double? = null,
+    val wind: Double? = null,
+    val rain: Double? = null
+)
+
+data class VoltesPublicMember(
+    val name: String,
+    val activityCount: Int,
+    val activityTotal: Int,
+    val activityKm: Double
 )
 
 data class VoltesState(
     val rides: List<VoltesRide>,
-    val memberCount: Int
+    val memberCount: Int,
+    val publicMembers: List<VoltesPublicMember>
 )
 
 data class VoltesMember(val name: String)
@@ -119,10 +135,17 @@ object VoltesRepository {
         }
     }
 
-    fun loadState(): VoltesState {
+    fun loadState(context: Context): VoltesState {
+        val signupTokens = JSONObject()
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys
+            .filter { it.startsWith("signup-") }
+        saved.forEach { key ->
+            val rideId = key.removePrefix("signup-")
+            readSecret(context, key)?.let { signupTokens.put(rideId, it) }
+        }
         val payload = JSONObject()
             .put("action", "state")
-            .put("signupTokens", JSONObject())
+            .put("signupTokens", signupTokens)
         val result = post("rapid-responder", payload)
         val ridesJson = result.optJSONArray("rides") ?: JSONArray()
         val rides = (0 until ridesJson.length()).mapNotNull { index ->
@@ -137,10 +160,29 @@ object VoltesRepository {
                 distanceKm = item.optDouble("km", 0.0),
                 estimateKm = item.optDouble("estimate", 0.0),
                 participants = if (item.has("attendeeCount")) item.optInt("attendeeCount")
-                    else item.optInt("signupCount")
+                    else item.optInt("signupCount"),
+                mySignup = item.optBoolean("mySignup"),
+                elevationGain = if (item.isNull("elevationGain")) null else item.optInt("elevationGain"),
+                movingMinutes = if (item.isNull("movingMinutes")) null else item.optInt("movingMinutes"),
+                routePoints = item.optJSONArray("routePoints")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                attendees = item.optJSONArray("attendees")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                temperature = item.optJSONObject("weather")?.let { if (it.has("temperature")) it.optDouble("temperature") else null },
+                wind = item.optJSONObject("weather")?.let { if (it.has("wind")) it.optDouble("wind") else null },
+                rain = item.optJSONObject("weather")?.let { if (it.has("rain")) it.optDouble("rain") else null }
             )
         }
-        return VoltesState(rides, result.optInt("members"))
+        val publicMembersJson = result.optJSONArray("publicMembers") ?: JSONArray()
+        val publicMembers = (0 until publicMembersJson.length()).mapNotNull { i ->
+            val p = publicMembersJson.optJSONObject(i) ?: return@mapNotNull null
+            val name = p.optString("name").trim()
+            if (name.isBlank()) null else VoltesPublicMember(
+                name = name,
+                activityCount = p.optInt("activityCount"),
+                activityTotal = p.optInt("activityTotal"),
+                activityKm = p.optDouble("activityKm")
+            )
+        }
+        return VoltesState(rides, result.optInt("members"), publicMembers)
     }
 
     fun login(context: Context, name: String, password: String, newPassword: String? = null): JSONObject {
