@@ -338,13 +338,23 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                 },
                 confirmButton = {
                     TextButton(enabled = !loading, onClick = {
+                        val invalidPressure = detailFields.filter { it.first.endsWith("Bar") }.any { (key, _) ->
+                            val raw = detailDraft[key]?.trim().orEmpty()
+                            if (raw.isBlank()) false else {
+                                val value = raw.replace(',', '.').toDoubleOrNull()
+                                value == null || value !in 0.5..10.0 || kotlin.math.abs(value * 10 - kotlin.math.round(value * 10)) > 1e-8
+                            }
+                        }
+                        if (invalidPressure) {
+                            message = "Η πίεση πρέπει να είναι 0,5–10 bar με ένα δεκαδικό."
+                            return@TextButton
+                        }
                         val details = JSONObject()
                         detailFields.forEach { (key, _) ->
                             val raw = detailDraft[key]?.trim().orEmpty()
                             if (raw.isNotBlank()) {
-                                if (key.endsWith("Bar")) {
-                                    raw.replace(',', '.').toDoubleOrNull()?.let { if (it in 0.5..10.0) details.put(key, it) }
-                                } else details.put(key, raw)
+                                if (key.endsWith("Bar")) details.put(key, raw.replace(',', '.').toDouble())
+                                else details.put(key, raw)
                             }
                         }
                         action("saveBikeDetails", JSONObject().put("bikeId", editingBike.id).put("details", details), "Οι πληροφορίες ποδηλάτου αποθηκεύτηκαν.")
