@@ -93,7 +93,13 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 loading = true
                 try {
                     val dataUrl = withContext(Dispatchers.IO) {
-                        val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalStateException("Μη έγκυρη φωτογραφία.")
+                        var sample = 1
+                        while (minOf(bounds.outWidth, bounds.outHeight) / sample > 768) sample *= 2
+                        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                        val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                             ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση της φωτογραφίας.")
                         val edge = minOf(source.width, source.height)
                         val square = Bitmap.createBitmap(source, (source.width - edge) / 2, (source.height - edge) / 2, edge, edge)
