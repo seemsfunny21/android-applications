@@ -1,6 +1,11 @@
 package com.seemsfunny.applications.feature.voltes
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -82,6 +87,33 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
         }
     }
 
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && member != null) {
+            scope.launch {
+                loading = true
+                try {
+                    val dataUrl = withContext(Dispatchers.IO) {
+                        val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                            ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση της φωτογραφίας.")
+                        val edge = minOf(source.width, source.height)
+                        val square = Bitmap.createBitmap(source, (source.width - edge) / 2, (source.height - edge) / 2, edge, edge)
+                        val resized = Bitmap.createScaledBitmap(square, 192, 192, true)
+                        val bytes = ByteArrayOutputStream().use { output ->
+                            resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                            output.toByteArray()
+                        }
+                        "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    }
+                    withContext(Dispatchers.IO) { VoltesRepository.setAvatar(context, dataUrl) }
+                    member = withContext(Dispatchers.IO) { VoltesRepository.restoreSession(context) }
+                    message = "Η φωτογραφία προφίλ ενημερώθηκε."
+                } catch (e: Exception) {
+                    message = e.message ?: "Δεν ήταν δυνατή η αλλαγή φωτογραφίας."
+                } finally { loading = false }
+            }
+        }
+    }
+
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = bg) {
             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -130,6 +162,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                                 VoltesAvatar(member!!.avatarDataUrl, member!!.name, 58)
                                                 Text(member!!.name, color = accent, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                                             }
+                                            OutlinedButton(enabled = !loading, onClick = {
+                                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                            }) { Text("Αλλαγή φωτογραφίας προφίλ") }
                                             Text("Σύνδεση με τον υπάρχοντα λογαριασμό της ομάδας.", color = muted, fontSize = 12.sp)
                                             Button(
                                                 enabled = !loading,
