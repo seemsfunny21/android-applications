@@ -13,7 +13,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
-import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -161,10 +160,19 @@ object ActivityCloud {
         require(days in 1..60)
         val token = readToken(context)
             ?: throw IllegalStateException("Σύνδεσε πρώτα το προφίλ της Ποδηλασίας.")
+        // Use absolute instants for the Health Connect range. Mixing local
+        // LocalDateTime boundaries with the provider's current clock can
+        // produce an invalid range on devices with clock/time-zone changes.
         val zone = ZoneId.systemDefault()
-        val now = ZonedDateTime.now(zone)
-        val start = now.toLocalDate().minusDays(days - 1).atStartOfDay()
-        val end = LocalDateTime.now(zone)
+        val start = ZonedDateTime.now(zone)
+            .toLocalDate()
+            .minusDays(days - 1)
+            .atStartOfDay(zone)
+            .toInstant()
+        val end = java.time.Instant.now()
+        require(start.isBefore(end)) {
+            "Μη έγκυρο χρονικό διάστημα συγχρονισμού. Έλεγξε ημερομηνία και ώρα συσκευής."
+        }
         val totals = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
