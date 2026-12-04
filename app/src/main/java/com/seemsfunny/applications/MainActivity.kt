@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 
 private data class AppEntry(val id: String, val title: String, val icon: String)
 
@@ -125,6 +126,8 @@ private fun ApplicationsHome() {
                 }
             }
         }
+    } else if (selected == "activity") {
+        ActivityFeatureScreen(onBack = { selected = null })
     } else {
         val entry = appEntries.first { it.id == selected }
         Column(
