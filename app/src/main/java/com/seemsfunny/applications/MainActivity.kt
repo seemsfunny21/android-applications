@@ -1,191 +1,195 @@
 package com.seemsfunny.applications
-
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
 
 private data class AppEntry(val id: String, val title: String, val icon: String)
-
+private data class ReleaseInfo(val tag: String, val apkUrl: String, val sha256: String)
 private val appEntries = listOf(
-    AppEntry("admin", "Admin", "⚙️"),
-    AppEntry("voltes", "Ποδηλασία", "🚴"),
-    AppEntry("activity", "Δραστηριότητα", "🏃"),
-    AppEntry("dromologia", "Δρομολόγια", "🚌"),
-    AppEntry("reminders", "Υπενθυμίσεις", "⏰"),
-    AppEntry("parking", "Πάρκινγκ", "🅿️"),
-    AppEntry("weather", "Καιρός", "🌤️"),
-    AppEntry("tvguide", "Πρόγραμμα TV", "📺"),
-    AppEntry("predictions", "Προβλέψεις", "🎯"),
-    AppEntry("apothiki", "Αποθήκη", "📦"),
-    AppEntry("adeies", "Άδειες", "📅"),
-    AppEntry("staff", "Προσωπικό", "👥"),
-    AppEntry("games", "Παιχνίδια", "🎮")
+ AppEntry("admin","Admin","⚙️"), AppEntry("voltes","Ποδηλασία","🚴"),
+ AppEntry("activity","Δραστηριότητα","🏃"), AppEntry("dromologia","Δρομολόγια","🚌"),
+ AppEntry("reminders","Υπενθυμίσεις","⏰"), AppEntry("parking","Πάρκινγκ","🅿️"),
+ AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα TV","📺"),
+ AppEntry("predictions","Προβλέψεις","🎯"), AppEntry("apothiki","Αποθήκη","📦"),
+ AppEntry("adeies","Άδειες","📅"), AppEntry("staff","Προσωπικό","👥"),
+ AppEntry("games","Παιχνίδια","🎮")
 )
 
 class MainActivity : ComponentActivity() {
-    private var incomingPairCode by mutableStateOf<String?>(null)
+ private var incomingPairCode by mutableStateOf<String?>(null)
+ private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
+ private var updateStatus by mutableStateOf("")
+ private var downloading by mutableStateOf(false)
+ private val worker = Executors.newSingleThreadExecutor()
+ private val mainHandler = Handler(Looper.getMainLooper())
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        incomingPairCode = extractPairCode(intent)
-        setContent {
-            MaterialTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF071426)
-                ) {
-                    ApplicationsHome(
-                        pairCode = incomingPairCode,
-                        onPairCodeHandled = { incomingPairCode = null }
-                    )
-                }
-            }
-        }
+ override fun onCreate(savedInstanceState: Bundle?) {
+  super.onCreate(savedInstanceState)
+  incomingPairCode = extractPairCode(intent)
+  checkForUpdate()
+  setContent {
+   MaterialTheme {
+    Box {
+     Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
+      ApplicationsHome(incomingPairCode) { incomingPairCode = null }
+     }
+     val release = availableRelease
+     if (release != null) {
+      AlertDialog(
+       onDismissRequest = { if (!downloading) availableRelease = null },
+       title = { Text("Διαθέσιμη αναβάθμιση") },
+       text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Υπάρχει νεότερη έκδοση της SeemsFunny (\${release.tag}).")
+        if (updateStatus.isNotBlank()) Text(updateStatus)
+       } },
+       confirmButton = { Button(enabled = !downloading, onClick = { downloadAndInstall(release) }) {
+        Text(if (downloading) "Λήψη..." else "Λήψη και εγκατάσταση")
+       } },
+       dismissButton = { TextButton(enabled = !downloading, onClick = { availableRelease = null }) { Text("Αργότερα") } }
+      )
+     }
     }
+   }
+  }
+ }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        incomingPairCode = extractPairCode(intent)
-    }
+ override fun onNewIntent(intent: Intent) {
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent)
+ }
+ private fun extractPairCode(intent: Intent?): String? {
+  val uri = intent?.data ?: return null
+  if (uri.scheme != "seemsfunnyactivity" || uri.host != "connect") return null
+  return uri.getQueryParameter("code")?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+ }
 
-    private fun extractPairCode(intent: Intent?): String? {
-        val uri: Uri = intent?.data ?: return null
-        if (uri.scheme != "seemsfunnyactivity" || uri.host != "connect") return null
-        return uri.getQueryParameter("code")
-            ?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+ private fun checkForUpdate() {
+  worker.execute {
+   try {
+    val c = (URL("https://api.github.com/repos/seemsfunny21/android-applications/releases/latest").openConnection() as HttpURLConnection).apply {
+     connectTimeout=15000; readTimeout=15000
+     setRequestProperty("Accept","application/vnd.github+json")
+     setRequestProperty("User-Agent","SeemsFunny-Android-Updater")
     }
+    val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() }); c.disconnect()
+    val tag = j.optString("tag_name")
+    val assets = j.getJSONArray("assets")
+    var apkUrl: String? = null; var digest: String? = null
+    for (i in 0 until assets.length()) {
+     val a=assets.getJSONObject(i)
+     if (a.optString("name")=="app-release.apk") {
+      apkUrl=a.optString("browser_download_url")
+      digest=a.optString("digest").removePrefix("sha256:")
+     }
+    }
+    if (apkUrl!=null && digest?.matches(Regex("^[a-fA-F0-9]{64}$"))==true &&
+     isNewerVersion(tag.removePrefix("v").substringBefore("-"),BuildConfig.VERSION_NAME.substringBefore("-"))) {
+      val info=ReleaseInfo(tag,apkUrl!!,digest!!.lowercase())
+      mainHandler.post { availableRelease=info }
+    }
+   } catch (_: Exception) { /* Offline or no published update: no interruption. */ }
+  }
+ }
+ private fun isNewerVersion(candidate:String,current:String):Boolean {
+  fun p(v:String)=v.split(".").map { it.toIntOrNull()?:0 }
+  val a=p(candidate); val b=p(current)
+  for(i in 0 until maxOf(a.size,b.size)) {
+   val x=a.getOrElse(i){0}; val y=b.getOrElse(i){0}
+   if(x!=y) return x>y
+  }
+  return false
+ }
+
+ private fun downloadAndInstall(release:ReleaseInfo) {
+  downloading=true; updateStatus="Λήψη της αναβάθμισης..."
+  worker.execute {
+   try {
+    val apk=File(File(cacheDir,"updates").apply { mkdirs() },"applications-update.apk")
+    val c=(URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
+     connectTimeout=20000; readTimeout=60000; instanceFollowRedirects=true
+    }
+    c.inputStream.use { input -> apk.outputStream().use { output -> input.copyTo(output) } }; c.disconnect()
+    val hash=MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+    if(!hash.equals(release.sha256,true)) { apk.delete(); throw IllegalStateException("Η επαλήθευση ασφαλείας απέτυχε. Η εγκατάσταση ακυρώθηκε.") }
+    mainHandler.post {
+     try {
+      if(!packageManager.canRequestPackageInstalls()) {
+       startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+       updateStatus="Επίτρεψε την εγκατάσταση άγνωστων εφαρμογών για τη SeemsFunny και πάτησε ξανά «Λήψη και εγκατάσταση»."
+       downloading=false
+      } else {
+       val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",apk)
+       val install=Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri,"application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+       }
+       startActivity(install); downloading=false; availableRelease=null
+      }
+     } catch(e:Exception) { updateStatus=e.message?:"Δεν ήταν δυνατή η εκκίνηση της εγκατάστασης."; downloading=false }
+    }
+   } catch(e:Exception) {
+    mainHandler.post { updateStatus=e.message?:"Αποτυχία λήψης της αναβάθμισης."; downloading=false }
+   }
+  }
+ }
+ override fun onDestroy() { worker.shutdown(); super.onDestroy() }
 }
 
 @Composable
-private fun ApplicationsHome(
-    pairCode: String?,
-    onPairCodeHandled: () -> Unit
-) {
-    var selected by rememberSaveable {
-        mutableStateOf(if (pairCode != null) "activity" else null)
+private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
+ var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else null) }
+ LaunchedEffect(pairCode) { if(pairCode!=null) selected="activity" }
+ if(selected==null) {
+  Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+   Column {
+    Text("SeemsFunny",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
+    Text("Εφαρμογές",color=Color(0xFF9FB4CC),fontSize=15.sp)
+   }
+   LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=20.dp),
+    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    items(appEntries,key={it.id}) { entry ->
+     Card(Modifier.fillMaxWidth().clickable { selected=entry.id },colors=CardDefaults.cardColors(containerColor=Color(0xFF102844))) {
+      Column(Modifier.fillMaxWidth().padding(vertical=22.dp,horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)) {
+       Text(entry.icon,fontSize=29.sp)
+       Text(entry.title,color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+      }
+     }
     }
-
-    LaunchedEffect(pairCode) {
-        if (pairCode != null) selected = "activity"
-    }
-
-    if (selected == null) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Column {
-                Text(
-                    text = "SeemsFunny",
-                    color = Color.White,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Εφαρμογές",
-                    color = Color(0xFF9FB4CC),
-                    fontSize = 15.sp
-                )
-            }
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(appEntries, key = { it.id }) { entry ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selected = entry.id },
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF102844)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 22.dp, horizontal = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            Text(text = entry.icon, fontSize = 29.sp)
-                            Text(
-                                text = entry.title,
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    } else if (selected == "activity") {
-        ActivityFeatureScreen(
-            onBack = { selected = null },
-            pairCode = pairCode,
-            onPairCodeHandled = onPairCodeHandled
-        )
-    } else {
-        val entry = appEntries.first { it.id == selected }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text(
-                text = "‹  Όλες οι εφαρμογές",
-                color = Color(0xFF75B7FF),
-                modifier = Modifier.clickable { selected = null }
-            )
-            Text(
-                text = entry.title,
-                color = Color.White,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Η native ενότητα προετοιμάζεται.",
-                color = Color(0xFFB8C7D9),
-                fontSize = 15.sp
-            )
-        }
-    }
+   }
+  }
+ } else if(selected=="activity") {
+  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
+ } else {
+  val entry=appEntries.first { it.id==selected }
+  Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+   Text("‹  Όλες οι εφαρμογές",color=Color(0xFF75B7FF),modifier=Modifier.clickable { selected=null })
+   Text(entry.title,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+   Text("Η native ενότητα προετοιμάζεται.",color=Color(0xFFB8C7D9),fontSize=15.sp)
+  }
+ }
 }
