@@ -44,6 +44,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
     var maintenanceLastKm by remember { mutableStateOf("") }
     var maintenanceLastDate by remember { mutableStateOf("") }
     var maintenanceNotes by remember { mutableStateOf("") }
+    var maintenanceEditId by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         val current = member ?: return
@@ -223,7 +224,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Νέα προγραμματισμένη εργασία", color = bikeWhite, fontWeight = FontWeight.Bold)
+                            Text(if (maintenanceEditId.isBlank()) "Νέα προγραμματισμένη εργασία" else "Ρύθμιση εργασίας", color = bikeWhite, fontWeight = FontWeight.Bold)
                             if (state.bikes.isEmpty()) {
                                 Text("Πρόσθεσε πρώτα ένα ποδήλατο.", color = bikeMuted)
                             } else {
@@ -248,9 +249,10 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                                         .put("lastKm", maintenanceLastKm)
                                         .put("lastDate", maintenanceLastDate)
                                         .put("notes", maintenanceNotes.trim())
-                                    action("saveMaintenance", fields, "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε.")
+                                    if (maintenanceEditId.isNotBlank()) fields.put("id", maintenanceEditId)
+                                    action("saveMaintenance", fields, if (maintenanceEditId.isBlank()) "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε." else "Η εργασία ενημερώθηκε.")
                                     maintenanceLabel = ""; maintenanceIntervalKm = ""; maintenanceIntervalDays = ""
-                                    maintenanceLastKm = ""; maintenanceLastDate = ""; maintenanceNotes = ""
+                                    maintenanceLastKm = ""; maintenanceLastDate = ""; maintenanceNotes = ""; maintenanceEditId = ""
                                 }, colors = ButtonDefaults.buttonColors(containerColor = bikeAccent, contentColor = Color(0xFF07140A))) { Text("Αποθήκευση ελέγχου") }
                             }
                         }
@@ -273,6 +275,16 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                                 if (remainingDays != null) Text(if (remainingDays > 0) "Απομένουν $remainingDays ημέρες" else "Έφτασε η ημερομηνία ελέγχου", color = bikeMuted, fontSize = 12.sp)
                                 if (task.notes.isNotBlank()) Text(task.notes, color = bikeMuted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(enabled = !loading, onClick = {
+                                        maintenanceBikeId = bike.id
+                                        maintenanceLabel = task.label
+                                        maintenanceIntervalKm = task.intervalKm?.toInt()?.toString() ?: ""
+                                        maintenanceIntervalDays = task.intervalDays?.toString() ?: ""
+                                        maintenanceLastKm = task.lastKm?.toInt()?.toString() ?: ""
+                                        maintenanceLastDate = task.lastDate
+                                        maintenanceNotes = task.notes
+                                        maintenanceEditId = task.id
+                                    }) { Text("Ρύθμιση") }
                                     OutlinedButton(enabled = !loading, onClick = {
                                         action("completeMaintenance", JSONObject().put("bikeId", bike.id).put("id", task.id), "Η εργασία καταχωρίστηκε στο ιστορικό.")
                                     }) { Text("Έγινε · Μηδενισμός") }
