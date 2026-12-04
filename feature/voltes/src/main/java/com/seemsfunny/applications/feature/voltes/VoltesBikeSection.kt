@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -45,6 +47,17 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
     var maintenanceLastDate by remember { mutableStateOf("") }
     var maintenanceNotes by remember { mutableStateOf("") }
     var maintenanceEditId by remember { mutableStateOf("") }
+    var editingBikeId by remember { mutableStateOf("") }
+    val detailDraft = remember { mutableStateMapOf<String, String>() }
+    val detailFields = listOf(
+        "frame" to "Πλαίσιο / σκελετός", "fork" to "Πιρούνι", "wheelset" to "Τροχοί / ζάντες",
+        "tires" to "Ελαστικά", "valves" to "Βαλβίδες", "sealant" to "Υγρό tubeless",
+        "groupset" to "Σύστημα ταχυτήτων", "crankset" to "Δισκοβραχίονας", "cassette" to "Κασέτα",
+        "chain" to "Αλυσίδα", "brakes" to "Φρένα", "rotors" to "Δισκόπλακες",
+        "handlebar" to "Τιμόνι / λαιμός", "saddle" to "Σέλα", "seatpost" to "Παλουκόσελο",
+        "pedals" to "Πετάλια", "other" to "Άλλα εξαρτήματα", "frontBar" to "Πίεση εμπρός (bar)",
+        "rearBar" to "Πίεση πίσω (bar)"
+    )
 
     suspend fun refresh() {
         val current = member ?: return
@@ -140,17 +153,20 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                             TextButton(enabled = !loading && odometer.isNotBlank(), onClick = {
                                 action("setOdometer", JSONObject().put("bikeId", bike.id).put("km", odometer.toLongOrNull() ?: -1), "Τα χιλιόμετρα ενημερώθηκαν.")
                             }) { Text("Αποθήκευση χιλιομέτρων", color = bikeAccent) }
-                            if (bike.details.length() > 0) {
-                                Divider(color = Color(0xFF304735))
-                                Text("Εξαρτήματα και πιέσεις", color = bikeWhite, fontWeight = FontWeight.SemiBold)
-                                val keys = listOf("frame" to "Πλαίσιο", "fork" to "Πιρούνι", "wheelset" to "Τροχοί", "tires" to "Ελαστικά", "groupset" to "Ταχύτητες", "brakes" to "Φρένα", "frontBar" to "Πίεση εμπρός", "rearBar" to "Πίεση πίσω")
-                                keys.filter { bike.details.has(it.first) }.forEach { (key, label) ->
-                                    val value = bike.details.optString(key)
-                                    Text("$label: ${if (key.endsWith("Bar")) "$value bar" else value}", color = bikeMuted, fontSize = 12.sp)
-                                }
-                            } else {
+                            Divider(color = Color(0xFF304735))
+                            Text("Εξαρτήματα και πιέσεις", color = bikeWhite, fontWeight = FontWeight.SemiBold)
+                            detailFields.filter { bike.details.has(it.first) && bike.details.optString(it.first).isNotBlank() }.forEach { (key, label) ->
+                                val value = bike.details.optString(key)
+                                Text("$label: ${if (key.endsWith("Bar")) "$value bar" else value}", color = bikeMuted, fontSize = 12.sp)
+                            }
+                            if (detailFields.none { bike.details.has(it.first) && bike.details.optString(it.first).isNotBlank() }) {
                                 Text("Δεν έχουν καταχωριστεί ακόμη εξαρτήματα ή πιέσεις.", color = bikeMuted, fontSize = 12.sp)
                             }
+                            OutlinedButton(enabled = !loading, onClick = {
+                                detailDraft.clear()
+                                detailFields.forEach { (key, _) -> if (bike.details.has(key)) detailDraft[key] = bike.details.optString(key) }
+                                editingBikeId = bike.id
+                            }) { Text("Επεξεργασία εξαρτημάτων / πιέσεων") }
                         }
                     }
                 }
@@ -298,6 +314,46 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                     }
                 }
             }
+        }
+        val editingBike = state.bikes.find { it.id == editingBikeId }
+        if (editingBike != null) {
+            AlertDialog(
+                onDismissRequest = { editingBikeId = "" },
+                title = { Text("Πληροφορίες ποδηλάτου", color = bikeWhite) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        detailFields.forEach { (key, label) ->
+                            OutlinedTextField(
+                                value = detailDraft[key] ?: "",
+                                onValueChange = { detailDraft[key] = it.take(if (key.endsWith("Bar")) 5 else 160) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text(label) },
+                                singleLine = true
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !loading, onClick = {
+                        val details = JSONObject()
+                        detailFields.forEach { (key, _) ->
+                            val raw = detailDraft[key]?.trim().orEmpty()
+                            if (raw.isNotBlank()) {
+                                if (key.endsWith("Bar")) {
+                                    raw.replace(',', '.').toDoubleOrNull()?.let { if (it in 0.5..10.0) details.put(key, it) }
+                                } else details.put(key, raw)
+                            }
+                        }
+                        action("saveBikeDetails", JSONObject().put("bikeId", editingBike.id).put("details", details), "Οι πληροφορίες ποδηλάτου αποθηκεύτηκαν.")
+                        editingBikeId = ""
+                    }) { Text("Αποθήκευση", color = bikeAccent) }
+                },
+                dismissButton = { TextButton(onClick = { editingBikeId = "" }) { Text("Ακύρωση") } },
+                containerColor = bikePanel
+            )
         }
     }
 }
