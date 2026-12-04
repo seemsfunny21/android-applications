@@ -9,11 +9,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "gr.seemsfunny.applications"
+        applicationId = "gr.seemsfunny.applications.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0.0-native"
+        versionCode = 6
+        versionName = "2.0.0-native-preview"
     }
 
     buildFeatures {
