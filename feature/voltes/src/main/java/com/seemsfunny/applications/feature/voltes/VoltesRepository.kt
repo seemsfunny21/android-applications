@@ -67,9 +67,21 @@ data class VoltesService(
     val notes: String
 )
 
+data class VoltesMaintenance(
+    val id: String,
+    val bikeId: String,
+    val label: String,
+    val intervalKm: Double?,
+    val intervalDays: Int?,
+    val lastKm: Double?,
+    val lastDate: String,
+    val notes: String
+)
+
 data class VoltesBikeState(
     val bikes: List<VoltesBike>,
     val services: List<VoltesService>,
+    val maintenance: List<VoltesMaintenance>,
     val memberKm: Double
 )
 
@@ -289,7 +301,22 @@ object VoltesRepository {
                 notes = item.optString("notes")
             )
         }
-        return VoltesBikeState(bikes, services, result.optDouble("memberKm", 0.0))
+        val maintenanceJson = result.optJSONArray("maintenance") ?: JSONArray()
+        val maintenance = (0 until maintenanceJson.length()).mapNotNull { i ->
+            val item = maintenanceJson.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            if (id.isBlank()) null else VoltesMaintenance(
+                id = id,
+                bikeId = item.optString("bike_id"),
+                label = item.optString("label"),
+                intervalKm = if (item.isNull("interval_km")) null else item.optDouble("interval_km"),
+                intervalDays = if (item.isNull("interval_days")) null else item.optInt("interval_days"),
+                lastKm = if (item.isNull("last_km")) null else item.optDouble("last_km"),
+                lastDate = item.optString("last_date"),
+                notes = item.optString("notes")
+            )
+        }
+        return VoltesBikeState(bikes, services, maintenance, result.optDouble("memberKm", 0.0))
     }
 
     fun bikeAction(context: Context, memberName: String, action: String, fields: JSONObject): JSONObject {
