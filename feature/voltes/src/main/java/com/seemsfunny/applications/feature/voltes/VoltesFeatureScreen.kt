@@ -42,6 +42,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var bootstrapPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmNew by remember { mutableStateOf("") }
+    var currentPassword by remember { mutableStateOf("") }
+    var profileNewPassword by remember { mutableStateOf("") }
+    var profileConfirmPassword by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         state = withContext(Dispatchers.IO) { VoltesRepository.loadState(context) }
@@ -145,7 +148,29 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                             Text("Τα στοιχεία μου", color = white, fontWeight = FontWeight.Bold)
                                             Text("Συμμετοχές: ${state.publicMembers.find { it.name == member!!.name }?.activityCount ?: 0}", color = muted)
                                             Text("Χιλιόμετρα ομάδας: ${state.publicMembers.find { it.name == member!!.name }?.activityKm?.let { "%.1f".format(it) } ?: "0"} km", color = muted)
-                                            Text("Η ενότητα ποδηλάτου και service θα συνδεθεί στο επόμενο στάδιο με το bike-services API.", color = muted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Text("Αλλαγή προσωπικού κωδικού", color = white, fontWeight = FontWeight.Bold)
+                                            VoltesField("Τρέχων κωδικός", currentPassword, { currentPassword = it }, true)
+                                            VoltesField("Νέος κωδικός", profileNewPassword, { profileNewPassword = it }, true)
+                                            VoltesField("Επιβεβαίωση νέου κωδικού", profileConfirmPassword, { profileConfirmPassword = it }, true)
+                                            Button(enabled = !loading && currentPassword.isNotBlank() && validCredential(profileNewPassword) && profileNewPassword == profileConfirmPassword, onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        withContext(Dispatchers.IO) { VoltesRepository.changePassword(context, currentPassword, profileNewPassword) }
+                                                        currentPassword = ""; profileNewPassword = ""; profileConfirmPassword = ""
+                                                        message = "Ο προσωπικός κωδικός άλλαξε με επιτυχία."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η αλλαγή κωδικού απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF07140A))) { Text("Αλλαγή κωδικού") }
+                                            Text("Η αλλαγή ανακαλεί τις προηγούμενες συνεδρίες και δημιουργεί νέα ασφαλή σύνδεση.", color = muted, fontSize = 11.sp)
                                         }
                                     }
                                 }
