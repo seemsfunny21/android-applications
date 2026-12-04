@@ -259,6 +259,19 @@ object VoltesRepository {
     }
 
 
+
+    fun setAvatar(context: Context, dataUrl: String): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Η σύνδεση έληξε. Συνδέσου ξανά.")
+        return post(
+            "member-accounts",
+            JSONObject()
+                .put("action", "setAvatar")
+                .put("memberToken", token)
+                .put("avatar", dataUrl)
+        )
+    }
+
     fun changePassword(context: Context, currentPassword: String, newPassword: String): JSONObject {
         val token = memberToken(context)
             ?: throw IllegalStateException("Η σύνδεση έληξε. Συνδέσου ξανά.")
