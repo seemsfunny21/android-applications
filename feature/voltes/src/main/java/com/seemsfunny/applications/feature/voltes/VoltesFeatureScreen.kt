@@ -48,6 +48,10 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
+    var recovering by remember { mutableStateOf(false) }
+    var recoveryCode by remember { mutableStateOf("") }
+    var recoveryPassword by remember { mutableStateOf("") }
+    var recoveryConfirm by remember { mutableStateOf("") }
     var bootstrapName by remember { mutableStateOf<String?>(null) }
     var bootstrapPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -261,6 +265,39 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                             }
+                        } else if (recovering) {
+                            LazyColumn {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Text("Επαναφορά προσωπικού κωδικού", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                            VoltesField("Όνομα ή ψευδώνυμο", name, { name = it })
+                                            VoltesField("Προσωρινός κωδικός Admin", recoveryCode, { recoveryCode = it }, true)
+                                            VoltesField("Νέος προσωπικός κωδικός", recoveryPassword, { recoveryPassword = it }, true)
+                                            VoltesField("Επιβεβαίωση νέου κωδικού", recoveryConfirm, { recoveryConfirm = it }, true)
+                                            Button(enabled = !loading && name.trim().length in 2..70 && recoveryCode.isNotBlank() && validCredential(recoveryPassword) && recoveryPassword == recoveryConfirm, onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        withContext(Dispatchers.IO) { VoltesRepository.resetPassword(context, name.trim(), recoveryCode, recoveryPassword) }
+                                                        member = withContext(Dispatchers.IO) { VoltesRepository.restoreSession(context) }
+                                                        recovering = false
+                                                        recoveryCode = ""; recoveryPassword = ""; recoveryConfirm = ""
+                                                        refresh()
+                                                        message = "Ο κωδικός επαναφέρθηκε και συνδέθηκες."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η επαναφορά απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF07140A))) { Text("Επαναφορά κωδικού") }
+                                            TextButton(onClick = { recovering = false; recoveryCode = ""; recoveryPassword = ""; recoveryConfirm = "" }) {
+                                                Text("Επιστροφή στη σύνδεση", color = accent)
+                                            }
+                                            Text("Ο προσωρινός κωδικός εκδίδεται από τον Admin και ισχύει για μία ώρα.", color = muted, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 item {
@@ -303,6 +340,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                             }) { Text(if (register) "Δημιουργία προφίλ" else "Σύνδεση") }
                                             TextButton(onClick = { register = !register; password = ""; confirm = "" }) {
                                                 Text(if (register) "Έχω ήδη λογαριασμό · Σύνδεση" else "Νέο μέλος · Εγγραφή", color = accent)
+                                            }
+                                            if (!register) TextButton(onClick = { recovering = true; recoveryCode = ""; recoveryPassword = ""; recoveryConfirm = "" }) {
+                                                Text("Έχω προσωρινό κωδικό επαναφοράς", color = accent)
                                             }
                                             Text("Τα ήδη καταχωρισμένα μέλη χρειάζονται αρχικό κωδικό από τον Admin.", color = muted, fontSize = 11.sp)
                                         }
