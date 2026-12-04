@@ -38,6 +38,12 @@ Each area has its own Gradle feature module. The Activity entry remains availabl
 - Keep existing browser/PWA repositories operational.
 - Prefer backward-compatible, additive backend changes only when required.
 
+## Build verification
+
+GitHub Actions builds the debug APK on every push to `main` and on pull requests. The artifact is named `seemsfunny-applications-debug` and is retained for 14 days. The project uses JDK 17, Gradle 8.13, and Android SDK 36.
+
+The Android `applicationId` remains `gr.seemsfunny.applications` to preserve the package identity of the previous Applications APK. The current native rewrite uses a new version code; installing over an existing copy still requires a compatible signing certificate.
+
 ## Project status
 
-Initial native project foundation and home-screen scaffold. Feature functionality, backend integration, automated build verification, and device testing are still pending.
+The initial native shell and CI build pipeline are in place. The 13 feature modules are currently structural placeholders. Their actual screens, business logic, authentication, and backend integrations must be migrated and verified before this app is suitable for daily use. The browser/PWA projects remain the production versions during migration.
