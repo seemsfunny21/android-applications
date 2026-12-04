@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyGenerator
+import javax.crypto.KeyGenerator
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
