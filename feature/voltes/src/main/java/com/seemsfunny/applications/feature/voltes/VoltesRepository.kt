@@ -255,6 +255,23 @@ object VoltesRepository {
         }
     }
 
+
+    fun changePassword(context: Context, currentPassword: String, newPassword: String): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Η σύνδεση έληξε. Συνδέσου ξανά.")
+        val result = post(
+            "member-accounts",
+            JSONObject()
+                .put("action", "changePassword")
+                .put("memberToken", token)
+                .put("currentPassword", currentPassword)
+                .put("newPassword", newPassword)
+        )
+        result.optString("memberToken").takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+            ?.let { saveMemberToken(context, it) }
+        return result
+    }
+
     fun logout(context: Context) {
         val token = memberToken(context)
         try {
