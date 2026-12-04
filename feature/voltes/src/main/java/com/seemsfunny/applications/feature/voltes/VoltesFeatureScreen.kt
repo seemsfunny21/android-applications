@@ -413,10 +413,13 @@ private fun RideCard(
     onSignup: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val departure = ride.time.ifBlank {
+        when (ride.timePeriod) { "morning" -> "Πρωί"; "noon" -> "Μεσημέρι"; "afternoon" -> "Απόγευμα"; else -> "Ώρα υπό συνεννόηση" }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = panel)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(ride.title, color = white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("📅 ${ride.date} · ${ride.time}", color = accent, fontSize = 13.sp)
+            Text("📅 ${ride.date} · $departure", color = accent, fontSize = 13.sp)
             if (ride.place.isNotBlank()) Text("📍 Σημείο συνάντησης: ${ride.place}", color = muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text("🚴 ${if (ride.done) ride.distanceKm else ride.estimateKm} km", color = white)
@@ -425,6 +428,11 @@ private fun RideCard(
             if (ride.routePoints.isNotEmpty()) {
                 Text("Διαδρομή", color = white, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 Text(ride.routePoints.joinToString(" → "), color = muted, fontSize = 12.sp)
+            }
+            if (!ride.done && ride.publicForecastMinutes != null) {
+                val minutes = ride.publicForecastMinutes
+                val duration = if (minutes >= 60) "${minutes / 60} ώ. ${minutes % 60} λ." else "$minutes λεπτά"
+                Text("Εκτιμώμενη διάρκεια: $duration", color = bikeMutedSafe, fontSize = 12.sp)
             }
             if (ride.done) {
                 Text(
@@ -517,3 +525,5 @@ private fun VoltesAvatar(dataUrl: String?, name: String, size: Int) {
         }
     }
 }
+
+private val bikeMutedSafe = Color(0xFFB3BBB6)
