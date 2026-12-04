@@ -36,6 +36,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
     var serviceWork by remember { mutableStateOf("Γενικό σέρβις") }
     var serviceKm by remember { mutableStateOf("") }
     var serviceNotes by remember { mutableStateOf("") }
+    var editingServiceId by remember { mutableStateOf("") }
     var maintenanceBikeId by remember { mutableStateOf("") }
     var maintenanceLabel by remember { mutableStateOf("") }
     var maintenanceIntervalKm by remember { mutableStateOf("") }
@@ -49,6 +50,9 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
         state = withContext(Dispatchers.IO) { VoltesRepository.loadBikeState(context, current.name) }
         if (selectedBikeId.isBlank() || state.bikes.none { it.id == selectedBikeId }) {
             selectedBikeId = state.bikes.firstOrNull { it.isDefault }?.id ?: state.bikes.firstOrNull()?.id.orEmpty()
+        }
+        if (maintenanceBikeId.isBlank() || state.bikes.none { it.id == maintenanceBikeId }) {
+            maintenanceBikeId = state.bikes.firstOrNull { it.isDefault }?.id ?: state.bikes.firstOrNull()?.id.orEmpty()
         }
     }
 
@@ -155,7 +159,7 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = bikePanel)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Νέο σέρβις", color = bikeWhite, fontWeight = FontWeight.Bold)
+                            Text(if (editingServiceId.isBlank()) "Νέο σέρβις" else "Διόρθωση σέρβις", color = bikeWhite, fontWeight = FontWeight.Bold)
                             if (state.bikes.isEmpty()) {
                                 Text("Πρόσθεσε πρώτα ένα ποδήλατο στην καρτέλα Ποδήλατο.", color = bikeMuted)
                             } else {
@@ -177,9 +181,11 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                                         .put("work", serviceWork.trim())
                                         .put("notes", serviceNotes.trim())
                                         .put("km", serviceKm)
-                                    action("addService", fields, "Το σέρβις αποθηκεύτηκε.")
+                                    if (editingServiceId.isNotBlank()) fields.put("id", editingServiceId)
+                                    action(if (editingServiceId.isBlank()) "addService" else "updateService", fields, if (editingServiceId.isBlank()) "Το σέρβις αποθηκεύτηκε." else "Το σέρβις διορθώθηκε.")
                                     serviceNotes = ""
                                     serviceKm = ""
+                                    editingServiceId = ""
                                 }, colors = ButtonDefaults.buttonColors(containerColor = bikeAccent, contentColor = Color(0xFF07140A))) { Text("Καταχώριση σέρβις") }
                             }
                         }
@@ -195,6 +201,19 @@ fun VoltesBikeSection(member: VoltesMember?, serviceMode: Boolean, maintenanceMo
                             Text("🔧 ${service.work}", color = bikeWhite)
                             Text("📅 ${service.date}${service.km?.let { " · ${it.toLong()} km" } ?: ""}", color = bikeMuted, fontSize = 12.sp)
                             if (service.notes.isNotBlank()) Text(service.notes, color = bikeMuted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                OutlinedButton(enabled = !loading, onClick = {
+                                    selectedBikeId = service.bikeId
+                                    serviceDate = service.date
+                                    serviceWork = service.work
+                                    serviceKm = service.km?.toLong()?.toString() ?: ""
+                                    serviceNotes = service.notes
+                                    editingServiceId = service.id
+                                }) { Text("Διόρθωση") }
+                                OutlinedButton(enabled = !loading, onClick = {
+                                    action("deleteService", JSONObject().put("bikeId", service.bikeId).put("id", service.id), "Η καταχώριση διαγράφηκε.")
+                                }) { Text("Διαγραφή") }
+                            }
                         }
                     }
                 }
