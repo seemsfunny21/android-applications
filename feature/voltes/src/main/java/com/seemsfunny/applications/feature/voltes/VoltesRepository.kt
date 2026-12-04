@@ -110,7 +110,7 @@ object VoltesRepository {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             val result = if (raw.isBlank()) JSONObject() else JSONObject(raw)
-            if (code !in 200..299 || result.has("error") || result.optBoolean("ok") == false) {
+            if (code !in 200..299 || result.has("error") || (result.has("ok") && !result.optBoolean("ok"))) {
                 throw IllegalStateException(result.optString("error").ifBlank { "Σφάλμα επικοινωνίας ($code)." })
             }
             return result
