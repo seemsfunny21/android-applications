@@ -46,4 +46,6 @@ The Android `applicationId` remains `gr.seemsfunny.applications` to preserve the
 
 ## Project status
 
-The initial native shell and CI build pipeline are in place. The 13 feature modules are currently structural placeholders. Their actual screens, business logic, authentication, and backend integrations must be migrated and verified before this app is suitable for daily use. The browser/PWA projects remain the production versions during migration.
+The native shell and CI build pipeline are in place. The Voltes module is being migrated in verified increments against the existing PWA and Supabase contracts. Its current native scope includes public ride cards, ride history, participation signup/cancellation, public member directory, member registration/login, encrypted member sessions, profile photos, password change/recovery, bicycle records, component and tyre-pressure details, service history, and scheduled maintenance. The remaining Voltes Admin and community/game workflows are not yet migrated.
+
+The other application modules still require their own feature-by-feature migrations and verification. A successful Gradle build alone is not considered feature parity. The browser/PWA projects remain the production versions until each native module has passed functional testing.
