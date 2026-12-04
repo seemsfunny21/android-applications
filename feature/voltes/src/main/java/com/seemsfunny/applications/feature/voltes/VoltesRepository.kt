@@ -264,6 +264,21 @@ object VoltesRepository {
 
 
 
+
+    fun resetPassword(context: Context, name: String, resetCode: String, newPassword: String): JSONObject {
+        val result = post(
+            "member-accounts",
+            JSONObject()
+                .put("action", "resetPassword")
+                .put("name", name)
+                .put("resetCode", resetCode)
+                .put("newPassword", newPassword)
+        )
+        result.optString("memberToken").takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+            ?.let { saveMemberToken(context, it) }
+        return result
+    }
+
     fun setAvatar(context: Context, dataUrl: String): JSONObject {
         val token = memberToken(context)
             ?: throw IllegalStateException("Η σύνδεση έληξε. Συνδέσου ξανά.")
