@@ -89,17 +89,14 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "profile" to "Προφίλ").forEach { (key, label) ->
-                        FilterChip(
-                            selected = tab == key,
+                        Button(
                             onClick = { tab = key },
-                            label = { Text(label, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent,
-                                selectedLabelColor = Color(0xFF07140A),
-                                containerColor = panel,
-                                labelColor = white
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (tab == key) accent else panel,
+                                contentColor = if (tab == key) Color(0xFF07140A) else white
                             )
-                        )
+                        ) { Text(label, fontSize = 12.sp) }
                     }
                 }
                 if (loading) {
