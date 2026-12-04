@@ -1,0 +1,191 @@
+package com.seemsfunny.applications.feature.activity
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.time.LocalDateTime
+import java.time.Period
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Member token is encrypted with an AES key held by Android Keystore.
+ * No Supabase service-role or secret key is shipped in this client.
+ */
+object ActivityCloud {
+    private const val BASE = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/"
+    private const val KEY_ALIAS = "seemsfunny.activity.member.v1"
+    private const val PREFS = "activity-cloud-secure"
+    private const val TOKEN = "member-token"
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun saveToken(context: Context, token: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        check(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(TOKEN, packed).commit()
+        )
+    }
+
+    private fun readToken(context: Context): String? {
+        val packed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(TOKEN, null) ?: return null
+        return try {
+            val parts = packed.split(":", limit = 2)
+            require(parts.size == 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                key(),
+                GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP))
+            )
+            String(
+                cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)),
+                Charsets.UTF_8
+            )
+        } catch (_: Exception) {
+            clearToken(context)
+            null
+        }
+    }
+
+    fun hasToken(context: Context): Boolean = !readToken(context).isNullOrBlank()
+
+    fun clearToken(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(TOKEN).apply()
+    }
+
+    private fun request(path: String, body: JSONObject, token: String? = null): JSONObject {
+        val connection = (URL(BASE + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Cache-Control", "no-store")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (code == 401) {
+                throw SecurityException(
+                    result.optString("error").ifBlank { "Η σύνδεση έληξε. Συνδέσου ξανά." }
+                )
+            }
+            if (code !in 200..299 || result.optBoolean("ok") == false || result.has("error")) {
+                throw IllegalStateException(
+                    result.optString("error").ifBlank { "Η υπηρεσία δεν απάντησε σωστά ($code)." }
+                )
+            }
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun exchangePairCode(context: Context, code: String): String {
+        require(code.matches(Regex("^[0-9a-f]{64}$"))) {
+            "Ο σύνδεσμος σύνδεσης δεν είναι έγκυρος."
+        }
+        val result = request(
+            "member-accounts",
+            JSONObject().put("action", "exchangeActivityPairCode").put("pairCode", code)
+        )
+        val token = result.optString("memberToken")
+        require(token.matches(Regex("^[0-9a-f]{64}$"))) {
+            "Η σύνδεση δεν επέστρεψε έγκυρο token."
+        }
+        saveToken(context, token)
+        return result.optJSONObject("member")?.optString("name").orEmpty()
+    }
+
+    fun logout(context: Context) {
+        val token = readToken(context)
+        try {
+            if (token != null) {
+                request(
+                    "member-accounts",
+                    JSONObject().put("action", "logout").put("memberToken", token)
+                )
+            }
+        } finally {
+            clearToken(context)
+        }
+    }
+
+    suspend fun syncDailySteps(
+        context: Context,
+        client: HealthConnectClient,
+        days: Long = 7
+    ): JSONObject {
+        require(days in 1..60)
+        val token = readToken(context)
+            ?: throw IllegalStateException("Σύνδεσε πρώτα το προφίλ της Ποδηλασίας.")
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.now(zone)
+        val start = now.toLocalDate().minusDays(days - 1).atStartOfDay()
+        val end = LocalDateTime.now(zone)
+        val totals = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+                timeRangeSlicer = Period.ofDays(1)
+            )
+        )
+        val daily = JSONArray()
+        totals.forEach { bucket ->
+            val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
+            daily.put(
+                JSONObject()
+                    .put("date", bucket.startTime.toLocalDate().toString())
+                    .put("steps", total.coerceIn(0L, 100000L))
+            )
+        }
+        if (daily.length() == 0) return JSONObject().put("ok", true).put("saved", 0)
+        return request(
+            "activity-sync",
+            JSONObject().put("action", "sync").put("days", daily),
+            token
+        )
+    }
+}
