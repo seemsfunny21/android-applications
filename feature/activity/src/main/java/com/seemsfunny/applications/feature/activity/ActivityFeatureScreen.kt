@@ -133,6 +133,44 @@ fun ActivityFeatureScreen(
         }
     }
 
+    // Refresh the last seven days whenever the Activity screen opens with
+    // both the Health Connect permission and a linked cycling profile.
+    LaunchedEffect(connected, permissionGranted) {
+        if (connected && permissionGranted && !loading) {
+            loading = true
+            message = "Αυτόματος συγχρονισμός κατά το άνοιγμα της Δραστηριότητας…"
+            try {
+                val summary = withContext(Dispatchers.IO) {
+                    val client = HealthConnectClient.getOrCreate(context)
+                    val generation = PrivateStore.generation(context)
+                    val local = PrivateStore.merge(
+                        context,
+                        HealthReader.collect(client, 7),
+                        generation
+                    )
+                    val cloud = ActivityCloud.syncDailySteps(context, client, 7)
+                    val rewards = cloud.optJSONArray("rewards")
+                    val coins = if (rewards == null) 0 else
+                        (0 until rewards.length()).sumOf { index ->
+                            rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
+                        }
+                    Triple(
+                        local.getJSONArray("records").length(),
+                        cloud.optInt("saved"),
+                        coins
+                    )
+                }
+                historyRecords = summary.first.toLong()
+                message = "Αυτόματος συγχρονισμός ολοκληρώθηκε: " +
+                    "${summary.second} ημερήσια σύνολα, ${summary.third} νέα νομίσματα."
+            } catch (error: Exception) {
+                message = error.message ?: "Ο αυτόματος συγχρονισμός απέτυχε."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     fun readTodaySteps() {
         scope.launch {
             loading = true
