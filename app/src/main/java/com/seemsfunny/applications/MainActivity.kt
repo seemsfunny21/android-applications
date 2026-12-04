@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
        onDismissRequest = { if (!downloading) availableRelease = null },
        title = { Text("Διαθέσιμη αναβάθμιση") },
        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Υπάρχει νεότερη έκδοση της SeemsFunny (\${release.tag}).")
+        Text("Υπάρχει νεότερη έκδοση της SeemsFunny ($release.tag).")
         if (updateStatus.isNotBlank()) Text(updateStatus)
        } },
        confirmButton = { Button(enabled = !downloading, onClick = { downloadAndInstall(release) }) {
