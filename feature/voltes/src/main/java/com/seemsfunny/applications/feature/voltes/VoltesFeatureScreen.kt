@@ -1,5 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -121,7 +126,10 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Text("Το προφίλ μου", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                            Text(member!!.name, color = accent, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                VoltesAvatar(member!!.avatarDataUrl, member!!.name, 58)
+                                                Text(member!!.name, color = accent, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                             Text("Σύνδεση με τον υπάρχοντα λογαριασμό της ομάδας.", color = muted, fontSize = 12.sp)
                                             Button(
                                                 enabled = !loading,
@@ -196,8 +204,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                                         val result = withContext(Dispatchers.IO) {
                                                             VoltesRepository.login(context, bootstrapName!!, bootstrapPassword, newPassword)
                                                         }
-                                                        member = result.optJSONObject("member")?.optString("name")
-                                                            ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+                                                        member = withContext(Dispatchers.IO) { VoltesRepository.restoreSession(context) }
                                                         bootstrapName = null
                                                         bootstrapPassword = ""
                                                         newPassword = ""
@@ -242,8 +249,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                                             bootstrapName = clean
                                                             bootstrapPassword = password
                                                         } else {
-                                                            member = result.optJSONObject("member")?.optString("name")
-                                                                ?.takeIf { it.isNotBlank() }?.let(::VoltesMember)
+                                                            member = withContext(Dispatchers.IO) { VoltesRepository.restoreSession(context) }
                                                             refresh()
                                                             message = if (register) "Το προφίλ δημιουργήθηκε." else "Η σύνδεση ολοκληρώθηκε."
                                                         }
@@ -279,11 +285,14 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                             items(ordered, key = { it.name }) { rider ->
                                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                     Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(rider.name, color = white, fontWeight = FontWeight.SemiBold)
-                                            Text("${rider.activityCount} / ${rider.activityTotal} συμμετοχές", color = muted, fontSize = 12.sp)
+                                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            VoltesAvatar(rider.avatarDataUrl, rider.name, 42)
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(rider.name, color = white, fontWeight = FontWeight.SemiBold)
+                                                Text("${rider.activityCount} / ${rider.activityTotal} συμμετοχές", color = muted, fontSize = 12.sp)
+                                                Text("${"%.1f".format(rider.activityKm)} km", color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
                                         }
-                                        Text("${"%.1f".format(rider.activityKm)} km", color = accent, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -445,3 +454,25 @@ private fun RowScope.Metric(label: String, value: String) {
 
 private fun validCredential(value: String) =
     value.matches(Regex("^[0-9]{4,8}$")) || value.length in 5..15
+
+@Composable
+private fun VoltesAvatar(dataUrl: String?, name: String, size: Int) {
+    val bitmap = remember(dataUrl) {
+        try {
+            val encoded = dataUrl?.substringAfter("base64,") ?: ""
+            if (encoded.isBlank()) null else {
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }
+        } catch (_: Exception) { null }
+    }
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = "Φωτογραφία $name", modifier = Modifier.size(size.dp), contentScale = ContentScale.Crop)
+    } else {
+        Surface(modifier = Modifier.size(size.dp), shape = MaterialTheme.shapes.large, color = panelAlt) {
+            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text(name.trim().firstOrNull()?.uppercase() ?: "?", color = accent, fontWeight = FontWeight.Bold, fontSize = (size / 2).sp)
+            }
+        }
+    }
+}
