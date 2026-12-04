@@ -88,7 +88,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "profile" to "Προφίλ").forEach { (key, label) ->
+                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "profile" to "Προφίλ").forEach { (key, label) ->
                         Button(
                             onClick = { tab = key },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
@@ -264,6 +264,8 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                             }
                         }
                     }
+                    "bikes" -> VoltesBikeSection(member = member, serviceMode = false, onNeedLogin = { tab = "profile" })
+                    "service" -> VoltesBikeSection(member = member, serviceMode = true, onNeedLogin = { tab = "profile" })
                     else -> {
                         val completed = state.rides.filter { it.done }
                         val rides = state.rides.filter { it.done == (tab == "history") }
