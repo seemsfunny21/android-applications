@@ -99,6 +99,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  var loading by remember{mutableStateOf(false)}
  var saving by remember{mutableStateOf(false)}
  var message by remember{mutableStateOf("")}
+ var confirmSkip by remember{mutableStateOf(false)}
  var refresh by remember{mutableIntStateOf(0)}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
@@ -155,8 +156,9 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   val fixed=if(value==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",value);"creta"->fixedStaff(data,"Νίκος",value);else->null}else null
   selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
  }
- fun skipTask(){
+ fun skipTask(force:Boolean=false){
   if(saving||loading||!canEdit)return
+  if(existing.isNotEmpty()&&!force){confirmSkip=true;return}
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
   val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
   val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
@@ -177,7 +179,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
     val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
     revision=result.optLong("revision",revision+1);snapshot=updated;selectedIds=emptySet()
     context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
-    message="✓ Καταχωρίστηκε: Δεν χρειάστηκε."
+    message="✓ Καταχωρίστηκε: Δεν χρειάστηκε.";confirmSkip=false
    }catch(e:Exception){message=e.message?:"Αποτυχία συγχρονισμού."}
    saving=false
   }
@@ -249,5 +251,15 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
   item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
+ if(confirmSkip){
+  AlertDialog(
+   onDismissRequest={confirmSkip=false},
+   title={Text("Ακύρωση υπάρχουσας καταχώρισης")},
+   text={Text("Να ακυρωθεί η υπάρχουσα ανάθεση και να σημειωθεί ότι δεν χρειάστηκε;")},
+   confirmButton={Button(onClick={skipTask(true)}){Text("Επιβεβαίωση")}},
+   dismissButton={TextButton(onClick={confirmSkip=false}){Text("Άκυρο")}}
+  )
+ }
+
  }
 }
