@@ -32,6 +32,7 @@ import com.seemsfunny.applications.feature.tvguide.TvGuideFeatureScreen
 import com.seemsfunny.applications.feature.games.GamesFeatureScreen
 import com.seemsfunny.applications.feature.apothiki.ApothikiFeatureScreen
 import com.seemsfunny.applications.feature.predictions.PredictionsFeatureScreen
+import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
 import org.json.JSONObject
@@ -229,6 +230,8 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
   ApothikiFeatureScreen(onBack={selected=null})
  } else if(selected=="predictions") {
   PredictionsFeatureScreen(onBack={selected=null})
+ } else if(selected=="admin") {
+  AdminFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {

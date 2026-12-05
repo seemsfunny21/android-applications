@@ -1,0 +1,173 @@
+package com.seemsfunny.applications.feature.admin
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private val adminPanel=Color(0xFF102844)
+private val adminAccent=Color(0xFF75B7FF)
+private val adminMuted=Color(0xFFB8C7D9)
+private val adminBases=listOf("https://zrbmsziipzabnniqcpav.supabase.co","https://oikcdjnxkmgrpyedxera.supabase.co")
+private val adminLabels=listOf("Κεντρική βάση","Δρομολόγια / Αποθήκη")
+private val adminJobs=listOf("project-maintenance-cron-retention","project-maintenance-daily-health","project-maintenance-daily-integrity","project-maintenance-safe-nightly")
+private val adminJobLabels=mapOf(
+ "project-maintenance-cron-retention" to "Καθαρισμός logs",
+ "project-maintenance-daily-health" to "Ημερήσια υγεία",
+ "project-maintenance-daily-integrity" to "Ημερήσια ακεραιότητα",
+ "project-maintenance-safe-nightly" to "Ασφαλής νυχτερινή συντήρηση"
+)
+private val adminCheckLabels=mapOf(
+ "ledger_balance_discrepancies" to "Διαφορές λογιστικού υπολοίπου",
+ "negative_prediction_balances" to "Αρνητικά υπόλοιπα Προβλέψεων",
+ "negative_cycling_balances" to "Αρνητικά υπόλοιπα Ποδηλασίας",
+ "negative_round_amounts" to "Αρνητικά ποσά παρτίδων",
+ "stale_open_rounds" to "Παλιές ανοιχτές παρτίδες",
+ "duplicate_official_credits" to "Διπλές επιβραβεύσεις",
+ "invalid_predictions_season_count" to "Σεζόν Προβλέψεων",
+ "invalid_cycling_season_count" to "Σεζόν Ποδηλασίας",
+ "duplicate_active_driver_days" to "Διπλοί οδηγοί",
+ "invalid_route_duration" to "Μη έγκυροι χρόνοι",
+ "invalid_leave_dates" to "Μη έγκυρες άδειες",
+ "invalid_warehouse_revision" to "Ακεραιότητα αποθήκης"
+)
+private fun adminPost(base:String,body:JSONObject):JSONObject{
+ val c=(URL(base+"/functions/v1/system-maintenance").openConnection() as HttpURLConnection).apply{
+  requestMethod="POST";connectTimeout=12000;readTimeout=35000;doOutput=true
+  setRequestProperty("Content-Type","application/json")
+  setRequestProperty("Cache-Control","no-store")
+ }
+ try{
+  c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
+  val code=c.responseCode
+  val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}.orEmpty()
+  val result=try{JSONObject(raw)}catch(_:Exception){JSONObject()}
+  if(code !in 200..299||!result.optBoolean("ok"))throw IllegalStateException(result.optString("error","HTTP "+code))
+  return result
+ }finally{c.disconnect()}
+}
+private fun adminBytes(value:Long):String=String.format(Locale.forLanguageTag("el-GR"),"%.1f MB",value/1_000_000.0)
+private fun adminDate(value:String):String=try{val d=SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(value.substringBefore("."))?:Date();SimpleDateFormat("d/M HH:mm",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){value.ifBlank{"Δεν έχει εκτελεστεί"}}
+
+@Composable
+fun AdminFeatureScreen(onBack:()->Unit){
+ val scope= rememberCoroutineScope()
+ var password by remember{mutableStateOf("")}
+ var token by remember{mutableStateOf("")}
+ var states by remember{mutableStateOf(listOf<JSONObject?>(null,null))}
+ var errors by remember{mutableStateOf(listOf("",""))}
+ var loading by remember{mutableStateOf(false)}
+ var message by remember{mutableStateOf("")}
+ var expanded by remember{mutableStateOf(setOf<Int>())}
+
+ fun run(action:String){
+  if(token.isBlank()||loading)return
+  loading=true;message=when(action){"check"->"Πλήρης έλεγχος σε εξέλιξη…";"repair"->"Εκτελείται η ασφαλής συντήρηση…";else->"Ανανέωση κατάστασης…"}
+  scope.launch{
+   val newStates=states.toMutableList();val newErrors=errors.toMutableList()
+   for(i in adminBases.indices){
+    try{
+     val response=withContext(Dispatchers.IO){adminPost(adminBases[i],JSONObject().put("action",action).put("adminToken",token))}
+     newStates[i]=response.optJSONObject("data")?:response
+     newErrors[i]=""
+    }catch(e:Exception){newErrors[i]=e.message?:"Αποτυχία επικοινωνίας"}
+   }
+   states=newStates.toList();errors=newErrors.toList()
+   message=if(newErrors.all{it.isBlank()})when(action){"check"->"Ο πλήρης έλεγχος ολοκληρώθηκε.";"repair"->"Η ασφαλής συντήρηση ολοκληρώθηκε." ;else->"Η κατάσταση ενημερώθηκε."}else "Υπάρχουν βάσεις που δεν απάντησαν. Δες τις λεπτομέρειες."
+   loading=false
+  }
+ }
+ fun login(){
+  if(loading||password.isBlank())return
+  loading=true;message="Έλεγχος διαπιστευτηρίων…"
+  scope.launch{
+   try{
+    val response=withContext(Dispatchers.IO){adminPost(adminBases[0],JSONObject().put("action","login").put("password",password))}
+    val received=response.optString("adminToken")
+    check(received.matches(Regex("^[a-f0-9]{64}$"))){ "Μη έγκυρο διακριτικό διαχειριστή." }
+    token=received;password="";message="Σύνδεση επιτυχής."
+    loading=false
+    run("status")
+   }catch(e:Exception){message=e.message?:"Αποτυχία σύνδεσης.";loading=false}
+  }
+ }
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Column{Text("Διαχείριση συστήματος",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Υγεία εφαρμογών · Συντήρηση",color=adminMuted,fontSize=11.sp)}
+   TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
+  }
+  if(token.isBlank()){
+   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Text("Σύνδεση διαχειριστή",color=Color.White,style=MaterialTheme.typography.titleMedium)
+     Text("Σύνδεση με τον προσωπικό κωδικό διαχείρισης. Το διακριτικό παραμένει μόνο στη μνήμη της εφαρμογής.",color=adminMuted,fontSize=11.sp)
+     OutlinedTextField(value=password,onValueChange={password=it.take(15)},label={Text("PIN ή κωδικός")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     Button(onClick={login()},enabled=!loading&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(loading)"Σύνδεση…" else "Σύνδεση")}
+    }
+   }
+  }else{
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    OutlinedButton(onClick={run("status")},enabled=!loading,modifier=Modifier.weight(1f)){Text("Ανανέωση")}
+    Button(onClick={run("check")},enabled=!loading,modifier=Modifier.weight(1f)){Text("Πλήρης έλεγχος")}
+   }
+   Button(onClick={run("repair")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text(if(loading)"Εργασία σε εξέλιξη…" else "Ασφαλής συντήρηση")}
+   states.forEachIndexed{index,data->
+    Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+     Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(adminLabels[index],color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+      if(errors[index].isNotBlank())Text(errors[index],color=Color(0xFFFFB4AB),fontSize=11.sp)
+      if(data==null&&errors[index].isBlank())Text("Δεν έχει φορτωθεί κατάσταση.",color=adminMuted)
+      if(data!=null){
+       val pct=data.optDouble("capacity_percent",Double.NaN)
+       Text(if(pct.isFinite())String.format(Locale.US,"%.2f%% χωρητικότητα",pct) else "Χωρητικότητα μη διαθέσιμη",color=if(pct>=95)Color(0xFFFF8A80) else if(pct>=70)Color(0xFFFFD180) else adminAccent,fontWeight=FontWeight.Bold)
+       Text(adminBytes(data.optLong("database_bytes"))+" / 500 MB",color=adminMuted,fontSize=11.sp)
+       val jobs=data.optJSONArray("jobs")?:JSONArray()
+       val active=(0 until jobs.length()).count{jobs.optJSONObject(it)?.optBoolean("active")==true}
+       val failures=data.optJSONArray("failures")?:JSONArray()
+       val failureCount=(0 until failures.length()).sumOf{failures.optJSONObject(it)?.optInt("count")?:0}
+       val integrity=data.optJSONObject("integrity")
+       Text("Cron ενεργά: "+active+" · Αποτυχίες: "+failureCount,color=Color.White,fontSize=12.sp)
+       Text("Ακεραιότητα: "+(integrity?.optInt("issue_count")?.toString()?: "Άγνωστη"),color=if((integrity?.optInt("issue_count")?:0)>0)Color(0xFFFF8A80) else adminAccent,fontSize=12.sp)
+       Text("Έλεγχος υγείας: "+adminDate(data.optJSONObject("health")?.optString("checked_at").orEmpty()),color=adminMuted,fontSize=10.sp)
+       Text("Τελευταία ανάγνωση: "+adminDate(data.optString("checked_at")),color=adminMuted,fontSize=10.sp)
+       TextButton(onClick={expanded=if(index in expanded)expanded-index else expanded+index}){Text(if(index in expanded)"Απόκρυψη λεπτομερειών" else "Εργασίες και ευρήματα")}
+       if(index in expanded){
+        for(name in adminJobs){
+         val job=(0 until jobs.length()).mapNotNull{jobs.optJSONObject(it)}.firstOrNull{it.optString("name")==name}
+         Text((adminJobLabels[name]?:name)+": "+when{job==null->"Λείπει";!job.optBoolean("active")->"Ανενεργή";job.optInt("failed_24h")>0->"Αποτυχίες "+job.optInt("failed_24h");else->"Ενεργή"},color=if(job==null||!job.optBoolean("active"))Color(0xFFFF8A80) else adminMuted,fontSize=11.sp)
+        }
+        val checks=integrity?.optJSONObject("checks")?:JSONObject()
+        checks.keys().forEach{key->val value=checks.optInt(key);if(value>0)Text((adminCheckLabels[key]?:key)+": "+value,color=Color(0xFFFF8A80),fontSize=11.sp)}
+        val history=data.optJSONArray("maintenance_history")?:JSONArray()
+        Text("Ιστορικό συντήρησης: "+history.length()+" εγγραφές",color=adminMuted,fontSize=11.sp)
+        if(history.length()>0){val last=history.optJSONObject(0)?:JSONObject();Text("Τελευταία: "+adminDate(last.optString("finished_at"))+" · "+if(last.optBoolean("success"))"ΟΚ" else "Αποτυχία",color=adminMuted,fontSize=10.sp)}
+       }
+      }
+     }
+    }
+   }
+   TextButton(onClick={token="";states=listOf(null,null);errors=listOf("","");message="Αποσυνδέθηκες."},modifier=Modifier.fillMaxWidth()){Text("Αποσύνδεση")}
+  }
+  Text(message,color=if(message.contains("ολοκληρώθηκε")||message.contains("επιτυχής"))adminAccent else adminMuted,fontSize=11.sp)
+  Text("© 2026 seemsfunny",color=adminMuted,fontSize=10.sp,modifier=Modifier.fillMaxWidth())
+ }
+}
