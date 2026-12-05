@@ -292,6 +292,54 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
   item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
+  }
+  if(section=="history"){
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+    OutlinedButton(onClick={historyMonth=runCatching{YearMonth.parse(historyMonth).minusMonths(1).toString()}.getOrDefault(today().take(7))}){Text("‹")}
+    Text(historyMonth,color=Color.White,style=MaterialTheme.typography.titleMedium)
+    OutlinedButton(onClick={historyMonth=runCatching{YearMonth.parse(historyMonth).plusMonths(1).toString()}.getOrDefault(today().take(7))}){Text("›")}
+   }}
+   if(historyDays.isEmpty())item{Text("Δεν υπάρχουν καταχωρίσεις για αυτόν τον μήνα.",color=muted)}
+   items(historyDays,key={it.first}){entry->
+    val date=entry.first
+    val lines=warehouseHistoryLines(entry.second,snapshot,data.staff)
+    Card(colors=CardDefaults.cardColors(containerColor=panel)){
+     Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(dateLabel(date),color=Color.White,style=MaterialTheme.typography.titleMedium)
+      if(lines.isEmpty())Text("Δεν υπάρχουν αναλυτικές καταχωρίσεις.",color=muted,fontSize=11.sp)
+      lines.forEach{line->Text(line,color=muted,fontSize=11.sp)}
+      TextButton(onClick={selectDay(date);section="picking"}){Text("Άνοιγμα ημέρας")}
+     }
+    }
+   }
+  }
+  if(section=="stats"){
+   if(!data.isAdmin)item{Text("Τα στατιστικά είναι διαθέσιμα μόνο στον Admin.",color=muted)}
+   else{
+    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+     listOf("day" to "Ημέρα","week" to "Εβδομ.","month" to "Μήνας","year" to "Έτος","all" to "Όλα").forEach{option->
+      if(statsPeriod==option.first)Button(onClick={statsPeriod=option.first},modifier=Modifier.weight(1f)){Text(option.second,fontSize=9.sp)}
+      else OutlinedButton(onClick={statsPeriod=option.first},modifier=Modifier.weight(1f)){Text(option.second,fontSize=9.sp)}
+     }
+    }}
+    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     if(statsGroup=="pick")Button(onClick={statsGroup="pick"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={statsGroup="pick"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
+     if(statsGroup=="jobs")Button(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}else OutlinedButton(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}
+    }}
+    item{Text(statsDays.size.toString()+" ημέρες με καταγραφές",color=muted,fontSize=11.sp)}
+    if(statsRows.none{it.counts.values.sum()>0})item{Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη περίοδο.",color=muted)}
+    items(statsRows.filter{it.counts.values.sum()>0},key={it.person.id}){row->
+     val total=row.counts.values.sum()
+     Card(colors=CardDefaults.cardColors(containerColor=panel)){
+      Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(row.person.name,color=Color.White,fontWeight=FontWeight.SemiBold);Text("Σύνολο "+total,color=accent,fontWeight=FontWeight.Bold)}
+       Text(statsTasks.joinToString("  ·  "){task->task.title+": "+(row.counts[task.key]?:0)},color=muted,fontSize=10.sp)
+      }
+     }
+    }
+    item{Text("Κάθε συμμετοχή μετρά μία φορά ανά καταχώριση.",color=muted,fontSize=10.sp)}
+   }
+  }
  }
  if(confirmSkip){
   AlertDialog(
