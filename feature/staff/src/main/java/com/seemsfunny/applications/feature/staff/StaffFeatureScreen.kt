@@ -1,13 +1,20 @@
 package com.seemsfunny.applications.feature.staff
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,10 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -38,6 +48,26 @@ private val workPanel = Color(0xFF102844)
 private val workAccent = Color(0xFF75B7FF)
 private val workMuted = Color(0xFFB8C7D9)
 private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
+
+@Composable
+fun WorkAvatar(person: WorkStaff) {
+    val bitmap = remember(person.avatar) {
+        runCatching {
+            val encoded = person.avatar.substringAfter("base64,", "")
+            if (encoded.isBlank()) null else {
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(42.dp).clip(CircleShape))
+    } else {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF345C86)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Text(person.name.take(1).uppercase(), color = Color.White)
+        }
+    }
+}
 
 private fun normalizeWorkSearch(value: String): String = Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "").lowercase().replace('ς', 'σ')
@@ -153,6 +183,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
                 items(members, key = { it.id }) { person ->
                     Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            WorkAvatar(person)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(person.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                                 Text(if (person.active) "Ενεργός" else "Ανενεργός", color = if (person.active) workAccent else workMuted, fontSize = 11.sp)
@@ -171,6 +202,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             items(inactiveMembers, key = { it.id }) { person ->
                 Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        WorkAvatar(person)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(person.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                             Text("Ανενεργός", color = workMuted, fontSize = 11.sp)
