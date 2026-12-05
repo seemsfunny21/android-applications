@@ -94,7 +94,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    val local=context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).getString("snapshot",null)
    snapshot=cloud?:if(local!=null)try{JSONObject(local)}catch(_:Exception){blankSnapshot()}else blankSnapshot()
    message=if(revision>0)"Κοινό ιστορικό · έκδοση "+revision else if(staff?.isAdmin==true)"Έτοιμο για αρχική δημιουργία κοινού ιστορικού." else "Δεν υπάρχει κοινό ιστορικό. Χρειάζεται αρχική δημιουργία από Admin."
-   selectedIds=selected(snapshot,day,tasks.first{it.key==taskKey},route)
+   selectedIds=selected(snapshot,day,tasks.first{it.key==taskKey},if(taskKey=="putaway")putawayKey else route)
   }catch(e:Exception){staff=null;message=e.message?:"Δεν φορτώθηκαν τα δεδομένα."}
   loading=false
  }
