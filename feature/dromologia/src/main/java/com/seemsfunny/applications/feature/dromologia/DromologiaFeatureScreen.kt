@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
+import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -148,6 +149,13 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     var reload by remember { mutableStateOf(0) }
     var pendingAction by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
     var combo2Expanded by remember { mutableStateOf(false) }
+    val today = LocalDate.now(ZoneId.of("Europe/Athens"))
+    var fromDate by remember { mutableStateOf(today.minusDays(30).toString()) }
+    var toDate by remember { mutableStateOf(today.toString()) }
+    var routeFilter by remember { mutableStateOf("") }
+    var driverFilter by remember { mutableStateOf("") }
+    var statsMonth by remember { mutableStateOf(YearMonth.from(today).toString()) }
+    var statsRows by remember { mutableStateOf<List<HistoryRow>>(emptyList()) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -159,7 +167,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             Text("Δρομολόγια", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Καταχωρίσεις αναχώρησης και άφιξης · συγχρονισμός σε πραγματικό χρόνο", color = muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("today" to "Σήμερα", "history" to "Ιστορικό").forEach { (key, label) ->
+                listOf("today" to "Σήμερα", "history" to "Ιστορικό", "stats" to "Στατιστικά").forEach { (key, label) ->
                     TextButton(onClick = {
                         tab = key
                         if (key == "history") {
@@ -245,8 +253,27 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             }
         }
         if (current != null && tab == "history") {
-            if (history.isEmpty() && !loading) item { Text("Δεν βρέθηκαν καταχωρίσεις για τις τελευταίες 30 ημέρες.", color = muted) }
-            items(history, key = { it.routeCode + it.driverId + it.departure }) { row ->
+            item {
+                Text("Ιστορικό · φίλτρα", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(fromDate, { fromDate = it }, label = { Text("Από") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(toDate, { toDate = it }, label = { Text("Έως") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Text("Δρομολόγιο", color = muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = routeFilter.isBlank(), onClick = { routeFilter = "" }, label = { Text("Όλα") })
+                    current.routes.forEach { route -> FilterChip(selected = routeFilter == route.code, onClick = { routeFilter = route.code }, label = { Text(route.name) }) }
+                }
+                Text("Οδηγός", color = muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = driverFilter.isBlank(), onClick = { driverFilter = "" }, label = { Text("Όλοι") })
+                    current.drivers.forEach { driver -> FilterChip(selected = driverFilter == driver.id, onClick = { driverFilter = driver.id }, label = { Text(driver.name) }) }
+                }
+                Button(enabled = !loading && fromDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && toDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && fromDate <= toDate, onClick = { reload++ }, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
+            }
+            val filtered = history.filter { (routeFilter.isBlank() || it.routeCode == routeFilter) && (driverFilter.isBlank() || it.driverId == driverFilter) }
+            if (filtered.isEmpty() && !loading) item { Text("Δεν βρέθηκαν καταχωρίσεις.", color = muted) }
+            items(filtered, key = { it.id.ifBlank { it.routeCode + it.driverId + it.departure } }) { row ->
                 val routeName = current.routes.firstOrNull { it.code == row.routeCode }?.name ?: row.routeCode
                 val driverName = current.drivers.firstOrNull { it.id == row.driverId }?.name ?: "Οδηγός"
                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
@@ -254,6 +281,29 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                         Text(routeName, color = Color.White)
                         Text("$driverName · ${row.serviceDate}", color = muted)
                         Text("${clock(row.departure)} → ${clock(row.arrival)} · ${duration(row.departure, row.arrival)}", color = accent)
+                    }
+                }
+            }
+        }
+        if (current != null && tab == "stats") {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Στατιστικά μήνα", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { statsMonth = YearMonth.parse(statsMonth).minusMonths(1).toString(); reload++ }) { Text("‹") }
+                        Text(statsMonth, color = accent)
+                        TextButton(onClick = { statsMonth = YearMonth.parse(statsMonth).plusMonths(1).toString(); reload++ }) { Text("›") }
+                    }
+                }
+            }
+            items(current.routes, key = { it.code }) { route ->
+                val rows = statsRows.filter { it.routeCode == route.code && !it.arrival.isNullOrBlank() }
+                val seconds = rows.mapNotNull { row -> runCatching { java.time.Duration.between(java.time.Instant.parse(row.departure), java.time.Instant.parse(row.arrival)).seconds }.getOrNull()?.takeIf { it > 0 } }
+                val avg = seconds.takeIf { it.isNotEmpty() }?.average()?.toLong()
+                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(route.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("${rows.size} καταγραφές · Μ.Ο. ${durationSeconds(avg)} · Ρεκόρ ${durationSeconds(seconds.minOrNull())}", color = accent)
                     }
                 }
             }
@@ -267,7 +317,11 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
         try {
             if (action != null) withContext(Dispatchers.IO) { postAction(action.first, action.second) }
             state = withContext(Dispatchers.IO) { fetchState() }
-            if (tab == "history") history = withContext(Dispatchers.IO) { fetchHistory() }
+            if (tab == "history") history = withContext(Dispatchers.IO) { fetchHistory(fromDate, toDate) }
+            if (tab == "stats") {
+                val month = YearMonth.parse(statsMonth)
+                statsRows = withContext(Dispatchers.IO) { fetchHistory(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
+            }
             if (action != null) message = "Η καταχώριση συγχρονίστηκε."
         } catch (e: Exception) {
             error = e.message ?: "Η ενέργεια απέτυχε."
