@@ -278,8 +278,8 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                                     val location = captureParkingLocation(context)
                                     if (location == null) message = "Δεν βρέθηκε θέση. Η προηγούμενη αποθηκευμένη θέση παραμένει."
                                     else {
-                                        val address = resolveParkingAddress(context, location.latitude, location.longitude)
-                                        val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address)
+                                        val address = resolveParkingAddress(context, location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE)
+                                        val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address, true)
                                         val updated = (listOf(record) + history).distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
                                         writeParkingHistory(context, updated)
                                         history.clear(); history.addAll(updated)
