@@ -115,4 +115,17 @@ object WorkDirectoryClient {
     suspend fun deleteLeave(context: Context, id: String) {
         post(WORK_API, "delete_leave", JSONObject().put("id", id), token(context))
     }
+    suspend fun warehouseRead(context: Context): JSONObject {
+        val current = token(context)
+        check(current.isNotBlank()) { "Απαιτείται σύνδεση." }
+        return post(WORK_API, "warehouse_read", session = current)
+    }
+
+    suspend fun warehouseWrite(context: Context, revision: Long, snapshot: JSONObject): JSONObject {
+        val current = token(context)
+        check(current.isNotBlank()) { "Απαιτείται σύνδεση." }
+        val fields = JSONObject().put("revision", revision).put("snapshot", snapshot)
+        return post(WORK_API, "warehouse_write", fields, current)
+    }
+
 }

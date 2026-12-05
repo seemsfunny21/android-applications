@@ -1,0 +1,126 @@
+package com.seemsfunny.applications.feature.apothiki
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.seemsfunny.applications.feature.staff.WorkDirectoryClient
+import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
+import com.seemsfunny.applications.feature.staff.WorkSnapshot
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+private val panel=Color(0xFF102844)
+private val accent=Color(0xFF75B7FF)
+private val muted=Color(0xFFB8C7D9)
+private data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
+private val tasks=listOf(
+ Task("freezer","Κατάψυξη","🧊",true),Task("other","Άλλοι χώροι","📦",true),
+ Task("dry","Ξηρό","🏬",true),Task("chill","Συντήρηση","❄️",true),
+ Task("orders","Παραγγελίες","📋",false),Task("receiving","Παραλαβή","🚚",false),
+ Task("putaway","Τακτοποίηση","📦",false),Task("ioniki","Ιονική","📦",false),Task("creta","Creta Farm","📦",false)
+)
+private val routes=listOf("Α","Β","Γ","Δ")
+private const val LOCAL="seemsfunny.apothiki.native"
+private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
+private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("EEE d MMM yyyy",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){v}
+private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));c.time=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();c.add(Calendar.DAY_OF_MONTH,n);return SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(c.time)}
+private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
+private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(if(task.area)route else "@job")?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
+private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse","other")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
+
+@Composable
+fun ApothikiFeatureScreen(onBack:()->Unit){
+ val context=LocalContext.current
+ val scope= rememberCoroutineScope()
+ var staff by remember{mutableStateOf<WorkSnapshot?>(null)}
+ var snapshot by remember{mutableStateOf<JSONObject?>(null)}
+ var revision by remember{mutableStateOf(0L)}
+ var day by remember{mutableStateOf(today())}
+ var route by remember{mutableStateOf("Α")}
+ var taskKey by remember{mutableStateOf("freezer")}
+ var selectedIds by remember{mutableStateOf(setOf<String>())}
+ var loading by remember{mutableStateOf(false)}
+ var saving by remember{mutableStateOf(false)}
+ var message by remember{mutableStateOf("")}
+ var refresh by remember{mutableIntStateOf(0)}
+ LaunchedEffect(refresh){
+  if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
+  loading=true
+  try{
+   staff=WorkDirectoryClient.load(context)
+   val remote=WorkDirectoryClient.warehouseRead(context)
+   revision=remote.optLong("revision",0L)
+   val cloud=remote.optJSONObject("snapshot")
+   val local=context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).getString("snapshot",null)
+   snapshot=cloud?:if(local!=null)try{JSONObject(local)}catch(_:Exception){blankSnapshot()}else blankSnapshot()
+   message=if(revision>0)"Κοινό ιστορικό · έκδοση "+revision else if(staff?.isAdmin==true)"Έτοιμο για αρχική δημιουργία κοινού ιστορικού." else "Δεν υπάρχει κοινό ιστορικό. Χρειάζεται αρχική δημιουργία από Admin."
+   selectedIds=selected(snapshot,day,tasks.first{it.key==taskKey},route)
+  }catch(e:Exception){staff=null;message=e.message?:"Δεν φορτώθηκαν τα δεδομένα."}
+  loading=false
+ }
+ val data=staff
+ if(data==null){WorkDirectoryLoginScreen(onBack=onBack){refresh++};return}
+ val task=tasks.first{it.key==taskKey}
+ val existing=selected(snapshot,day,task,route)
+ val people=staffAvailable(data,day)
+ fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
+ fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
+ fun persist(){
+  if(saving||loading)return
+  val updated=JSONObject((snapshot?:blankSnapshot()).toString())
+  val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
+  val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
+  val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
+  category.put(if(task.area)route else "@job",JSONArray(selectedIds.toList()))
+  val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
+  data.staff.forEach{names.put(it.id,it.name)}
+  if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
+  if(!updated.has("weeklyHistory"))updated.put("weeklyHistory",JSONArray())
+  updated.put("version",1)
+  saving=true;message="Αποθήκευση…"
+  scope.launch{
+   try{
+    if(revision==0L&&!data.isAdmin)error("Μόνο ο Admin μπορεί να δημιουργήσει το αρχικό κοινό ιστορικό.")
+    val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
+    revision=result.optLong("revision",revision+1);snapshot=updated
+    context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
+    message="✓ Αποθηκεύτηκε · έκδοση "+revision
+   }catch(e:Exception){message=e.message?:"Αποτυχία αποθήκευσης. Τα τοπικά δεδομένα διατηρήθηκαν."}
+   saving=false
+  }
+ }
+ LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
+  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={day=shiftDate(day,-1);selectedIds=selected(snapshot,day,task,route)}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={day=shiftDate(day,1);selectedIds=selected(snapshot,day,task,route)}){Text("›")}};TextButton(onClick={day=today();selectedIds=selected(snapshot,day,task,route)}){Text("Σήμερα")}}}
+  item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routes.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
+  item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+  items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
+  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
+   Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι",color=muted,fontSize=11.sp)
+   if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
+   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
+   Button(onClick={persist()},enabled=!saving&&!loading&&selectedIds.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else "Αποθήκευση καταχώρισης")}
+   if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
+  }}}
+  item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
+  item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
+ }
+}
