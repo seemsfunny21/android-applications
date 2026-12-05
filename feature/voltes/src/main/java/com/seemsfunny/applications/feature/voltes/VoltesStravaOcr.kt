@@ -5,7 +5,10 @@ import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.tasks.await
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
 
 internal data class VoltesStravaMetrics(
@@ -19,7 +22,7 @@ internal suspend fun readVoltesStravaMetrics(context: Context, uri: Uri): Voltes
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     return try {
         val image = InputImage.fromFilePath(context, uri)
-        val text = recognizer.process(image).await().text
+        val text = recognizer.process(image).awaitResult().text
         parseVoltesStravaMetrics(text)
     } finally {
         recognizer.close()
@@ -52,4 +55,10 @@ internal fun parseVoltesStravaMetrics(text: String): VoltesStravaMetrics {
         elevationGain = elevation?.takeIf { it in 0..50000 },
         movingMinutes = minutes?.takeIf { it in 1..59999 }
     )
+}
+
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+    addOnSuccessListener { value -> if (continuation.isActive) continuation.resume(value) }
+    addOnFailureListener { error -> if (continuation.isActive) continuation.resumeWithException(error) }
+    addOnCanceledListener { continuation.cancel() }
 }
