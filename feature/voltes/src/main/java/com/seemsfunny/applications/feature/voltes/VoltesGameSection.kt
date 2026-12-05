@@ -38,6 +38,7 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     var rateDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var capDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var multiplierDrafts by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var priceDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var tab by remember { mutableStateOf("activity") }
     var sport by remember { mutableStateOf("bike") }
     var amount by remember { mutableStateOf("") }
@@ -208,6 +209,18 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                             Text("$people άτομα", color = gameMuted)
                             OutlinedTextField(value = value, onValueChange = { multiplierDrafts = multiplierDrafts + (people to it) }, label = { Text("Πολλαπλασιαστής") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                             Button(enabled = !busy && value.toDoubleOrNull() != null, onClick = { adminChange("set_multiplier", JSONObject().put("people", people).put("multiplier", value.toDouble()), "Ο πολλαπλασιαστής ενημερώθηκε.") }) { Text("Αποθήκευση") }
+                        }
+                    }
+                    val adminCatalog = a.optJSONArray("catalog") ?: JSONArray()
+                    GameCard {
+                        Text("Τιμές καταστήματος", color = gameWhite, fontWeight = FontWeight.Bold)
+                        for (i in 0 until adminCatalog.length()) {
+                            val item = adminCatalog.optJSONObject(i) ?: continue
+                            val id = item.optString("id")
+                            val value = priceDrafts[id] ?: item.optString("price")
+                            Text(item.optString("name"), color = gameMuted)
+                            OutlinedTextField(value = value, onValueChange = { priceDrafts = priceDrafts + (id to it) }, label = { Text("Τιμή σε νομίσματα") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            Button(enabled = !busy && value.toIntOrNull() != null && value.toInt() >= 0, onClick = { adminChange("set_price", JSONObject().put("item", id).put("price", value.toInt()), "Η τιμή ενημερώθηκε.") }) { Text("Αποθήκευση τιμής") }
                         }
                     }
                     }
