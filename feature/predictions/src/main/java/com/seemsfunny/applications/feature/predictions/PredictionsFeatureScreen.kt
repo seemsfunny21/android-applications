@@ -60,6 +60,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  var stakeText by remember{mutableStateOf("10")}
  var casinoStake by remember{mutableStateOf("10")}
  var casinoMode by remember{mutableStateOf("blackjack")}
+ var casinoChoice by remember{mutableStateOf("roulette_red")}
  var bankAmount by remember{mutableStateOf("100")}
  var bankPending by remember{mutableStateOf<JSONObject?>(null)}
  var bankPendingMessage by remember{mutableStateOf("")}
@@ -268,94 +269,146 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     val casino=root.optJSONObject("casino")?:JSONObject()
     val round=casino.optJSONObject("round")
     val open=round?.optString("status")=="open"
+    val mode=if(open)"blackjack" else casinoMode
     val blackjackCount=casino.optInt("blackjack_count")
     val slotCount=casino.optInt("slot_count")
+    val extraCount=casino.optInt("extra_count")
     val wagered=casino.optInt("wagered")
     val casinoAvailable=casino.optInt("available",available)
+    val remaining=minOf(casinoAvailable,(500-wagered).coerceAtLeast(0))
+    val extraNames=listOf("roulette","dice","coin","scratch","hilo","wheel")
+    val modeNames=mapOf("blackjack" to "Blackjack","slots" to "Φρουτάκια","roulette" to "Ρουλέτα","dice" to "Ζάρια","coin" to "Κορώνα/Γράμματα","scratch" to "Ξυστό","hilo" to "Hi-Lo","wheel" to "Τροχός")
+    val redNumbers=setOf(1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36)
+    val extraOps=mapOf("roulette" to listOf("roulette_red" to "Κόκκινο","roulette_black" to "Μαύρο"),"dice" to listOf("dice_low" to "Κάτω από 7","dice_high" to "Πάνω από 7"),"coin" to listOf("coin_heads" to "Κορώνα","coin_tails" to "Γράμματα"),"hilo" to listOf("hilo_low" to "Μικρότερο","hilo_high" to "Μεγαλύτερο"))
+    val reels=round?.optJSONArray("reels")?:JSONArray()
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item{
       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
        Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Καζίνο · μόνο εικονικές μάρκες",color=Color.White,fontWeight=FontWeight.Bold)
         Text("Διαθέσιμες: "+money(casinoAvailable)+" 🪙",color=predAccent)
-        Text("Ημερήσια όρια: ποντάρισμα "+money((500-wagered).coerceAtLeast(0))+"/500 · Blackjack "+(10-blackjackCount).coerceAtLeast(0)+"/10 · Φρουτάκια "+(20-slotCount).coerceAtLeast(0)+"/20",color=predMuted,fontSize=10.sp)
+        Text("Ημερήσια όρια: ποντάρισμα "+money(remaining)+"/500 · Blackjack "+(10-blackjackCount).coerceAtLeast(0)+"/10 · Φρουτάκια "+(20-slotCount).coerceAtLeast(0)+"/20 · Λοιπά "+(20-extraCount).coerceAtLeast(0)+"/20",color=predMuted,fontSize=10.sp)
        }
       }
      }
      item{
-      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-       if(casinoMode=="blackjack")Button(onClick={casinoMode="blackjack"},modifier=Modifier.weight(1f)){Text("Blackjack")}
-       else OutlinedButton(onClick={casinoMode="blackjack"},modifier=Modifier.weight(1f)){Text("Blackjack")}
-       if(casinoMode=="slots")Button(onClick={casinoMode="slots"},modifier=Modifier.weight(1f)){Text("Φρουτάκια")}
-       else OutlinedButton(onClick={casinoMode="slots"},modifier=Modifier.weight(1f)){Text("Φρουτάκια")}
+      Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+       listOf(listOf("blackjack","slots","roulette","dice"),listOf("coin","scratch","hilo","wheel")).forEach{rowModes->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+         rowModes.forEach{key->
+          val selected=mode==key
+          if(selected)Button(onClick={casinoMode=key},enabled=!open||key=="blackjack",modifier=Modifier.weight(1f)){Text(modeNames.getValue(key),fontSize=9.sp)}
+          else OutlinedButton(onClick={casinoMode=key},enabled=!open,modifier=Modifier.weight(1f)){Text(modeNames.getValue(key),fontSize=9.sp)}
+         }
+        }
+       }
       }
      }
-     if(round!=null&&round.optString("status")=="settled"){
-      item{Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp)){Text("Τελευταία παρτίδα",color=Color.White,fontWeight=FontWeight.Bold);Text("Ποντάρισμα: "+money(round.optInt("stake"))+" · Επιστροφή: "+money(round.optInt("paid"))+" 🪙",color=predAccent)}}}
+     if(round!=null&&round.optString("status")=="settled"&&round.optString("kind")==mode){
+      item{
+       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+         Text("Αποτέλεσμα · "+(modeNames[mode]?:mode),color=Color.White,fontWeight=FontWeight.Bold)
+         when(mode){
+          "blackjack"->Text("Ποντάρισμα: "+money(round.optInt("stake"))+" · Επιστροφή: "+money(round.optInt("paid"))+" 🪙",color=predAccent)
+          "slots"->Text((0 until reels.length()).joinToString("   "){reels.optString(it)},color=Color.White,style=MaterialTheme.typography.headlineMedium)
+          "roulette"->{val n=reels.optInt(0,-1);Text(if(n==0)"0 · Πράσινο" else if(n in 1..36)n.toString()+" · "+if(n in redNumbers)"Κόκκινο" else "Μαύρο" else "—",color=predAccent)}
+          "dice"->Text("Ζάρια: "+reels.optInt(0)+" + "+reels.optInt(1)+" = "+(reels.optInt(0)+reels.optInt(1)),color=predAccent)
+          "coin"->Text(if(reels.optInt(0)==1)"Κορώνα" else "Γράμματα",color=predAccent)
+          "scratch"->Text((0 until reels.length()).joinToString("   "){listOf("","★","◆","●","♣").getOrElse(reels.optInt(it)){"—"}},color=Color.White,style=MaterialTheme.typography.headlineMedium)
+          "hilo"->Text(casinoCardText(reels.optInt(0)),color=predAccent,style=MaterialTheme.typography.titleLarge)
+          "wheel"->Text("Επιστροφή "+reels.optInt(1)+"×",color=predAccent)
+         }
+         Text("Ποντάρισμα: "+money(round.optInt("stake"))+" · Επιστροφή: "+money(round.optInt("paid"))+" 🪙",color=predMuted,fontSize=11.sp)
+        }
+       }
+      }
      }
-     if(casinoMode=="blackjack"){
+     if(mode=="blackjack"){
       if(open&&round?.optString("kind")=="blackjack"){
        val dealer=round.optJSONArray("dealer")?:JSONArray()
        val hands=round.optJSONArray("hands")?:JSONArray()
+       val active=round.optInt("active_hand")
+       val hand=hands.optJSONObject(active)?:JSONObject()
+       val cards=hand.optJSONArray("cards")?:JSONArray()
+       val bet=hand.optInt("bet")
+       val actionAllowed=cards.length()==2&&round.optString("day")==casino.optString("day")
        item{
         Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
          Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Τράπεζα",color=predMuted)
-          Text((0 until dealer.length()).joinToString("  ") { idx -> casinoCardText(dealer.optInt(idx)) },color=Color.White,style=MaterialTheme.typography.titleLarge)
+          Text((0 until dealer.length()).joinToString("  "){casinoCardText(dealer.optInt(it))},color=Color.White,style=MaterialTheme.typography.titleLarge)
           Text("BLACKJACK · 21",color=predAccent,fontWeight=FontWeight.Bold)
           (0 until hands.length()).forEach{idx->
-           val hand=hands.optJSONObject(idx)?:JSONObject()
-           val cards=hand.optJSONArray("cards")?:JSONArray()
-           Text("Το χέρι σου "+(idx+1)+(if(idx==round.optInt("active_hand"))" · Σειρά σου" else ""),color=predMuted)
-           Text((0 until cards.length()).joinToString("  "){casinoCardText(cards.optInt(it))},color=Color.White,style=MaterialTheme.typography.titleLarge)
-           Text("Ποντάρισμα: "+money(hand.optInt("bet"))+" 🪙",color=predMuted,fontSize=11.sp)
+           val h=hands.optJSONObject(idx)?:JSONObject()
+           val handCards=h.optJSONArray("cards")?:JSONArray()
+           Text("Το χέρι σου "+(idx+1)+(if(idx==active)" · Σειρά σου" else ""),color=predMuted)
+           Text((0 until handCards.length()).joinToString("  "){casinoCardText(handCards.optInt(it))},color=Color.White,style=MaterialTheme.typography.titleLarge)
+           Text("Ποντάρισμα: "+money(h.optInt("bet"))+" 🪙",color=predMuted,fontSize=11.sp)
           }
          }
         }
        }
        item{
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-         Button(onClick={transact("casino",JSONObject().put("operation","hit").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Φύλλο")}
-         Button(onClick={transact("casino",JSONObject().put("operation","stand").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Μένω")}
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","double").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy&&round.optInt("active_hand")==0,modifier=Modifier.weight(1f)){Text("Double")}
-         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","split").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy&&hands.length()==1,modifier=Modifier.weight(1f)){Text("Split")}
+        Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+          Button(onClick={transact("casino",JSONObject().put("operation","hit").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Το φύλλο τραβήχτηκε.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Φύλλο")}
+          Button(onClick={transact("casino",JSONObject().put("operation","stand").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Έμεινες.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Μένω")}
+         }
+         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+          OutlinedButton(onClick={transact("casino",JSONObject().put("operation","double").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Το ποντάρισμα διπλασιάστηκε.")},enabled=!busy&&actionAllowed&&bet<=remaining&&bet<=casinoAvailable,modifier=Modifier.weight(1f)){Text("Double")}
+          OutlinedButton(onClick={transact("casino",JSONObject().put("operation","split").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Το χέρι χωρίστηκε.")},enabled=!busy&&actionAllowed&&hands.length()==1&&cards.length()==2&&cards.optInt(0)%13==cards.optInt(1)%13&&bet<=remaining&&bet<=casinoAvailable,modifier=Modifier.weight(1f)){Text("Split")}
+         }
         }
        }
-      }else{
+      }else if(!open){
        item{
         Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
          Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Νέα παρτίδα Blackjack",color=Color.White,fontWeight=FontWeight.Bold)
           OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
-          Button(onClick={
-           val n=casinoStake.toIntOrNull()?:0
-           if(n !in 10..100||n>casinoAvailable||n>500-wagered)message="Μη διαθέσιμο ποντάρισμα."
-           else transact("casino",JSONObject().put("operation","start").put("stake",n),"Η παρτίδα ξεκίνησε.")
-          },enabled=!busy&&casino.optBoolean("enabled")&&blackjackCount<10&&minOf(casinoAvailable,500-wagered)>=10,modifier=Modifier.fillMaxWidth()){Text("Μοίρασε")}
+          Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation","start").put("stake",n),"Η παρτίδα ξεκίνησε.")},enabled=!busy&&casino.optBoolean("enabled")&&blackjackCount<10&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text("Μοίρασε")}
          }
         }
        }
       }
-     }else{
+     }else if(mode=="slots"){
       item{
        Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
          Text("Φρουτάκια",color=Color.White,fontWeight=FontWeight.Bold)
          Text("Τρία ίδια σύμβολα: 8× · τρία 7: 16× · δύο ίδια: 2×",color=predMuted,fontSize=11.sp)
          OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
-         Button(onClick={
-          val n=casinoStake.toIntOrNull()?:0
-          if(n !in 10..100||n>casinoAvailable||n>500-wagered)message="Μη διαθέσιμο ποντάρισμα."
-          else transact("casino",JSONObject().put("operation","slots").put("stake",n),"Η περιστροφή ολοκληρώθηκε.")
-         },enabled=!busy&&casino.optBoolean("enabled")&&slotCount<20&&minOf(casinoAvailable,500-wagered)>=10,modifier=Modifier.fillMaxWidth()){Text("SPIN")}
+         Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation","slots").put("stake",n),"Η περιστροφή ολοκληρώθηκε.")},enabled=!busy&&casino.optBoolean("enabled")&&slotCount<20&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text("SPIN")}
         }
        }
       }
-      if(round?.optString("kind")=="slots"){
-       val reels=round.optJSONArray("reels")?:JSONArray()
-       item{Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Text((0 until reels.length()).joinToString("   "){reels.optString(it)},color=Color.White,style=MaterialTheme.typography.headlineMedium,modifier=Modifier.padding(16.dp))}}
+     }else{
+      val choices=extraOps[mode].orEmpty()
+      val canChoose=choices.isNotEmpty()
+      item{
+       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+         Text(modeNames[mode]?:mode,color=Color.White,fontWeight=FontWeight.Bold)
+         when(mode){
+          "roulette"->Text("Ευρωπαϊκή ρουλέτα 0–36 · κόκκινο/μαύρο επιστρέφει 2×",color=predMuted,fontSize=11.sp)
+          "dice"->Text("Δύο ζάρια · 2–6 ή 8–12 κερδίζει 2×, το 7 επιστρέφει 1×",color=predMuted,fontSize=11.sp)
+          "coin"->Text("Κορώνα ή γράμματα · σωστή επιλογή επιστρέφει 2×",color=predMuted,fontSize=11.sp)
+          "scratch"->Text("Τρία σύμβολα · τρία ίδια 6×, δύο ίδια 1×",color=predMuted,fontSize=11.sp)
+          "hilo"->Text("Σύγκριση με σταθερό φύλλο 7 · Άσος χαμηλά, ρήγας ψηλά",color=predMuted,fontSize=11.sp)
+          "wheel"->Text("Οκτώ ισοπίθανοι τομείς · επιστροφή 0× έως 3×",color=predMuted,fontSize=11.sp)
+         }
+         if(canChoose)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+          choices.forEach{(op,label)->
+           if(casinoChoice==op)Button(onClick={casinoChoice=op},modifier=Modifier.weight(1f)){Text(label,fontSize=11.sp)}
+           else OutlinedButton(onClick={casinoChoice=op},modifier=Modifier.weight(1f)){Text(label,fontSize=11.sp)}
+          }
+         }
+         OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         val operation=if(canChoose)casinoChoice else mode
+         Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation",operation).put("stake",n),"Το αποτέλεσμα καταχωρίστηκε.")},enabled=!busy&&casino.optBoolean("enabled")&&extraCount<20&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text(when(mode){"roulette"->"Περιστροφή";"dice"->"Ρίξε τα ζάρια";"coin"->"Ρίξε το νόμισμα";"scratch"->"Νέο ξυστό";"hilo"->"Τράβηξε φύλλο";else->"Περιστροφή"})}
+        }
+       }
       }
      }
      item{Text("Η τράπεζα μένει στο 17. Νίκη 2×, ισοπαλία 1×, φυσικό 21 2,5×. Δεν υπάρχουν πραγματικά χρήματα ή εξαργύρωση.",color=predMuted,fontSize=10.sp)}
