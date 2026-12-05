@@ -77,9 +77,39 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  if(data==null){WorkDirectoryLoginScreen(onBack=onBack){refresh++};return}
  val task=tasks.first{it.key==taskKey}
  val existing=selected(snapshot,day,task,route)
+ val entryKey=if(task.area)route else "@job"
+ val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
+ val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
  fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
  fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
+ fun skipTask(){
+  if(saving||loading||!canEdit)return
+  val updated=JSONObject((snapshot?:blankSnapshot()).toString())
+  val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
+  val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
+  entries.optJSONObject(task.key)?.let{category->category.remove(entryKey);if(category.length()==0)entries.remove(task.key)}
+  val skipped=record.optJSONObject("skipped")?:JSONObject().also{record.put("skipped",it)}
+  val skippedCategory=skipped.optJSONObject(task.key)?:JSONObject().also{skipped.put(task.key,it)}
+  skippedCategory.put(entryKey,true)
+  val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
+  data.staff.forEach{names.put(it.id,it.name)}
+  if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
+  if(!updated.has("weeklyHistory"))updated.put("weeklyHistory",JSONArray())
+  updated.put("version",1)
+  saving=true;message="Αποθήκευση…"
+  scope.launch{
+   try{
+    if(revision==0L&&!data.isAdmin)error("Μόνο ο Admin μπορεί να δημιουργήσει το αρχικό κοινό ιστορικό.")
+    val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
+    revision=result.optLong("revision",revision+1);snapshot=updated;selectedIds=emptySet()
+    context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
+    message="✓ Καταχωρίστηκε: Δεν χρειάστηκε."
+   }catch(e:Exception){message=e.message?:"Αποτυχία συγχρονισμού."}
+   saving=false
+  }
+ }
  fun persist(){
   if(saving||loading)return
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
@@ -87,11 +117,11 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
   val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
   val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
-  val entryKey=if(task.area)route else "@job"
   if(selectedIds.isEmpty()){
    category.remove(entryKey)
    if(category.length()==0)entries.remove(task.key)
   }else category.put(entryKey,JSONArray(selectedIds.toList()))
+  record.optJSONObject("skipped")?.let{skipped->skipped.optJSONObject(task.key)?.let{group->group.remove(entryKey);if(group.length()==0)skipped.remove(task.key)}}
   val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
   data.staff.forEach{names.put(it.id,it.name)}
   if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
@@ -123,7 +153,9 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
    Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
    if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
-   if(existing.isNotEmpty()&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
+   if(isSkipped)Text("✓ Δεν χρειάστηκε",color=accent,fontSize=11.sp)
+   if((existing.isNotEmpty()||isSkipped)&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
+   OutlinedButton(onClick={skipTask()},enabled=!saving&&!loading&&canEdit,modifier=Modifier.fillMaxWidth()){Text("Δεν χρειάστηκε")}
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
   item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
