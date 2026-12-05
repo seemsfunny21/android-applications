@@ -45,6 +45,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
     var profiles by remember { mutableStateOf<List<WorkProfile>>(emptyList()) }
     var selected by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
+    var credentialType by remember { mutableStateOf("pin") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -59,17 +60,26 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
         Button(onClick = onBack) { Text("Επιστροφή") }
         Text("Σύνδεση προσωπικού", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("Επίλεξε το εγκεκριμένο προφίλ σου και πληκτρολόγησε το PIN ή τον κωδικό.", color = workMuted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (credentialType == "pin") Button(onClick = { credentialType = "pin"; pin = "" }, modifier = Modifier.weight(1f)) { Text("PIN") }
+            else OutlinedButton(onClick = { credentialType = "pin"; pin = "" }, modifier = Modifier.weight(1f)) { Text("PIN") }
+            if (credentialType == "password") Button(onClick = { credentialType = "password"; pin = "" }, modifier = Modifier.weight(1f)) { Text("Κωδικός") }
+            else OutlinedButton(onClick = { credentialType = "password"; pin = "" }, modifier = Modifier.weight(1f)) { Text("Κωδικός") }
+        }
         profiles.forEach { profile ->
             OutlinedButton(onClick = { selected = profile.nickname }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (selected == profile.nickname) "✓  " + profile.nickname else profile.nickname)
             }
         }
         OutlinedTextField(
-            value = pin, onValueChange = { pin = it.take(15) }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("PIN ή κωδικός") }, singleLine = true, visualTransformation = PasswordVisualTransformation()
+            value = pin, onValueChange = { value ->
+                pin = if (credentialType == "pin") value.filter(Char::isDigit).take(8) else value.take(15)
+            }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(if (credentialType == "pin") "PIN (4–8 ψηφία)" else "Κωδικός (5–15 χαρακτήρες)") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation()
         )
         Button(
-            enabled = !loading && selected.isNotBlank() && pin.length in 4..15,
+            enabled = !loading && selected.isNotBlank() && (if (credentialType == "pin") pin.length in 4..8 else pin.length in 5..15),
             onClick = {
                 scope.launch {
                     loading = true; error = ""
