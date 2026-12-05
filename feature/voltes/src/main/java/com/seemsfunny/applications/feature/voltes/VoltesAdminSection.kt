@@ -1,9 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.layout.*
@@ -77,6 +76,34 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
     var editCompletedAttendees by remember { mutableStateOf("") }
     var editCompletedPoints by remember { mutableStateOf("") }
     var editCompletedType by remember { mutableStateOf("flat") }
+
+    val saveBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(backupText.toByteArray(Charsets.UTF_8)) }
+                            ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                    }
+                    message = "Το backup αποθηκεύτηκε ως αρχείο JSON."
+                } catch (e: Exception) { message = e.message ?: "Αποτυχία αποθήκευσης backup." }
+            }
+        }
+    }
+    val openBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    backupText = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                    }
+                    dialog = "restoreBackup"
+                    message = "Το αρχείο backup φορτώθηκε. Έλεγξε το πριν από την επαναφορά."
+                } catch (e: Exception) { message = e.message ?: "Αποτυχία ανάγνωσης backup." }
+            }
+        }
+    }
 
     fun run(action: String, fields: JSONObject = JSONObject(), success: String, after: Boolean = true) {
         if (busy) return
@@ -318,22 +345,21 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                     item {
                         AdminCard {
                             Text("Αντίγραφο ασφαλείας", color = adminText, fontWeight = FontWeight.Bold)
-                            Text("Το export δημιουργεί το επίσημο JSON backup του backend. Αντέγραψέ το και φύλαξέ το εκτός συσκευής.", color = adminMuted, fontSize = 12.sp)
+                            Text("Το export δημιουργεί το επίσημο JSON backup του backend. Αποθήκευσέ το σε αρχείο και φύλαξέ το εκτός συσκευής.", color = adminMuted, fontSize = 12.sp)
                             Button(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
                                     try {
                                         val result = withContext(Dispatchers.IO) { VoltesRepository.adminAction(context, "backupExport") }
                                         backupText = result.optJSONObject("backup")?.toString(2) ?: throw IllegalStateException("Δεν επιστράφηκε backup.")
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("Voltes backup", backupText))
-                                        Toast.makeText(context, "Το backup αντιγράφηκε στο πρόχειρο.", Toast.LENGTH_LONG).show()
-                                        message = "Το backup δημιουργήθηκε και αντιγράφηκε."
+                                        saveBackupLauncher.launch("voltes-backup-${java.time.LocalDate.now()}.json")
+                                        message = "Το backup δημιουργήθηκε. Επίλεξε πού θα αποθηκευτεί."
                                     } catch (e: Exception) { message = e.message ?: "Αποτυχία backup." }
                                     finally { busy = false }
                                 }
-                            }) { Text("Δημιουργία και αντιγραφή backup") }
-                            AdminField("Επικόλλησε εδώ backup για επαναφορά", backupText, minLines = 4) { backupText = it }
+                            }) { Text("Δημιουργία και αποθήκευση backup") }
+                            OutlinedButton(enabled = !busy, onClick = { openBackupLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Επιλογή αρχείου backup") }
+                            AdminField("Ή επικόλλησε JSON backup", backupText, minLines = 4) { backupText = it }
                             OutlinedButton(enabled = !busy && backupText.isNotBlank(), onClick = { dialog = "restoreBackup" }) { Text("Επαναφορά backup") }
                         }
                     }
