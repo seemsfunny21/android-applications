@@ -63,11 +63,23 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var profileConfirmPassword by remember { mutableStateOf("") }
     var adminPin by remember { mutableStateOf("") }
     var activityConnected by remember { mutableStateOf(false) }
+    var keepaliveBusy by remember { mutableStateOf(false) }
+    var keepaliveLastPressed by remember { mutableStateOf("") }
+    var keepaliveMessage by remember { mutableStateOf("Δεν έχει φορτωθεί ακόμη.") }
 
     LaunchedEffect(member?.name) {
         activityConnected = if (member == null) false else runCatching {
             withContext(Dispatchers.IO) { VoltesRepository.activityLinkAction(context, "activityLinkStatus").optBoolean("connected") }
         }.getOrDefault(false)
+    }
+    LaunchedEffect(tab, state.isAdmin) {
+        if (tab == "settings" && state.isAdmin) {
+            keepaliveMessage = try {
+                val result = withContext(Dispatchers.IO) { VoltesRepository.keepaliveAction(context, "state") }
+                keepaliveLastPressed = result.optString("lastPressedAt")
+                if (keepaliveLastPressed.isBlank()) "Δεν έχει πατηθεί ακόμη." else "Τελευταίο πάτημα: " + keepaliveLastPressed
+            } catch (e: Exception) { e.message ?: "Δεν ήταν δυνατή η φόρτωση Keep Alive." }
+        }
     }
     suspend fun refresh() {
         state = withContext(Dispatchers.IO) { VoltesRepository.loadState(context) }
@@ -147,7 +159,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "game" to "🏆 Άθληση", "profile" to "Προφίλ", "admin" to "Admin").forEach { (key, label) ->
+                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "game" to "🏆 Άθληση", "profile" to "Προφίλ", "settings" to "Ρυθμίσεις", "admin" to "Admin").forEach { (key, label) ->
                         Button(
                             onClick = { tab = key },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
@@ -169,6 +181,56 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     "game" -> VoltesGameSection(member = member, isAdmin = state.isAdmin, onNeedLogin = { tab = "profile" })
                     "admin" -> {
                         VoltesAdminSection(state = state, onRefresh = { runRefresh() })
+                    }
+                    "settings" -> {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("🔔 Ειδοποιήσεις", color = white, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                        Text("Οι απομακρυσμένες ειδοποιήσεις Push της web εφαρμογής δεν έχουν ακόμη μεταφερθεί στην αυτόνομη Android έκδοση. Δεν εμφανίζουμε ψεύτικη ένδειξη ενεργοποίησης.", color = muted, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("⌚ Activity / Health Connect", color = white, fontWeight = FontWeight.Bold)
+                                        Text(if (member == null) "Συνδέσου στο προφίλ της Ποδηλασίας για να συνδέσεις το Activity." else if (activityConnected) "Το Activity είναι συνδεδεμένο." else "Το Activity δεν είναι συνδεδεμένο ακόμη.", color = muted, fontSize = 12.sp)
+                                        Button(onClick = { tab = "profile" }) { Text("Ρυθμίσεις σύνδεσης Activity") }
+                                    }
+                                }
+                            }
+                            if (state.isAdmin) item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("🛡️ Έλεγχος βάσης Supabase", color = white, fontWeight = FontWeight.Bold)
+                                        Text(keepaliveMessage, color = muted, fontSize = 12.sp)
+                                        Button(enabled = !keepaliveBusy, onClick = {
+                                            scope.launch {
+                                                keepaliveBusy = true
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) { VoltesRepository.keepaliveAction(context, "press") }
+                                                    keepaliveLastPressed = result.optString("lastPressedAt")
+                                                    keepaliveMessage = "✓ Επιτυχής έλεγχος: " + keepaliveLastPressed
+                                                    message = "Το Keep Alive ολοκληρώθηκε."
+                                                } catch (e: Exception) {
+                                                    keepaliveMessage = e.message ?: "Ο έλεγχος απέτυχε."
+                                                } finally { keepaliveBusy = false }
+                                            }
+                                        }) { Text(if (keepaliveBusy) "Έλεγχος…" else "↻ Keep Alive τώρα") }
+                                    }
+                                }
+                            } else item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Διαχείριση Admin", color = white, fontWeight = FontWeight.Bold)
+                                        Text("Για τις ρυθμίσεις διαχείρισης απαιτείται σύνδεση Admin.", color = muted, fontSize = 12.sp)
+                                        Button(onClick = { tab = "admin" }) { Text("Είσοδος Admin") }
+                                    }
+                                }
+                            }
+                        }
                     }
                     "profile" -> {
                         if (member != null) {
