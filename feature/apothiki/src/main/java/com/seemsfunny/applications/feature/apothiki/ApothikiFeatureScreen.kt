@@ -101,7 +101,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
     revision=result.optLong("revision",revision+1);snapshot=updated
     context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
     message="✓ Αποθηκεύτηκε · έκδοση "+revision
-   }catch(e:Exception){message=e.message?:"Αποτυχία αποθήκευσης. Τα τοπικά δεδομένα διατηρήθηκαν."}
+   }catch(e:Exception){message=e.message?:"Αποτυχία αποθήκευσης. Η αλλαγή δεν συγχρονίστηκε."}
    saving=false
   }
  }
@@ -117,7 +117,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι",color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
    people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
-   Button(onClick={persist()},enabled=!saving&&!loading&&selectedIds.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else "Αποθήκευση καταχώρισης")}
+   Button(onClick={persist()},enabled=!saving&&!loading&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
    if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
