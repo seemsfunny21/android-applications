@@ -23,6 +23,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
+import com.seemsfunny.applications.feature.voltes.NativePushClient
+import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
+import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
+import com.seemsfunny.applications.feature.dromologia.DromologiaFeatureScreen
+import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
+import com.seemsfunny.applications.feature.tvguide.TvGuideFeatureScreen
+import com.seemsfunny.applications.feature.games.GamesFeatureScreen
+import com.seemsfunny.applications.feature.apothiki.ApothikiFeatureScreen
+import com.seemsfunny.applications.feature.predictions.PredictionsFeatureScreen
+import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
+import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
+import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -44,6 +56,7 @@ private val appEntries = listOf(
 
 class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
+ private var incomingApp by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -53,12 +66,14 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
+  incomingApp = intent.getStringExtra("open_app")
+  NativePushClient.refreshToken(applicationContext)
   checkForUpdate()
   setContent {
    MaterialTheme {
     Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode) { incomingPairCode = null }
+      ApplicationsHome(incomingPairCode, incomingApp) { incomingPairCode = null; incomingApp = null }
      }
      val release = availableRelease
      if (release != null) {
@@ -81,7 +96,7 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent)
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingApp = intent.getStringExtra("open_app")
  }
  private fun extractPairCode(intent: Intent?): String? {
   val uri = intent?.data ?: return null
@@ -170,9 +185,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
- var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else null) }
- LaunchedEffect(pairCode) { if(pairCode!=null) selected="activity" }
+private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
+ var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
+ LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp!=null) selected=initialApp }
  if(selected==null) {
   Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
    Column {
@@ -195,6 +210,28 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
   VoltesFeatureScreen(onBack={selected=null})
+ } else if(selected=="weather") {
+  WeatherFeatureScreen(onBack={selected=null})
+ } else if(selected=="reminders") {
+  RemindersFeatureScreen(onBack={selected=null})
+ } else if(selected=="dromologia") {
+  DromologiaFeatureScreen(onBack={selected=null})
+ } else if(selected=="parking") {
+  ParkingFeatureScreen(onBack={selected=null})
+ } else if(selected=="tvguide") {
+  TvGuideFeatureScreen(onBack={selected=null})
+ } else if(selected=="staff") {
+  StaffFeatureScreen(onBack={selected=null})
+ } else if(selected=="adeies") {
+  AdeiesFeatureScreen(onBack={selected=null})
+ } else if(selected=="games") {
+  GamesFeatureScreen(onBack={selected=null})
+ } else if(selected=="apothiki") {
+  ApothikiFeatureScreen(onBack={selected=null})
+ } else if(selected=="predictions") {
+  PredictionsFeatureScreen(onBack={selected=null})
+ } else if(selected=="admin") {
+  AdminFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
