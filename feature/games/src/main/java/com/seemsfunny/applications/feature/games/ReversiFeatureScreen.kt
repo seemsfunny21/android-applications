@@ -119,15 +119,17 @@ private fun rvSave(context:Context,g:RvGame){
  val j=JSONObject().put("b",JSONArray(g.board)).put("t",g.turn).put("p",g.pass?:0).put("o",g.over).put("m",g.mode).put("d",g.difficulty).put("s",g.seconds).put("h",history)
  context.getSharedPreferences(RV_PREF,0).edit().putString("game",j.toString()).apply()
 }
-private fun rvLoad(context:Context):RvGame?=try{
- val j=JSONObject(context.getSharedPreferences(RV_PREF,0).getString("game",null)?:return null)
- fun arr(a:JSONArray)=(0 until a.length()).map{a.getInt(it)}
- val b=arr(j.getJSONArray("b"));val turn=j.optInt("t");val mode=j.optString("m");val difficulty=j.optString("d")
- if(b.size!=64||b.any{it !in 0..2}||turn !in 1..2||mode !in listOf("cpu","local")||difficulty !in listOf("easy","medium","hard"))return null
- val hj=j.optJSONArray("h")?:JSONArray()
- val history=(0 until hj.length()).mapNotNull{i->hj.optJSONObject(i)?.let{x->val board=arr(x.getJSONArray("b"));if(board.size==64&&board.all{v->v in 0..2})RvMove(board,x.optInt("t",1),x.optInt("p").takeIf{it in 1..2},x.optBoolean("o"))else null}}.takeLast(120)
- RvGame(b,turn,j.optInt("p").takeIf{it in 1..2},j.optBoolean("o"),true,mode,difficulty,j.optInt("s").coerceAtLeast(0),history)
-}catch(_:Exception){null}
+private fun rvLoad(context:Context):RvGame? {
+ return try{
+  val j=JSONObject(context.getSharedPreferences(RV_PREF,0).getString("game",null)?:return null)
+  fun arr(a:JSONArray)=(0 until a.length()).map{a.getInt(it)}
+  val b=arr(j.getJSONArray("b"));val turn=j.optInt("t");val mode=j.optString("m");val difficulty=j.optString("d")
+  if(b.size!=64||b.any{it !in 0..2}||turn !in 1..2||mode !in listOf("cpu","local")||difficulty !in listOf("easy","medium","hard"))return null
+  val hj=j.optJSONArray("h")?:JSONArray()
+  val history=(0 until hj.length()).mapNotNull{i->hj.optJSONObject(i)?.let{x->val board=arr(x.getJSONArray("b"));if(board.size==64&&board.all{v->v in 0..2})RvMove(board,x.optInt("t",1),x.optInt("p").takeIf{it in 1..2},x.optBoolean("o"))else null}}.takeLast(120)
+  RvGame(b,turn,j.optInt("p").takeIf{it in 1..2},j.optBoolean("o"),true,mode,difficulty,j.optInt("s").coerceAtLeast(0),history)
+ }catch(_:Exception){null}
+}
 private fun rvNew(mode:String,difficulty:String)=RvGame(rvInitial(),1,null,false,true,mode,difficulty,0,emptyList())
 private fun rvClock(seconds:Int)=String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60)
 private fun rvPlay(g:RvGame,index:Int):RvGame{
