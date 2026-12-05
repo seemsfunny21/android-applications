@@ -235,8 +235,11 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                     GameCard {
                         Text("Αυτόματος συγχρονισμός βημάτων", color = gameWhite, fontWeight = FontWeight.Bold)
                         Text("Τα βήματα καταχωρίζονται από το Activity μέσω Health Connect. Ο συγχρονισμός και οι ανταμοιβές εμφανίζονται εδώ μετά την ενημέρωση.", color = gameMuted)
-                        val days = current.optJSONObject("stepsSummary")?.optJSONArray("days") ?: JSONArray()
-                        Text("Ημερήσιες καταχωρίσεις: ${days.length()}", color = gameAccent)
+                        val totals = current.optJSONObject("totals") ?: JSONObject()
+                        val stepActivities = current.optJSONArray("activities") ?: JSONArray()
+                        val syncedDays = (0 until stepActivities.length()).count { stepActivities.optJSONObject(it)?.optString("sport") == "steps" }
+                        Text("Σύνολο βημάτων: ${totals.optString("steps", "0")}", color = gameAccent)
+                        Text("Ημέρες με συγχρονισμό: $syncedDays", color = gameMuted, fontSize = 11.sp)
                     }
                 } else {
                     GameCard {
