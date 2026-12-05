@@ -103,9 +103,10 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
  val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
  val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
+ val minSelection=if(task.key=="creta")maxSelection else 1
  val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
  val putawayDefault=if(task.key=="putaway")fixedStaff(data,"Θωμάς",day)else null
- val canSave=selectedIds.isNotEmpty()||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
+ val canSave=selectedIds.size>=minSelection||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
  val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
  fun selectTask(key:String){
@@ -115,7 +116,12 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   val fixed=if(day==today())when(key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
   selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
  }
- fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
+ fun selectRoute(value:String){
+  route=value
+  val saved=selected(snapshot,day,task,value)
+  val fixed=if(day==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
  fun selectDay(value:String){
   day=value
   val options=plannedRoutes(snapshot,value)
@@ -161,6 +167,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    idsToSave.add(fallback.id)
   }
   if(requiredFixed!=null&&requiredFixed.id !in idsToSave){message="Το σταθερό πόστο πρέπει να περιλαμβάνει "+requiredFixed.name+".";return}
+  if(idsToSave.size<minSelection){message="Απαιτούνται "+minSelection+" άτομα για αυτή την εργασία.";return}
   if(idsToSave.size>maxSelection){message="Επιτρέπονται έως "+maxSelection+" άτομα.";return}
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
   val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
