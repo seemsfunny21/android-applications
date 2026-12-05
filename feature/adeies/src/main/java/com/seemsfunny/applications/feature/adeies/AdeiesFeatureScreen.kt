@@ -59,6 +59,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
     var selectedStaffId by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("week") }
     var deleteTarget by remember { mutableStateOf<WorkLeave?>(null) }
+    var confirmCreate by remember { mutableStateOf(false) }
 
     LaunchedEffect(refresh) {
         if (!WorkDirectoryClient.hasSession(context)) { snapshot = null; return@LaunchedEffect }
@@ -88,6 +89,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
             Button(onClick = onBack) { Text("Επιστροφή") }
             Text("Άδειες", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Σήμερα · " + leaveDateLabel(serverDate), color = leaveMuted)
+            if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
@@ -115,19 +117,15 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { kind = "week" }, modifier = Modifier.weight(1f)) { Text(if (kind == "week") "✓ 5 ημέρες" else "5 ημέρες") }
-                        OutlinedButton(onClick = { kind = "day" }, modifier = Modifier.weight(1f)) { Text(if (kind == "day") "✓ 1 ημέρα" else "1 ημέρα") }
+                        if (kind == "week") Button(onClick = { kind = "week" }, modifier = Modifier.weight(1f)) { Text("✓ 5 ημέρες") }
+                        else OutlinedButton(onClick = { kind = "week" }, modifier = Modifier.weight(1f)) { Text("5 ημέρες") }
+                        if (kind == "day") Button(onClick = { kind = "day" }, modifier = Modifier.weight(1f)) { Text("✓ 1 ημέρα") }
+                        else OutlinedButton(onClick = { kind = "day" }, modifier = Modifier.weight(1f)) { Text("1 ημέρα") }
                     }
+                    Text(if (kind == "week") "Δευτέρα έως Παρασκευή · αυτόματη εβδομάδα" else "Μία ημέρα · σήμερα (" + leaveDateLabel(serverDate) + ")", color = leaveMuted, fontSize = 11.sp)
                     Button(
                         enabled = selectedStaffId.isNotBlank() && !loading,
-                        onClick = {
-                            scope.launch {
-                                loading = true
-                                try { WorkDirectoryClient.addLeave(context, selectedStaffId, kind); selectedStaffId = ""; message = "Η άδεια καταχωρίστηκε."; refresh++ }
-                                catch (e: Exception) { message = e.message ?: "Αποτυχία καταχώρισης." }
-                                loading = false
-                            }
-                        },
+                        onClick = { confirmCreate = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (loading) "Καταχώριση…" else "Καταχώριση άδειας") }
                 }
@@ -154,6 +152,31 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
             }
             if (message.isNotBlank()) Text(message, color = leaveMuted, fontSize = 12.sp)
         }
+    }
+
+    if (confirmCreate) {
+        val selectedPerson = activeStaff.firstOrNull { it.id == selectedStaffId }
+        AlertDialog(
+            onDismissRequest = { confirmCreate = false },
+            title = { Text("Επιβεβαίωση άδειας") },
+            text = { Text("Να καταχωριστεί άδεια για " + (selectedPerson?.name ?: "τον επιλεγμένο εργαζόμενο") + (if (kind == "week") " από Δευτέρα έως Παρασκευή;" else " για σήμερα;")) },
+            confirmButton = {
+                Button(enabled = selectedPerson != null && !loading, onClick = {
+                    scope.launch {
+                        loading = true
+                        try {
+                            WorkDirectoryClient.addLeave(context, selectedStaffId, kind)
+                            selectedStaffId = ""
+                            confirmCreate = false
+                            message = "Η άδεια καταχωρίστηκε."
+                            refresh++
+                        } catch (e: Exception) { message = e.message ?: "Αποτυχία καταχώρισης." }
+                        loading = false
+                    }
+                }) { Text("Καταχώριση") }
+            },
+            dismissButton = { TextButton(onClick = { confirmCreate = false }) { Text("Άκυρο") } }
+        )
     }
 
     deleteTarget?.let { target ->
