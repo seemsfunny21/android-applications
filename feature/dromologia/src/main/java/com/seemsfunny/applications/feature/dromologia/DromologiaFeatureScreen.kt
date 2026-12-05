@@ -1,5 +1,12 @@
 package com.seemsfunny.applications.feature.dromologia
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +52,7 @@ private data class RouteDriver(val id: String, val name: String, val active: Boo
 private data class RouteLine(val code: String, val name: String)
 private data class RouteRun(val id: String, val routeCode: String, val driverId: String, val departure: String, val arrival: String?)
 private data class RouteState(val todayDate: String, val routes: List<RouteLine>, val drivers: List<RouteDriver>, val today: List<RouteRun>)
-private data class HistoryRow(val routeCode: String, val driverId: String, val serviceDate: String, val departure: String, val arrival: String?)
+private data class HistoryRow(val id: String, val routeCode: String, val driverId: String, val serviceDate: String, val departure: String, val arrival: String?)
 
 private fun apiRequest(action: String, body: JSONObject? = null, params: Map<String, String> = emptyMap()): JSONObject {
     val query = buildList {
@@ -91,15 +98,30 @@ private fun fetchState(): RouteState {
     return RouteState(json.optString("todayDate", LocalDate.now(ZoneId.of("Europe/Athens")).toString()), routes, drivers, today)
 }
 
-private fun fetchHistory(): List<HistoryRow> {
-    val to = LocalDate.now(ZoneId.of("Europe/Athens"))
-    val from = to.minusDays(30)
-    val json = apiRequest("history", params = mapOf("from" to from.toString(), "to" to to.toString(), "offset" to "0", "limit" to "500"))
-    val rows = json.optJSONArray("rows") ?: return emptyList()
-    return (0 until rows.length()).mapNotNull { i ->
-        rows.optJSONObject(i)?.let { HistoryRow(it.optString("route_code"), it.optString("driver_id"), it.optString("service_date"), it.optString("departure_at"), it.optString("arrival_at").takeIf(String::isNotBlank)) }
+private fun fetchHistory(from: String, to: String): List<HistoryRow> {
+    val result = mutableListOf<HistoryRow>()
+    var offset = 0
+    while (true) {
+        val json = apiRequest("history", params = mapOf("from" to from, "to" to to, "offset" to offset.toString(), "limit" to "500"))
+        val rows = json.optJSONArray("rows") ?: break
+        for (i in 0 until rows.length()) {
+            rows.optJSONObject(i)?.let {
+                result += HistoryRow(it.optString("id"), it.optString("route_code"), it.optString("driver_id"), it.optString("service_date"), it.optString("departure_at"), it.optString("arrival_at").takeIf(String::isNotBlank))
+            }
+        }
+        if (rows.length() < 500) break
+        offset += 500
+        check(offset <= 25000) { "Πολύ μεγάλο εύρος ιστορικού. Επίλεξε μικρότερο διάστημα." }
     }
+    return result
 }
+private fun durationSeconds(seconds: Long?): String {
+    if (seconds == null || seconds < 0) return "—"
+    val minutes = seconds / 60
+    return if (minutes / 60 > 0) "${minutes / 60}ώ ${minutes % 60}λ" else "${minutes}λ"
+}
+private fun csvField(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+
 
 private fun postAction(action: String, payload: JSONObject) { apiRequest(action, payload) }
 private fun clock(iso: String?): String {
