@@ -11,6 +11,7 @@ import java.net.URL
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.UUID
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -23,16 +24,17 @@ object NativePushClient {
  private const val PUSH_ENABLED="push-enabled"
  private const val KEY_ALIAS="seemsfunny.native.push.v1"
  private const val ENDPOINT="https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/voltes-fcm"
+ private val executor=Executors.newSingleThreadExecutor()
 
  fun isEnabled(context:Context)=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(PUSH_ENABLED,true)
  fun setEnabled(context:Context,enabled:Boolean){
   context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean(PUSH_ENABLED,enabled).apply()
-  if(enabled) refreshToken(context) else runCatching { post(context,"disable") }
+  if(enabled) refreshToken(context) else executor.execute { runCatching { post(context,"disable") } }
  }
  fun refreshToken(context:Context){
   if(!isEnabled(context))return
   try { FirebaseMessaging.getInstance().token.addOnSuccessListener { token->
-   if(token.isNotBlank()) runCatching { register(context,token) }
+   if(token.isNotBlank()) executor.execute { runCatching { register(context,token) } }
   }} catch(_:Exception) { }
  }
  fun register(context:Context,fcmToken:String){
