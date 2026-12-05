@@ -83,6 +83,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val people=staffAvailable(data,day)
  fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
  fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
+ fun selectDay(value:String){day=value;selectedIds=selected(snapshot,value,task,route)}
  fun skipTask(){
   if(saving||loading||!canEdit)return
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
@@ -141,7 +142,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  }
  LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
-  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={day=shiftDate(day,-1);selectedIds=selected(snapshot,day,task,route)}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={day=shiftDate(day,1);selectedIds=selected(snapshot,day,task,route)}){Text("›")}};TextButton(onClick={day=today();selectedIds=selected(snapshot,day,task,route)}){Text("Σήμερα")}}}
+  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
   item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routes.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
