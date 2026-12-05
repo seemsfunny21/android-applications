@@ -186,7 +186,22 @@ fun AdminFeatureScreen(onBack:()->Unit){
         checks.keys().forEach{key->val value=checks.optInt(key);if(value>0)Text((adminCheckLabels[key]?:key)+": "+value,color=Color(0xFFFF8A80),fontSize=11.sp)}
         val history=data.optJSONArray("maintenance_history")?:JSONArray()
         Text("Ιστορικό συντήρησης: "+history.length()+" εγγραφές",color=adminMuted,fontSize=11.sp)
-        if(history.length()>0){val last=history.optJSONObject(0)?:JSONObject();Text("Τελευταία: "+adminDate(last.optString("finished_at"))+" · "+if(last.optBoolean("success"))"ΟΚ" else "Αποτυχία",color=adminMuted,fontSize=10.sp)}
+        for(h in 0 until history.length()){
+         val entry=history.optJSONObject(h)?:continue
+         val successful=entry.optBoolean("success")
+         Text(
+          adminDate(entry.optString("finished_at"))+" · "+(if(entry.optString("source")=="automatic")"Αυτόματη" else "Χειροκίνητη")+" · "+(if(successful)"ΟΚ" else "Αποτυχία"),
+          color=if(successful)adminAccent else Color(0xFFFF8A80),fontSize=10.sp,fontWeight=FontWeight.SemiBold
+         )
+         val counters=entry.optJSONObject("counters")?:JSONObject()
+         counters.keys().forEach{key->Text(key.replace('_',' ')+": "+counters.optInt(key),color=adminMuted,fontSize=10.sp)}
+         val findings=entry.optJSONArray("findings")?:JSONArray()
+         for(k in 0 until findings.length()){
+          val finding=findings.optJSONObject(k)?:continue
+          val problem=when(finding.optString("problem")){"missing"->"Λείπει";"inactive"->"Ανενεργή";"changed"->"Αλλαγή";"duplicate"->"Διπλή";"rolled_back"->"Ακυρώθηκαν αλλαγές";else->finding.optString("problem")}
+          Text((adminJobLabels[finding.optString("name")]?:finding.optString("name"))+": "+problem,color=Color(0xFFFFB4AB),fontSize=10.sp)
+         }
+        }
        }
       }
      }
