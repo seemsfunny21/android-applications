@@ -139,7 +139,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "profile" to "Προφίλ", "admin" to "Admin").forEach { (key, label) ->
+                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "game" to "🏆 Άθληση", "profile" to "Προφίλ", "admin" to "Admin").forEach { (key, label) ->
                         Button(
                             onClick = { tab = key },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
@@ -158,6 +158,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 }
 
                 when (tab) {
+                    "game" -> VoltesGameSection(member = member, onNeedLogin = { tab = "profile" })
                     "admin" -> {
                         VoltesAdminSection(state = state, onRefresh = { runRefresh() })
                     }
