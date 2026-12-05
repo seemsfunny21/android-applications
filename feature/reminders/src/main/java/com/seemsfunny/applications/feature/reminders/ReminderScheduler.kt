@@ -14,7 +14,8 @@ import java.util.Calendar
 
 internal data class ReminderRecord(
     val id: Long, val title: String, val notes: String, val at: Long,
-    val repeat: String, val enabled: Boolean, val completed: Boolean
+    val repeat: String, val enabled: Boolean, val completed: Boolean,
+    val category: String = "general", val lastFiredAt: Long? = null
 )
 
 internal object ReminderStore {
@@ -27,7 +28,8 @@ internal object ReminderStore {
             (0 until array.length()).mapNotNull { i ->
                 val o = array.optJSONObject(i) ?: return@mapNotNull null
                 ReminderRecord(o.optLong("id"), o.optString("title"), o.optString("notes"), o.optLong("at"),
-                    o.optString("repeat", "once"), o.optBoolean("enabled", true), o.optBoolean("completed", false))
+                    o.optString("repeat", "once"), o.optBoolean("enabled", true), o.optBoolean("completed", false),
+                    o.optString("category", "general"), if (o.isNull("lastFiredAt")) null else o.optLong("lastFiredAt"))
             }
         } catch (_: Exception) { emptyList() }
     }
@@ -35,7 +37,8 @@ internal object ReminderStore {
         val array = JSONArray()
         records.forEach { r ->
             array.put(JSONObject().put("id", r.id).put("title", r.title).put("notes", r.notes)
-                .put("at", r.at).put("repeat", r.repeat).put("enabled", r.enabled).put("completed", r.completed))
+                .put("at", r.at).put("repeat", r.repeat).put("enabled", r.enabled).put("completed", r.completed)
+                .put("category", r.category).put("lastFiredAt", r.lastFiredAt ?: JSONObject.NULL))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
