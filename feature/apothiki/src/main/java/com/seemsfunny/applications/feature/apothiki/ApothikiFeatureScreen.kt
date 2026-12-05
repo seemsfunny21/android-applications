@@ -132,7 +132,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   if(saving||loading)return
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
   val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
-  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
   val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
   val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
   if(selectedIds.isEmpty()){
