@@ -96,6 +96,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val entryKey=if(task.area)route else "@job"
  val routeOptions=plannedRoutes(snapshot,day)
  val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
+ val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
+ val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
  val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
  fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
@@ -166,9 +168,9 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
-   Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι",color=muted,fontSize=11.sp)
+   Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
-   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
+   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
    Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
    if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
    if(isSkipped)Text("✓ Δεν χρειάστηκε",color=accent,fontSize=11.sp)
