@@ -23,6 +23,7 @@ import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.time.LocalDate
 
 private val panel=Color(0xFF102844)
 private val accent=Color(0xFF75B7FF)
@@ -42,6 +43,21 @@ private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone
 private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
 private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(if(task.area)route else "@job")?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
 private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse","other")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
+private fun plannedRoutes(snapshot:JSONObject?,day:String):List<String>{
+ if(snapshot==null)return emptyList()
+ val record=snapshot.optJSONObject("days")?.optJSONObject(day)
+ val explicit=record?.optJSONArray("routes")
+ if(explicit!=null)return (0 until explicit.length()).map{explicit.optString(it)}.filter{it.isNotBlank()}.distinct()
+ val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
+ if(weekday !in 1..5)return emptyList()
+ val history=snapshot.optJSONArray("weeklyHistory")
+ val revision=history?.let{array->(0 until array.length()).mapNotNull{array.optJSONObject(it)}.filter{it.optString("from")<=day}.maxByOrNull{it.optString("from")}}
+ val weekly=revision?.optJSONObject("week")?.optJSONArray(weekday.toString())
+ if(weekly!=null)return (0 until weekly.length()).mapNotNull{weekly.optJSONObject(it)}.filter{it.optBoolean("enabled")}.map{it.optString("name")}.filter{it.isNotBlank()}.distinct()
+ val season=record?.optString("season")?.takeIf{it in listOf("winter","summer")}?:snapshot.optString("season","winter")
+ val extras=snapshot.optJSONObject("plans")?.optJSONObject(season)?.optJSONArray(weekday.toString())?:JSONArray()
+ return (routes+(0 until extras.length()).map{extras.optString(it)}).filter{it.isNotBlank()}.distinct()
+}
 
 @Composable
 fun ApothikiFeatureScreen(onBack:()->Unit){
@@ -78,17 +94,18 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val task=tasks.first{it.key==taskKey}
  val existing=selected(snapshot,day,task,route)
  val entryKey=if(task.area)route else "@job"
+ val routeOptions=plannedRoutes(snapshot,day)
  val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
  val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
  fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
  fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
- fun selectDay(value:String){day=value;selectedIds=selected(snapshot,value,task,route)}
+ fun selectDay(value:String){day=value;val options=plannedRoutes(snapshot,value);if(route !in options&&options.isNotEmpty())route=options.first();selectedIds=selected(snapshot,value,task,route)}
  fun skipTask(){
   if(saving||loading||!canEdit)return
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
   val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
-  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
   val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
   entries.optJSONObject(task.key)?.let{category->category.remove(entryKey);if(category.length()==0)entries.remove(task.key)}
   val skipped=record.optJSONObject("skipped")?:JSONObject().also{record.put("skipped",it)}
@@ -144,7 +161,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
   item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
-  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routes.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routeOptions.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
