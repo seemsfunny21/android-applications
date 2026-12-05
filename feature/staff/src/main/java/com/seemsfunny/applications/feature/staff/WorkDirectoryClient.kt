@@ -118,6 +118,9 @@ object WorkDirectoryClient {
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val response = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
                 val error = response.optString("error")
+                if (code == 409 || response.optBoolean("conflict")) {
+                    throw IllegalStateException("Η Αποθήκη άλλαξε από άλλη συσκευή. Κάνε ανανέωση πριν αποθηκεύσεις ξανά.")
+                }
                 if (code !in 200..299 || error.isNotBlank() && error != "null") {
                     throw IllegalStateException(error.ifBlank { "Σφάλμα σύνδεσης (" + code + ")." })
                 }
