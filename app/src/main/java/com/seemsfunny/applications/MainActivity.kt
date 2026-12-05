@@ -45,6 +45,7 @@ private val appEntries = listOf(
 
 class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
+ private var incomingApp by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -54,13 +55,14 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
+  incomingApp = intent.getStringExtra("open_app")
   NativePushClient.refreshToken(applicationContext)
   checkForUpdate()
   setContent {
    MaterialTheme {
     Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode) { incomingPairCode = null }
+      ApplicationsHome(incomingPairCode, incomingApp) { incomingPairCode = null; incomingApp = null }
      }
      val release = availableRelease
      if (release != null) {
@@ -83,7 +85,7 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent)
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingApp = intent.getStringExtra("open_app")
  }
  private fun extractPairCode(intent: Intent?): String? {
   val uri = intent?.data ?: return null
@@ -172,9 +174,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
- var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else null) }
- LaunchedEffect(pairCode) { if(pairCode!=null) selected="activity" }
+private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
+ var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
+ LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp=="voltes") selected="voltes" }
  if(selected==null) {
   Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
    Column {
