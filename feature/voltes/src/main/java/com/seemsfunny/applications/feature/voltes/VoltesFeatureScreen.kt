@@ -1,5 +1,7 @@
 package com.seemsfunny.applications.feature.voltes
 
+import android.Manifest
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
@@ -8,6 +10,7 @@ import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -112,6 +115,11 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
         }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        message = if (granted) "Επιτράπηκαν οι ειδοποιήσεις στη συσκευή. Η σύνδεση FCM θα ενεργοποιηθεί μόλις ολοκληρωθεί η ρύθμιση Firebase."
+            else "Δεν δόθηκε άδεια ειδοποιήσεων. Μπορείς να την ενεργοποιήσεις αργότερα από τις ρυθμίσεις Android."
+    }
+
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && member != null) {
             scope.launch {
@@ -188,7 +196,14 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("🔔 Ειδοποιήσεις", color = white, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                        Text("Οι απομακρυσμένες ειδοποιήσεις Push της web εφαρμογής δεν έχουν ακόμη μεταφερθεί στην αυτόνομη Android έκδοση. Δεν εμφανίζουμε ψεύτικη ένδειξη ενεργοποίησης.", color = muted, fontSize = 12.sp)
+                                        Text("Η ενσωμάτωση Firebase Cloud Messaging έχει προετοιμαστεί. Απομένει η σύνδεση του Firebase project και του ασφαλούς backend για την πραγματική αποστολή.", color = muted, fontSize = 12.sp)
+                                        if (Build.VERSION.SDK_INT >= 33) {
+                                            val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                            Text(if (allowed) "✓ Η άδεια ειδοποιήσεων Android είναι ενεργή." else "Η άδεια ειδοποιήσεων Android δεν έχει δοθεί.", color = muted, fontSize = 11.sp)
+                                            if (!allowed) OutlinedButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                                Text("Ενεργοποίηση ειδοποιήσεων στη συσκευή")
+                                            }
+                                        }
                                     }
                                 }
                             }
