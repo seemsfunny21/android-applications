@@ -51,6 +51,13 @@ private val accent = Color(0xFF75B7FF)
 private val muted = Color(0xFFB8C7D9)
 private val repeats = listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία")
 private val categories = listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά")
+private val reminderFilters = listOf("active" to "Η λίστα μου", "today" to "Σήμερα", "upcoming" to "Προσεχώς", "completed" to "Έγιναν / Πέρασαν")
+
+private fun nextReminderAt(record: ReminderRecord, now: Long): Long? {
+    if (!record.enabled || record.completed) return null
+    if (record.repeat == "once") return record.at
+    return if (record.at > now) record.at else ReminderScheduler.nextAt(record, now)
+}
 
 @Composable
 fun RemindersFeatureScreen(onBack: () -> Unit) {
@@ -65,6 +72,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     var notes by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("once") }
     var category by remember { mutableStateOf("general") }
+    var filter by remember { mutableStateOf("active") }
     var selectedAt by remember { mutableStateOf(System.currentTimeMillis() + 60 * 60 * 1000L) }
     var error by remember { mutableStateOf("") }
 
@@ -140,6 +148,22 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
+    val now = System.currentTimeMillis()
+    val visibleRecords = records.filter { record ->
+        val pastOnce = record.enabled && !record.completed && record.repeat == "once" && record.at <= now
+        val next = nextReminderAt(record, now)
+        when (filter) {
+            "today" -> next != null && Calendar.getInstance().apply { timeInMillis = next }.let { target ->
+                Calendar.getInstance().let { today -> target.get(Calendar.YEAR) == today.get(Calendar.YEAR) && target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) }
+            }
+            "upcoming" -> next != null && next > now && Calendar.getInstance().apply { timeInMillis = next }.let { target ->
+                Calendar.getInstance().let { today -> target.get(Calendar.YEAR) != today.get(Calendar.YEAR) || target.get(Calendar.DAY_OF_YEAR) != today.get(Calendar.DAY_OF_YEAR) }
+            }
+            "completed" -> record.completed || pastOnce
+            else -> !record.completed && !pastOnce
+        }
+    }.sortedBy { nextReminderAt(it, now) ?: Long.MAX_VALUE }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -150,6 +174,13 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             Text("Υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+            Text("Προβολή", color = muted, style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                reminderFilters.take(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                reminderFilters.drop(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }) }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Αντίγραφο ασφαλείας", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -177,7 +208,12 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 Text("Δεν υπάρχουν υπενθυμίσεις ακόμη.", color = muted, modifier = Modifier.padding(18.dp))
             }
         }
-        items(records, key = { it.id }) { record ->
+        if (records.isNotEmpty() && visibleRecords.isEmpty()) item {
+            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                Text(if (filter == "today") "Τίποτα για σήμερα." else if (filter == "upcoming") "Δεν υπάρχουν επόμενες υπενθυμίσεις." else if (filter == "completed") "Δεν υπάρχει ιστορικό." else "Η λίστα είναι άδεια.", color = muted, modifier = Modifier.padding(18.dp))
+            }
+        }
+        items(visibleRecords, key = { it.id }) { record ->
             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(record.title, color = Color.White, style = MaterialTheme.typography.titleLarge)
@@ -191,11 +227,11 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { openEditor(record) }) { Text("Επεξεργασία") }
                         TextButton(onClick = {
-                            val changed = record.copy(enabled = !record.enabled)
+                            val changed = if (record.completed) record.copy(enabled = true, completed = false) else record.copy(enabled = !record.enabled)
                             ReminderStore.write(context, records.map { if (it.id == record.id) changed else it })
-                            if (changed.enabled) ReminderScheduler.schedule(context, changed) else ReminderScheduler.cancel(context, changed.id)
+                            if (changed.enabled && !changed.completed) ReminderScheduler.schedule(context, changed) else ReminderScheduler.cancel(context, changed.id)
                             reload()
-                        }) { Text(if (record.enabled) "Παύση" else "Ενεργοποίηση") }
+                        }) { Text(if (record.completed) "Επαναφορά" else if (record.enabled) "Παύση" else "Ενεργοποίηση") }
                         if (!record.completed) TextButton(onClick = {
                             val done = record.copy(enabled = false, completed = true)
                             ReminderScheduler.cancel(context, record.id)
@@ -208,7 +244,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                             reload()
                         }) { Text("Διαγραφή") }
                     }
-                    if (record.completed) Text("Ολοκληρώθηκε", color = muted) else if (!record.enabled) Text("Σε παύση", color = muted)
+                    if (record.completed) Text("Ολοκληρώθηκε", color = muted) else if (!record.enabled) Text("Σε παύση", color = muted) else if (record.repeat == "once" && record.at <= now) Text("Πέρασε η ώρα", color = muted)
                 }
             }
         }
