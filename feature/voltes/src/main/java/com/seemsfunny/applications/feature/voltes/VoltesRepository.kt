@@ -155,6 +155,7 @@ object VoltesRepository {
     }
 
     fun memberToken(context: Context): String? = readSecret(context, TOKEN)
+    fun adminSessionToken(context: Context): String? = readSecret(context, ADMIN_TOKEN)
     private fun saveMemberToken(context: Context, token: String) = saveSecret(context, TOKEN, token)
     fun clearMemberToken(context: Context) = clearSecret(context, TOKEN)
 
