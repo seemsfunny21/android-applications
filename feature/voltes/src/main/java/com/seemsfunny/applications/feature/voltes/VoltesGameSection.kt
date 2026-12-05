@@ -280,8 +280,11 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                         Text(plan.optString("title"), color = gameWhite, fontWeight = FontWeight.Bold)
                         Text("${plan.optString("day")} · ${plan.optString("start_time")} · ${plan.optString("place")}", color = gameMuted)
                         Text("Διοργανωτής: ${plan.optString("organizer")}", color = gameMuted, fontSize = 12.sp)
-                        Button(enabled = !busy && plan.optString("organizer") != member.name, onClick = { act("rsvp", JSONObject().put("target", plan.optString("id")), "Η συμμετοχή δηλώθηκε.") }) { Text("Συμμετοχή") }
-                        if (plan.optString("organizer") == member.name) TextButton(onClick = { act("cancel_plan", JSONObject().put("target", plan.optString("id")), "Η δραστηριότητα ακυρώθηκε.") }) { Text("Ακύρωση", color = Color(0xFFFF7777)) }
+                        val people = plan.optJSONArray("participants") ?: JSONArray()
+                        val joined = (0 until people.length()).any { people.optJSONObject(it)?.optString("name") == member.name }
+                        if (plan.optString("organizer") != member.name && !joined) Button(enabled = !busy, onClick = { act("rsvp", JSONObject().put("target", plan.optString("id")), "Η συμμετοχή δηλώθηκε.") }) { Text("Συμμετοχή") }
+                        if (plan.optString("organizer") == member.name) TextButton(enabled = !busy, onClick = { act("cancel_plan", JSONObject().put("target", plan.optString("id")), "Η δραστηριότητα ακυρώθηκε.") }) { Text("Ακύρωση", color = Color(0xFFFF7777)) }
+                        else if (joined) TextButton(enabled = !busy, onClick = { act("leave_plan", JSONObject().put("target", plan.optString("id")), "Αποχώρησες από τη δραστηριότητα.") }) { Text("Αποχώρηση") }
                     }
                 }
             }
