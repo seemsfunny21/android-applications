@@ -100,14 +100,16 @@ private fun save(context:Context,g:Game){
     val j=JSONObject().put("p",JSONArray(g.puzzle)).put("s",JSONArray(g.solution)).put("v",JSONArray(g.values)).put("n",JSONArray(g.notes)).put("t",g.seconds).put("l",g.level).put("h",h).put("d",g.done)
     context.getSharedPreferences(PREF,0).edit().putString("game",j.toString()).apply()
 }
-private fun load(context:Context):Game?=try{
-    val j=JSONObject(context.getSharedPreferences(PREF,0).getString("game",null)?:return null)
-    fun arr(k:String)=(0 until j.getJSONArray(k).length()).map{j.getJSONArray(k).getInt(it)}
-    val pu=arr("p");val so=arr("s");val va=arr("v");val no=arr("n");val lv=j.getString("l")
-    if(listOf(pu,so,va,no).any{it.size!=81}||lv !in levels||pu.indices.any{pu[it]!=0&&pu[it]!=so[it]||pu[it]!=0&&va[it]!=pu[it]})return null
-    val hj=j.optJSONArray("h")?:JSONArray();val hist=(0 until hj.length()).mapNotNull{hj.optJSONObject(it)?.let{Move(it.optInt("i"),it.optInt("v"),it.optInt("n"))}}.filter{it.i in 0..80&&it.v in 0..9&&it.n in 0..1022}.takeLast(120)
-    Game(pu,so,va,no,j.optInt("t"),lv,hist,true,j.optBoolean("d"))
-}catch(_:Exception){null}
+private fun load(context:Context):Game? {
+    return try {
+        val j=JSONObject(context.getSharedPreferences(PREF,0).getString("game",null)?:return null)
+        fun arr(k:String)=(0 until j.getJSONArray(k).length()).map{j.getJSONArray(k).getInt(it)}
+        val pu=arr("p");val so=arr("s");val va=arr("v");val no=arr("n");val lv=j.getString("l")
+        if(listOf(pu,so,va,no).any{it.size!=81}||lv !in levels||pu.indices.any{pu[it]!=0&&pu[it]!=so[it]||pu[it]!=0&&va[it]!=pu[it]})return null
+        val hj=j.optJSONArray("h")?:JSONArray();val hist=(0 until hj.length()).mapNotNull{hj.optJSONObject(it)?.let{Move(it.optInt("i"),it.optInt("v"),it.optInt("n"))}}.filter{it.i in 0..80&&it.v in 0..9&&it.n in 0..1022}.takeLast(120)
+        Game(pu,so,va,no,j.optInt("t"),lv,hist,true,j.optBoolean("d"))
+    } catch(_:Exception) { null }
+}
 private fun clock(s:Int)=String.format(Locale.ROOT,"%02d:%02d",s/60,s%60)
 
 @Composable
