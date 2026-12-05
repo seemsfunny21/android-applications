@@ -100,7 +100,9 @@ private fun shiftTvDate(key: String, delta: Int): String {
 }
 
 private fun cleanTvTitle(value: String): String =
-    value.replace(Regex("^\\s*\\[(?:K|Κ)[^]]*]\\s*", RegexOption.IGNORE_CASE), "").trim()
+    value.replace(Regex("^\\s*\\[(?:K|Κ)[^]]*]\\s*", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s*[-–—]\\s*(?:Ελληνική|Ξένη)\\s+Ταινία\\s*$", RegexOption.IGNORE_CASE), "")
+        .trim()
 
 private fun httpText(url: String, timeout: Int = 12000): String {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
