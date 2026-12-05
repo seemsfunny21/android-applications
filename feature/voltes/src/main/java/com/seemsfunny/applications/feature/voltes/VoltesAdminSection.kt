@@ -117,7 +117,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
             .put("place", place.trim()).put("title", title.trim())
             .put("estimate", estimate.toDoubleOrNull())
             .put("routeType", routeType)
-            .put("routeTemplateId", routeId.ifBlank { JSONObject.NULL })
+            .put("routeTemplateId", if (routeId.isBlank()) JSONObject.NULL else routeId)
         run("create", fields, "Η βόλτα δημιουργήθηκε.")
         dialog = ""
     }
