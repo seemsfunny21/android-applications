@@ -42,7 +42,7 @@ private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.R
 private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));c.time=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();c.add(Calendar.DAY_OF_MONTH,n);return SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(c.time)}
 private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
 private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(if(task.area)route else "@job")?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
-private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse","other")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
+private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
 private fun plannedRoutes(snapshot:JSONObject?,day:String):List<String>{
  if(snapshot==null)return emptyList()
  val record=snapshot.optJSONObject("days")?.optJSONObject(day)
