@@ -69,6 +69,10 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
     var historyElevation by remember { mutableStateOf("0") }
     var historyAttendees by remember { mutableStateOf("") }
     var historyStrava by remember { mutableStateOf("") }
+    var editCompletedTitle by remember { mutableStateOf("") }
+    var editCompletedAttendees by remember { mutableStateOf("") }
+    var editCompletedPoints by remember { mutableStateOf("") }
+    var editCompletedType by remember { mutableStateOf("flat") }
 
     fun run(action: String, fields: JSONObject = JSONObject(), success: String, after: Boolean = true) {
         if (busy) return
@@ -100,6 +104,15 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         finishStrava = ""
         finishNotes = ""
         dialog = "finish"
+    }
+
+    fun openCompleted(ride: VoltesRide) {
+        selectedRide = ride
+        editCompletedTitle = ride.title
+        editCompletedAttendees = ride.attendees.joinToString(", ")
+        editCompletedPoints = ride.routePoints.joinToString("\n")
+        editCompletedType = "flat"
+        dialog = "editCompleted"
     }
 
     fun openRoute(route: VoltesRouteTemplate?) {
@@ -167,12 +180,34 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                             }
                         }
                     }
+                    item {
+                        AdminCard {
+                            Text("Προσθήκη παλαιότερης βόλτας", color = adminText, fontWeight = FontWeight.Bold)
+                            AdminField("Τίτλος", historyTitle) { historyTitle = it }
+                            AdminField("Ημερομηνία (YYYY-MM-DD)", historyDate) { historyDate = it }
+                            AdminField("Ώρα (HH:MM)", historyTime) { historyTime = it }
+                            AdminField("Χιλιόμετρα", historyKm) { historyKm = it }
+                            AdminField("Μέση ταχύτητα km/h", historySpeed) { historySpeed = it }
+                            AdminField("Χρόνος κίνησης σε λεπτά", historyMinutes) { historyMinutes = it }
+                            AdminField("Υψομετρικά μέτρα", historyElevation) { historyElevation = it }
+                            AdminField("Συμμετέχοντες (χωρισμένοι με κόμμα)", historyAttendees, minLines = 2) { historyAttendees = it }
+                            AdminField("Σύνδεσμος Strava (προαιρετικό)", historyStrava) { historyStrava = it }
+                            Button(enabled = !busy && historyDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && historyTime.matches(Regex("([01]\\d|2[0-3]):[0-5]\\d")) && historyKm.toDoubleOrNull() != null && historySpeed.toDoubleOrNull() != null && historyMinutes.toIntOrNull() != null && parseNames(historyAttendees).length() > 0, onClick = {
+                                val fields = JSONObject().put("date", historyDate).put("time", historyTime).put("title", historyTitle.ifBlank { "Ιστορική βόλτα" })
+                                    .put("km", historyKm.toDoubleOrNull()).put("speed", historySpeed.toDoubleOrNull())
+                                    .put("movingMinutes", historyMinutes.toIntOrNull()).put("elevationGain", historyElevation.toIntOrNull())
+                                    .put("attendees", parseNames(historyAttendees)).put("slowed", JSONArray()).put("strava", historyStrava.trim())
+                                run("addHistoricalRide", fields, "Η παλαιότερη βόλτα προστέθηκε.")
+                            }, colors = ButtonDefaults.buttonColors(containerColor = adminGreen, contentColor = Color.Black)) { Text("Προσθήκη στο ιστορικό") }
+                        }
+                    }
                     item { Text("Ολοκληρωμένες βόλτες", color = adminText, fontWeight = FontWeight.Bold) }
                     items(state.rides.filter { it.done }, key = { "done-${it.id}" }) { ride ->
                         AdminCard {
                             Text(ride.title, color = adminText, fontWeight = FontWeight.Bold)
                             Text("${ride.date} · ${ride.distanceKm} km · ${ride.movingMinutes ?: 0} λεπτά", color = adminMuted, fontSize = 12.sp)
                             Text("Συμμετέχοντες: ${ride.attendees.joinToString().ifBlank { "—" }}", color = adminMuted, fontSize = 11.sp)
+                            OutlinedButton(onClick = { openCompleted(ride) }, enabled = !busy) { Text("Επεξεργασία") }
                         }
                     }
                     item { OutlinedButton(onClick = onRefresh, enabled = !busy) { Text("Ανανέωση δεδομένων") } }
@@ -323,6 +358,25 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                 run("finish", fields, "Η βόλτα ολοκληρώθηκε.")
                 dialog = ""
             }) { Text("Ολοκλήρωση") }
+        }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "editCompleted" && selectedRide != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Επεξεργασία ολοκληρωμένης βόλτας") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                AdminField("Τίτλος", editCompletedTitle) { editCompletedTitle = it }
+                AdminField("Συμμετέχοντες (χωρισμένοι με κόμμα)", editCompletedAttendees, minLines = 2) { editCompletedAttendees = it }
+                AdminField("Σημεία διαδρομής (ένα ανά γραμμή, κενό για κανένα)", editCompletedPoints, minLines = 3) { editCompletedPoints = it }
+                AdminTypePicker(editCompletedType) { editCompletedType = it }
+            }
+        }, confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val fields = JSONObject().put("id", selectedRide!!.id).put("title", editCompletedTitle.trim())
+                    .put("attendees", parseNames(editCompletedAttendees))
+                    .put("points", JSONArray(editCompletedPoints.lines().map { it.trim() }.filter { it.length >= 2 }))
+                    .put("routeType", editCompletedType).put("routeTemplateId", JSONObject.NULL)
+                run("editCompletedRide", fields, "Η βόλτα ενημερώθηκε.")
+                dialog = ""
+            }) { Text("Αποθήκευση") }
         }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
     }
     if (dialog == "route") {
