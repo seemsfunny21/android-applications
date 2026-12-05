@@ -126,10 +126,11 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
  val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
  val minSelection=if(task.key=="creta")maxSelection else 1
+ val taskAvailable=task.area||(weekday in 1..5&&(task.key!="ioniki"||weekday==3)&&(task.key!="creta"||weekday<=4))
  val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
  val putawayDefault=if(task.key=="putaway"&&putawayKey.startsWith(PUTAWAY_PREFIX))fixedStaff(data,"Θωμάς",day)else null
  val canSave=selectedIds.size>=minSelection||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
- val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
+ val canEdit=taskAvailable&&(data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped))
  val people=staffAvailable(data,day)
  fun selectTask(key:String){
   taskKey=key
@@ -236,6 +237,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else if(task.key=="putaway")"Ποιοι τακτοποίησαν: "+putawayKey.removePrefix(PUTAWAY_PREFIX) else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
+   if(!taskAvailable)Text(if(weekday !in 1..5)"Οι εργασίες προσωπικού δεν προγραμματίζονται τα Σαββατοκύριακα." else if(task.key=="ioniki")"Η Ιονική προγραμματίζεται μόνο Τετάρτη." else "Η Creta Farm προγραμματίζεται μόνο Δευτέρα έως Πέμπτη.",color=muted,fontSize=11.sp)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
    people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->if(!v&&requiredFixed?.id==person.id)message="Σταθερό πόστο: "+person.name+"." else if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
