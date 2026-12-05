@@ -246,7 +246,7 @@ private suspend fun fetchTvSchedule(context: Context): Pair<TvSchedule?, String>
     for (source in EPG_SOURCES) {
         try {
             val parsed = parseXmlTv(httpText(source, 15000), source)
-            val now = clockNow
+            val now = System.currentTimeMillis()
             val active = parsed.rows.filter { it.start <= now && now < it.stop }.map { it.channel }.distinct().size
             if (active >= 4) {
                 writeTvCache(context, parsed)
