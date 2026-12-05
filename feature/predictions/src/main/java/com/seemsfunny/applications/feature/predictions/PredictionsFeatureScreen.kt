@@ -283,12 +283,12 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        }
        item{
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-         Button(onClick={transact("casino",JSONObject().put("operation","hit").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Καζίνο","")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Φύλλο")}
-         Button(onClick={transact("casino",JSONObject().put("operation","stand").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Καζίνο","")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Μένω")}
+         Button(onClick={transact("casino",JSONObject().put("operation","hit").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Φύλλο")}
+         Button(onClick={transact("casino",JSONObject().put("operation","stand").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Μένω")}
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","double").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Καζίνο","")},enabled=!busy&&round.optInt("active_hand")==0,modifier=Modifier.weight(1f)){Text("Double")}
-         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","split").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Καζίνο","")},enabled=!busy&&hands.length()==1,modifier=Modifier.weight(1f)){Text("Split")}
+         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","double").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy&&round.optInt("active_hand")==0,modifier=Modifier.weight(1f)){Text("Double")}
+         OutlinedButton(onClick={transact("casino",JSONObject().put("operation","split").put("round_id",round.optString("id")).put("version",round.optInt("version")),"Η ενέργεια του καζίνο καταχωρίστηκε.")},enabled=!busy&&hands.length()==1,modifier=Modifier.weight(1f)){Text("Split")}
         }
        }
       }else{
@@ -300,7 +300,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
           Button(onClick={
            val n=casinoStake.toIntOrNull()?:0
            if(n !in 10..100||n>casinoAvailable||n>500-wagered)message="Μη διαθέσιμο ποντάρισμα."
-           else transact("casino",JSONObject().put("operation","start").put("stake",n),"Καζίνο","Η παρτίδα ξεκίνησε.")
+           else transact("casino",JSONObject().put("operation","start").put("stake",n),"Η παρτίδα ξεκίνησε.")
           },enabled=!busy&&casino.optBoolean("enabled")&&blackjackCount<10&&minOf(casinoAvailable,500-wagered)>=10,modifier=Modifier.fillMaxWidth()){Text("Μοίρασε")}
          }
         }
@@ -316,7 +316,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          Button(onClick={
           val n=casinoStake.toIntOrNull()?:0
           if(n !in 10..100||n>casinoAvailable||n>500-wagered)message="Μη διαθέσιμο ποντάρισμα."
-          else transact("casino",JSONObject().put("operation","slots").put("stake",n),"Καζίνο","Η περιστροφή ολοκληρώθηκε.")
+          else transact("casino",JSONObject().put("operation","slots").put("stake",n),"Η περιστροφή ολοκληρώθηκε.")
          },enabled=!busy&&casino.optBoolean("enabled")&&slotCount<20&&minOf(casinoAvailable,500-wagered)>=10,modifier=Modifier.fillMaxWidth()){Text("SPIN")}
         }
        }
