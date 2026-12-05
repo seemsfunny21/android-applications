@@ -43,6 +43,7 @@ private val panel = Color(0xFF102844)
 private val accent = Color(0xFF75B7FF)
 private val muted = Color(0xFFB8C7D9)
 private val repeats = listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία")
+private val categories = listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά")
 
 @Composable
 fun RemindersFeatureScreen(onBack: () -> Unit) {
@@ -53,6 +54,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("once") }
+    var category by remember { mutableStateOf("general") }
     var selectedAt by remember { mutableStateOf(System.currentTimeMillis() + 60 * 60 * 1000L) }
     var error by remember { mutableStateOf("") }
 
@@ -65,6 +67,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         title = record?.title ?: ""
         notes = record?.notes ?: ""
         repeat = record?.repeat ?: "once"
+        category = record?.category ?: "general"
         selectedAt = record?.at ?: (System.currentTimeMillis() + 60 * 60 * 1000L)
         error = ""
         editorOpen = true
@@ -73,7 +76,8 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         val clean = title.trim()
         if (clean.isBlank()) { error = "Συμπλήρωσε τίτλο."; return }
         if (selectedAt <= System.currentTimeMillis()) { error = "Διάλεξε μελλοντική ημερομηνία και ώρα."; return }
-        val record = ReminderRecord(editingId ?: System.currentTimeMillis(), clean, notes.trim(), selectedAt, repeat, true, false)
+        val previous = records.firstOrNull { it.id == editingId }
+        val record = ReminderRecord(editingId ?: System.currentTimeMillis(), clean, notes.trim(), selectedAt, repeat, true, false, category, previous?.lastFiredAt)
         val updated = if (editingId == null) records.toList() + record else records.map { if (it.id == editingId) record else it }
         ReminderStore.write(context, updated)
         ReminderScheduler.schedule(context, record)
@@ -110,6 +114,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(record.title, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text(categories.firstOrNull { it.first == record.category }?.second ?: "Γενικά", color = muted, fontSize = 11.sp)
                     if (record.notes.isNotBlank()) Text(record.notes, color = muted)
                     Text(
                         SimpleDateFormat("EEE d MMM yyyy · HH:mm", Locale.forLanguageTag("el-GR")).format(Date(record.at)) +
@@ -171,6 +176,10 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     Text("Επανάληψη", color = muted)
                     repeats.forEach { (key, label) ->
                         FilterChip(selected = repeat == key, onClick = { repeat = key }, label = { Text(label) })
+                    }
+                    Text("Κατηγορία", color = muted)
+                    categories.forEach { (key, label) ->
+                        FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) })
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFB36B))
                 }
