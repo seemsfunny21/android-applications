@@ -120,9 +120,10 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι",color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
-   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
-   Button(onClick={persist()},enabled=!saving&&!loading&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
+   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
+   Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
    if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
+   if(existing.isNotEmpty()&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
   item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
