@@ -443,7 +443,6 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     }
    }
    }
-  }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Text(message,color=if(message.startsWith("✓")||message.startsWith("Το δελτίο"))predAccent else predMuted,fontSize=10.sp)
    Row{TextButton(onClick={refresh++},enabled=!loading&&!busy){Text("Ανανέωση")};TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Έξοδος")}}
