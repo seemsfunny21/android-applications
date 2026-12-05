@@ -381,7 +381,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Οδηγός", color = muted)
-                    current?.drivers?.forEach { driver ->
+                    state?.drivers?.forEach { driver ->
                         FilterChip(
                             selected = editDriverId == driver.id,
                             onClick = { editDriverId = driver.id },
