@@ -218,10 +218,12 @@ private fun scheduleToJson(schedule: TvSchedule): String = JSONObject().apply {
     })
 }.toString()
 
-private fun readTvCache(context: Context): TvSchedule? = try {
-    val raw = context.getSharedPreferences(TV_PREFS, Context.MODE_PRIVATE).getString(TV_CACHE, null) ?: return null
-    parseTvScheduleJson(raw, "Αποθηκευμένο πρόγραμμα")
-} catch (_: Exception) { null }
+private fun readTvCache(context: Context): TvSchedule? {
+    return try {
+        val raw = context.getSharedPreferences(TV_PREFS, Context.MODE_PRIVATE).getString(TV_CACHE, null) ?: return null
+        parseTvScheduleJson(raw, "Αποθηκευμένο πρόγραμμα")
+    } catch (_: Exception) { null }
+}
 
 private fun writeTvCache(context: Context, schedule: TvSchedule) {
     context.getSharedPreferences(TV_PREFS, Context.MODE_PRIVATE).edit().putString(TV_CACHE, scheduleToJson(schedule)).apply()
