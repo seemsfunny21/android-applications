@@ -1,0 +1,186 @@
+package com.seemsfunny.applications.feature.staff
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+private val workPanel = Color(0xFF102844)
+private val workAccent = Color(0xFF75B7FF)
+private val workMuted = Color(0xFFB8C7D9)
+private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
+
+@Composable
+fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var profiles by remember { mutableStateOf<List<WorkProfile>>(emptyList()) }
+    var selected by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        try { profiles = WorkDirectoryClient.loginProfiles() } catch (e: Exception) { error = e.message ?: "Αποτυχία φόρτωσης προφίλ." }
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("‹  Όλες οι εφαρμογές", color = workAccent)
+        Button(onClick = onBack) { Text("Επιστροφή") }
+        Text("Σύνδεση προσωπικού", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        Text("Επίλεξε το εγκεκριμένο προφίλ σου και πληκτρολόγησε το PIN ή τον κωδικό.", color = workMuted)
+        profiles.forEach { profile ->
+            OutlinedButton(onClick = { selected = profile.nickname }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (selected == profile.nickname) "✓  " + profile.nickname else profile.nickname)
+            }
+        }
+        OutlinedTextField(
+            value = pin, onValueChange = { pin = it.take(15) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("PIN ή κωδικός") }, singleLine = true, visualTransformation = PasswordVisualTransformation()
+        )
+        Button(
+            enabled = !loading && selected.isNotBlank() && pin.length in 4..15,
+            onClick = {
+                scope.launch {
+                    loading = true; error = ""
+                    try { WorkDirectoryClient.login(context, selected, pin); pin = ""; onAuthenticated() }
+                    catch (e: Exception) { error = e.message ?: "Αποτυχία σύνδεσης." }
+                    loading = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (loading) "Σύνδεση…" else "Σύνδεση") }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFFB36B), fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun StaffFeatureScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf<WorkSnapshot?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableStateOf(0) }
+    var search by remember { mutableStateOf("") }
+    var editorOpen by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editRole by remember { mutableStateOf("other") }
+    var editActive by remember { mutableStateOf(true) }
+
+    LaunchedEffect(refresh) {
+        if (!WorkDirectoryClient.hasSession(context)) { snapshot = null; return@LaunchedEffect }
+        loading = true
+        try { snapshot = WorkDirectoryClient.load(context); message = "" }
+        catch (e: Exception) { WorkDirectoryClient.clearSession(context); snapshot = null; message = e.message ?: "Η σύνδεση έληξε." }
+        loading = false
+    }
+
+    val data = snapshot
+    if (data == null) {
+        WorkDirectoryLoginScreen(onBack = onBack) { refresh++ }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("‹  Όλες οι εφαρμογές", color = workAccent)
+            Button(onClick = onBack) { Text("Επιστροφή") }
+            Text("Προσωπικό", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true)
+            if (data.isAdmin) Button(onClick = {
+                editingId = null; editName = ""; editRole = "other"; editActive = true; editorOpen = true
+            }, modifier = Modifier.fillMaxWidth()) { Text("+ Νέος εργαζόμενος") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { scope.launch { WorkDirectoryClient.logout(context); snapshot = null } }) { Text("Αποσύνδεση") }
+                TextButton(onClick = { refresh++ }, enabled = !loading) { Text("Ανανέωση") }
+            }
+        }
+        workRoles.forEach { (role, title) ->
+            val members = data.staff.filter { it.role == role && it.name.contains(search, ignoreCase = true) }
+            if (members.isNotEmpty()) {
+                item { Text(title + " · " + members.size, color = Color.White, style = MaterialTheme.typography.titleMedium) }
+                items(members, key = { it.id }) { person ->
+                    Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(person.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                Text(if (person.active) "Ενεργός" else "Ανενεργός", color = if (person.active) workAccent else workMuted, fontSize = 11.sp)
+                            }
+                            if (data.isAdmin) TextButton(onClick = {
+                                editingId = person.id; editName = person.name; editRole = person.role; editActive = person.active; editorOpen = true
+                            }) { Text("Επεξεργασία") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (editorOpen) {
+        AlertDialog(
+            onDismissRequest = { editorOpen = false },
+            title = { Text(if (editingId == null) "Νέος εργαζόμενος" else "Επεξεργασία προσωπικού") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editName, onValueChange = { editName = it.take(70) }, label = { Text("Ονοματεπώνυμο") }, singleLine = true)
+                    workRoles.forEach { (role, title) ->
+                        OutlinedButton(onClick = { editRole = role }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (editRole == role) "✓ " + title else title)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Ενεργός", color = Color.White)
+                        Checkbox(checked = editActive, onCheckedChange = { editActive = it })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = editName.isNotBlank(), onClick = {
+                    scope.launch {
+                        loading = true
+                        try { WorkDirectoryClient.saveStaff(context, editingId, editName.trim(), editRole, editActive); editorOpen = false; refresh++ }
+                        catch (e: Exception) { message = e.message ?: "Αποτυχία αποθήκευσης." }
+                        loading = false
+                    }
+                }) { Text("Αποθήκευση") }
+            },
+            dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Άκυρο") } }
+        )
+    }
+}

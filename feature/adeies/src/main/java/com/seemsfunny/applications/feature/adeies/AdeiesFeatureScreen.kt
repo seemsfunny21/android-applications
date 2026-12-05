@@ -1,0 +1,170 @@
+package com.seemsfunny.applications.feature.adeies
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.seemsfunny.applications.feature.staff.WorkDirectoryClient
+import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
+import com.seemsfunny.applications.feature.staff.WorkLeave
+import com.seemsfunny.applications.feature.staff.WorkSnapshot
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private val leavePanel = Color(0xFF102844)
+private val leaveAccent = Color(0xFF75B7FF)
+private val leaveMuted = Color(0xFFB8C7D9)
+
+private fun leaveDateLabel(value: String): String = try {
+    val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(value) ?: Date()
+    SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("el-GR")).apply { timeZone = TimeZone.getTimeZone("Europe/Athens") }.format(date)
+} catch (_: Exception) { value }
+
+@Composable
+fun AdeiesFeatureScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf<WorkSnapshot?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableStateOf(0) }
+    var selectedStaffId by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("week") }
+    var deleteTarget by remember { mutableStateOf<WorkLeave?>(null) }
+
+    LaunchedEffect(refresh) {
+        if (!WorkDirectoryClient.hasSession(context)) { snapshot = null; return@LaunchedEffect }
+        loading = true
+        try { snapshot = WorkDirectoryClient.load(context); message = "" }
+        catch (e: Exception) { WorkDirectoryClient.clearSession(context); snapshot = null; message = e.message ?: "Η σύνδεση έληξε." }
+        loading = false
+    }
+
+    val data = snapshot
+    if (data == null) {
+        WorkDirectoryLoginScreen(onBack = onBack) { refresh++ }
+        return
+    }
+
+    val serverDate = data.serverDate.ifBlank { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) }
+    val staffById = data.staff.associateBy { it.id }
+    val onLeave = data.leaves.filter { it.startDate <= serverDate && it.endDate >= serverDate }
+    val activeStaff = data.staff.filter { it.active }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("‹  Όλες οι εφαρμογές", color = leaveAccent)
+            Button(onClick = onBack) { Text("Επιστροφή") }
+            Text("Άδειες", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Σήμερα · " + leaveDateLabel(serverDate), color = leaveMuted)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Σήμερα σε άδεια", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    if (onLeave.isEmpty()) Text("Κανείς σε άδεια σήμερα.", color = leaveMuted)
+                    onLeave.forEach { leave ->
+                        Text(staffById[leave.staffId]?.name ?: "Παλαιά εγγραφή", color = leaveAccent)
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Νέα άδεια", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    activeStaff.forEach { person ->
+                        OutlinedButton(onClick = { selectedStaffId = person.id }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (selectedStaffId == person.id) "✓ " + person.name else person.name)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { kind = "week" }, modifier = Modifier.weight(1f)) { Text(if (kind == "week") "✓ 5 ημέρες" else "5 ημέρες") }
+                        OutlinedButton(onClick = { kind = "day" }, modifier = Modifier.weight(1f)) { Text(if (kind == "day") "✓ 1 ημέρα" else "1 ημέρα") }
+                    }
+                    Button(
+                        enabled = selectedStaffId.isNotBlank() && !loading,
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                try { WorkDirectoryClient.addLeave(context, selectedStaffId, kind); selectedStaffId = ""; message = "Η άδεια καταχωρίστηκε."; refresh++ }
+                                catch (e: Exception) { message = e.message ?: "Αποτυχία καταχώρισης." }
+                                loading = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (loading) "Καταχώριση…" else "Καταχώριση άδειας") }
+                }
+            }
+        }
+        item { Text("Ιστορικό αδειών", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+        if (data.leaves.isEmpty()) item { Text("Δεν έχουν καταχωριστεί άδειες.", color = leaveMuted) }
+        items(data.leaves.sortedByDescending { it.startDate }, key = { it.id }) { leave ->
+            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(staffById[leave.staffId]?.name ?: "Παλαιά εγγραφή", color = Color.White)
+                        Text(leaveDateLabel(leave.startDate) + if (leave.endDate != leave.startDate) " – " + leaveDateLabel(leave.endDate) else "", color = leaveMuted, fontSize = 11.sp)
+                        Text(leave.daysCount.toString() + " ημέρες", color = leaveAccent, fontSize = 11.sp)
+                    }
+                    if (data.isAdmin) TextButton(onClick = { deleteTarget = leave }) { Text("Διαγραφή") }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { scope.launch { WorkDirectoryClient.logout(context); snapshot = null } }) { Text("Αποσύνδεση") }
+                TextButton(onClick = { refresh++ }, enabled = !loading) { Text("Ανανέωση") }
+            }
+            if (message.isNotBlank()) Text(message, color = leaveMuted, fontSize = 12.sp)
+        }
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Διαγραφή άδειας") },
+            text = { Text("Να διαγραφεί η συγκεκριμένη καταχώριση;") },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        try { WorkDirectoryClient.deleteLeave(context, target.id); deleteTarget = null; refresh++ }
+                        catch (e: Exception) { message = e.message ?: "Αποτυχία διαγραφής." }
+                        loading = false
+                    }
+                }) { Text("Διαγραφή") }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Άκυρο") } }
+        )
+    }
+}
