@@ -124,9 +124,8 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
   when(page){
    "Γεγονότα"->{
     if(root.optJSONObject("announcement")?.optString("body").orEmpty().isNotBlank())Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Text(root.getJSONObject("announcement").optString("body"),color=Color.White,modifier=Modifier.padding(10.dp))}
-    if(!root.optBoolean("economy_enabled"))item { }
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-     item{Text("Προβλέψεις επόμενης εργάσιμης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     item{Text("Προβλέψεις επόμενης εργάσιμης",color=Color.White,style=MaterialTheme.typography.titleMedium);if(!root.optBoolean("economy_enabled"))Text("Η οικονομία δεν έχει ενεργοποιηθεί.",color=predMuted)}
      if(current.isEmpty())item{Text(if(phase=="closed")"Δεν υπάρχουν ανοιχτές ερωτήσεις σήμερα." else "Οι νέες ερωτήσεις θα εμφανιστούν όταν ανοίξουν.",color=predMuted)}
      items(current,key={it.id}){event->
       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
@@ -139,7 +138,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
           val chosen=picks[event.id]==option.key
           if(chosen)Button(onClick={picks=picks-optionKey(event.id)},modifier=Modifier.weight(1f),enabled=isOpen){Text(option.label+"
 "+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
-          else OutlinedButton(onClick={picks=picks+(event.id to option.key)},modifier=Modifier.weight(1f),enabled=isOpen&&(!event.canBet||event.canBet)&& (picks.containsKey(event.id)||picks.size<6)){Text(option.label+"
+          else OutlinedButton(onClick={picks=picks+(event.id to option.key)},modifier=Modifier.weight(1f),enabled=isOpen&&event.canBet&&(picks.containsKey(event.id)||picks.size<6)){Text(option.label+"
 "+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
          }
         }
