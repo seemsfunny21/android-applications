@@ -45,10 +45,16 @@ data class VoltesPublicMember(
     val avatarDataUrl: String? = null
 )
 
+data class VoltesAdminRider(val id: String, val name: String, val isMember: Boolean, val avatarDataUrl: String? = null)
+data class VoltesRouteTemplate(val id: String, val name: String, val points: List<String>, val routeType: String, val estimateKm: Double?)
+
 data class VoltesState(
     val rides: List<VoltesRide>,
     val memberCount: Int,
-    val publicMembers: List<VoltesPublicMember>
+    val publicMembers: List<VoltesPublicMember>,
+    val isAdmin: Boolean = false,
+    val adminRiders: List<VoltesAdminRider> = emptyList(),
+    val routeTemplates: List<VoltesRouteTemplate> = emptyList()
 )
 
 data class VoltesMember(val name: String, val avatarDataUrl: String? = null)
@@ -93,6 +99,7 @@ object VoltesRepository {
     private const val BASE = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/"
     private const val PREFS = "voltes-native-secure"
     private const val TOKEN = "member-token"
+    private const val ADMIN_TOKEN = "admin-token"
     private const val KEY_ALIAS = "seemsfunny.voltes.member.v1"
 
     private fun key(): SecretKey {
@@ -185,6 +192,7 @@ object VoltesRepository {
         val payload = JSONObject()
             .put("action", "state")
             .put("signupTokens", signupTokens)
+        readSecret(context, ADMIN_TOKEN)?.let { payload.put("adminToken", it) }
         val result = post("rapid-responder", payload)
         val ridesJson = result.optJSONArray("rides") ?: JSONArray()
         val rides = (0 until ridesJson.length()).mapNotNull { index ->
@@ -224,7 +232,49 @@ object VoltesRepository {
                 avatarDataUrl = p.optString("avatar_data_url").takeIf { it.startsWith("data:image/jpeg;base64,") }
             )
         }
-        return VoltesState(rides, result.optInt("members"), publicMembers)
+        val adminRidersJson = result.optJSONArray("riders") ?: JSONArray()
+        val adminRiders = (0 until adminRidersJson.length()).mapNotNull { i ->
+            val item = adminRidersJson.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            val riderName = item.optString("name").trim()
+            if (id.isBlank() || riderName.isBlank()) null else VoltesAdminRider(
+                id, riderName, item.optBoolean("member"),
+                item.optString("avatar_data_url").takeIf { it.startsWith("data:image/jpeg;base64,") }
+            )
+        }
+        val templatesJson = result.optJSONArray("routeTemplates") ?: JSONArray()
+        val routeTemplates = (0 until templatesJson.length()).mapNotNull { i ->
+            val item = templatesJson.optJSONObject(i) ?: return@mapNotNull null
+            val id = item.optString("id")
+            val templateName = item.optString("name").trim()
+            if (id.isBlank() || templateName.isBlank()) null else VoltesRouteTemplate(
+                id, templateName,
+                item.optJSONArray("points")?.let { points -> (0 until points.length()).map { points.optString(it) } } ?: emptyList(),
+                item.optString("route_type", "flat"),
+                if (item.isNull("estimate")) null else item.optDouble("estimate")
+            )
+        }
+        return VoltesState(
+            rides = rides, memberCount = result.optInt("members"), publicMembers = publicMembers,
+            isAdmin = result.optBoolean("admin"), adminRiders = adminRiders, routeTemplates = routeTemplates
+        )
+    }
+
+    fun loginAdmin(context: Context, pin: String): JSONObject {
+        val result = post("rapid-responder", JSONObject().put("action", "login").put("pin", pin))
+        val token = result.optString("adminToken")
+        require(token.matches(Regex("^[0-9a-f]{64}$"))) { "Η σύνδεση Admin δεν επέστρεψε έγκυρο κλειδί." }
+        saveSecret(context, ADMIN_TOKEN, token)
+        return result
+    }
+
+    fun logoutAdmin(context: Context) {
+        val token = readSecret(context, ADMIN_TOKEN)
+        try {
+            if (token != null) post("rapid-responder", JSONObject().put("action", "logout").put("adminToken", token))
+        } finally {
+            clearSecret(context, ADMIN_TOKEN)
+        }
     }
 
     fun login(context: Context, name: String, password: String, newPassword: String? = null): JSONObject {
