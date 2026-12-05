@@ -37,6 +37,7 @@ class SeemsFunnyMessagingService : FirebaseMessagingService() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SeemsFunny – Ποδηλασία", NotificationManager.IMPORTANCE_DEFAULT))
         val launch = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("open_app", "voltes")
         }
         val pending = PendingIntent.getActivity(this, 1001, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
