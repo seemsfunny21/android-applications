@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +57,11 @@ import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.resume
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 private val parkingPanel = Color(0xFF102844)
 private val parkingAccent = Color(0xFF75B7FF)
@@ -200,6 +208,49 @@ private fun navigateToParking(context: Context, record: ParkingRecord) {
     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
 }
 
+@Composable
+private fun ParkingMapView(record: ParkingRecord?) {
+    val context = LocalContext.current
+    val mapView = remember(context) {
+        Configuration.getInstance().userAgentValue = context.packageName
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            setBuiltInZoomControls(true)
+            controller.setZoom(13.0)
+            controller.setCenter(GeoPoint(39.665, 20.853))
+        }
+    }
+
+    LaunchedEffect(record?.timestamp, record?.lat, record?.lon) {
+        mapView.overlays.removeAll { it is Marker }
+        if (record != null) {
+            val point = GeoPoint(record.lat, record.lon)
+            mapView.controller.setZoom(17.0)
+            mapView.controller.setCenter(point)
+            mapView.overlays.add(Marker(mapView).apply {
+                position = point
+                title = record.address.ifBlank { "Σταθμευμένο αυτοκίνητο" }
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            })
+        } else {
+            mapView.controller.setZoom(13.0)
+            mapView.controller.setCenter(GeoPoint(39.665, 20.853))
+        }
+        mapView.invalidate()
+    }
+
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxWidth().height(250.dp))
+
+    DisposableEffect(mapView) {
+        mapView.onResume()
+        onDispose {
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+}
+
 private fun openParkingStreetView(context: Context, record: ParkingRecord) {
     val uri = Uri.parse("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${record.lat},${record.lon}")
     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -250,6 +301,15 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
             Button(onClick = onBack) { Text("Επιστροφή") }
             Text("Πάρκινγκ", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Αποθήκευσε τη θέση του αυτοκινήτου σου και βρες την ξανά εύκολα.", color = parkingMuted)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Χάρτης θέσης", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    ParkingMapView(history.firstOrNull())
+                    Text("© OpenStreetMap contributors", color = parkingMuted, fontSize = 10.sp)
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
