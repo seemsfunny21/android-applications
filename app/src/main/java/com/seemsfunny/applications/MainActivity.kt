@@ -25,6 +25,7 @@ import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import com.seemsfunny.applications.feature.voltes.NativePushClient
 import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
+import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -177,7 +178,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
  var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
- LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp=="voltes") selected="voltes" }
+ LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp!=null) selected=initialApp }
  if(selected==null) {
   Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
    Column {
@@ -202,6 +203,8 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
   VoltesFeatureScreen(onBack={selected=null})
  } else if(selected=="weather") {
   WeatherFeatureScreen(onBack={selected=null})
+ } else if(selected=="reminders") {
+  RemindersFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
