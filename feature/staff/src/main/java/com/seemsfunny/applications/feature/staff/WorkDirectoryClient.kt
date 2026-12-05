@@ -24,7 +24,7 @@ private const val WORK_KEY_ALIAS = "seemsfunny.work-directory.session.v1"
 private const val ENCRYPTED_PREFIX = "enc:v1:"
 
 data class WorkProfile(val nickname: String)
-data class WorkStaff(val id: String, val name: String, val role: String, val active: Boolean)
+data class WorkStaff(val id: String, val name: String, val role: String, val active: Boolean, val avatar: String = "")
 data class WorkLeave(val id: String, val staffId: String, val startDate: String, val endDate: String, val daysCount: Int)
 data class WorkSnapshot(val staff: List<WorkStaff>, val leaves: List<WorkLeave>, val serverDate: String, val isAdmin: Boolean, val syncPending: Boolean = false)
 
@@ -172,7 +172,18 @@ object WorkDirectoryClient {
                 id, staffId, item.optString("start_date"), item.optString("end_date"), item.optInt("days_count")
             )
         }
-        return WorkSnapshot(staff, leaves, response.optString("serverDate"), response.optBoolean("is_admin"), response.optBoolean("sync_pending"))
+        val photoMap = runCatching {
+            val photoResponse = post(WORK_AUTH, "work_photos", session = current)
+            val photoArray = photoResponse.optJSONArray("photos") ?: JSONArray()
+            (0 until photoArray.length()).mapNotNull { i ->
+                val item = photoArray.optJSONObject(i) ?: return@mapNotNull null
+                val id = item.optString("staff_id")
+                val avatar = item.optString("avatar")
+                if (id.isBlank() || !avatar.startsWith("data:image/")) null else id to avatar
+            }.toMap()
+        }.getOrDefault(emptyMap())
+        val staffWithPhotos = staff.map { person -> person.copy(avatar = photoMap[person.id].orEmpty()) }
+        return WorkSnapshot(staffWithPhotos, leaves, response.optString("serverDate"), response.optBoolean("is_admin"), response.optBoolean("sync_pending"))
     }
 
     suspend fun saveStaff(context: Context, id: String?, name: String, role: String, active: Boolean) {
