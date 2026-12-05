@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.apothiki
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +20,8 @@ import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
 import com.seemsfunny.applications.feature.staff.WorkSnapshot
 import com.seemsfunny.applications.feature.staff.WorkStaff
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -110,6 +114,18 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  var historyMonth by remember{mutableStateOf(today().take(7))}
  var statsPeriod by remember{mutableStateOf("month")}
  var statsGroup by remember{mutableStateOf("pick")}
+ val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
+  if(uri!=null)scope.launch{
+   try{
+    val csv=warehouseCsvExport(warehouseFilteredDays(snapshot,statsPeriod,day),snapshot,staff?.staff.orEmpty())
+    withContext(Dispatchers.IO){
+     val stream=context.contentResolver.openOutputStream(uri)?:error("Δεν ήταν δυνατή η δημιουργία του αρχείου.")
+     stream.bufferedWriter(Charsets.UTF_8).use{it.write(csv)}
+    }
+    message="✓ Το CSV εξήχθη επιτυχώς."
+   }catch(e:Exception){message=e.message?:"Αποτυχία εξαγωγής CSV."}
+  }
+ }
  LaunchedEffect(day){while(true){clockTick=System.currentTimeMillis();delay(30_000)}}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
@@ -326,6 +342,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
      if(statsGroup=="jobs")Button(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}else OutlinedButton(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}
     }}
     item{Text(statsDays.size.toString()+" ημέρες με καταγραφές",color=muted,fontSize=11.sp)}
+    item{Button(onClick={csvLauncher.launch("apothiki-"+statsPeriod+"-"+day+".csv")},modifier=Modifier.fillMaxWidth()){Text("Εξαγωγή CSV περιόδου")}}
     if(statsRows.none{it.counts.values.sum()>0})item{Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη περίοδο.",color=muted)}
     items(statsRows.filter{it.counts.values.sum()>0},key={it.person.id}){row->
      val total=row.counts.values.sum()
