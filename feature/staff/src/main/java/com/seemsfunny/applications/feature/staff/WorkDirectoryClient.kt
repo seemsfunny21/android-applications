@@ -1,17 +1,27 @@
 package com.seemsfunny.applications.feature.staff
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 private const val WORK_AUTH = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/predictions-account"
 private const val WORK_API = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/work-directory"
 private const val WORK_PREFS = "seemsfunny.work-directory"
 private const val WORK_TOKEN = "session-token"
+private const val WORK_KEY_ALIAS = "seemsfunny.work-directory.session.v1"
+private const val ENCRYPTED_PREFIX = "enc:v1:"
 
 data class WorkProfile(val nickname: String)
 data class WorkStaff(val id: String, val name: String, val role: String, val active: Boolean)
@@ -26,8 +36,67 @@ object WorkDirectoryClient {
         context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).edit().remove(WORK_TOKEN).apply()
     }
 
-    private fun token(context: Context): String =
-        context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).getString(WORK_TOKEN, "").orEmpty()
+    private fun encryptionKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(WORK_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                WORK_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun encryptToken(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        val ciphertext = Base64.encodeToString(cipher.doFinal(value.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        return ENCRYPTED_PREFIX + iv + ":" + ciphertext
+    }
+
+    private fun decryptToken(value: String): String {
+        require(value.startsWith(ENCRYPTED_PREFIX)) { "Μη έγκυρη αποθηκευμένη συνεδρία." }
+        val parts = value.removePrefix(ENCRYPTED_PREFIX).split(":", limit = 2)
+        require(parts.size == 2) { "Μη έγκυρη αποθηκευμένη συνεδρία." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            encryptionKey(),
+            GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP))
+        )
+        return String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8)
+    }
+
+    private fun token(context: Context): String {
+        val prefs = context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE)
+        val stored = prefs.getString(WORK_TOKEN, null).orEmpty()
+        if (stored.isBlank()) return ""
+        if (stored.startsWith(ENCRYPTED_PREFIX)) {
+            return try {
+                decryptToken(stored)
+            } catch (_: Exception) {
+                clearSession(context)
+                ""
+            }
+        }
+
+        // One-time migration: older builds stored the session token as plaintext.
+        return try {
+            val encrypted = encryptToken(stored)
+            check(prefs.edit().putString(WORK_TOKEN, encrypted).commit())
+            stored
+        } catch (_: Exception) {
+            clearSession(context)
+            ""
+        }
+    }
 
     private suspend fun post(url: String, action: String, fields: JSONObject = JSONObject(), session: String = ""): JSONObject =
         withContext(Dispatchers.IO) {
@@ -71,7 +140,8 @@ object WorkDirectoryClient {
         val response = post(WORK_AUTH, "login", fields)
         val newToken = response.optString("token")
         require(newToken.isNotBlank() && newToken != "null") { "Δεν επιστράφηκε έγκυρο token σύνδεσης." }
-        context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).edit().putString(WORK_TOKEN, newToken).apply()
+        val encrypted = encryptToken(newToken)
+        check(context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).edit().putString(WORK_TOKEN, encrypted).commit())
     }
 
     suspend fun logout(context: Context) {
