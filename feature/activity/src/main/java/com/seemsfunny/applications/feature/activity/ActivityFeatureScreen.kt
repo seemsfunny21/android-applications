@@ -55,7 +55,7 @@ fun ActivityFeatureScreen(
     val stepsPermission = remember { HealthPermission.getReadPermission(StepsRecord::class) }
     var providerStatus by remember { mutableStateOf("Έλεγχος Health Connect…") }
     var permissionGranted by remember { mutableStateOf(false) }
-    var allPermissionsGranted by remember { mutableStateOf(false) }
+    var anyPermissionsGranted by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var autoSyncStarted by remember { mutableStateOf(false) }
     var backgroundEnabled by remember { mutableStateOf(false) }
@@ -70,7 +70,7 @@ fun ActivityFeatureScreen(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         permissionGranted = stepsPermission in granted
-        allPermissionsGranted = HealthReader.permissions.all { it in granted }
+        anyPermissionsGranted = HealthReader.permissions.any { it in granted }
         message = "Επιτράπηκαν ${granted.intersect(HealthReader.permissions).size} από " +
             "${HealthReader.permissions.size} κατηγορίες μετρήσεων."
     }
@@ -101,7 +101,7 @@ fun ActivityFeatureScreen(
                 val client = HealthConnectClient.getOrCreate(context)
                 val granted = client.permissionController.getGrantedPermissions()
                 permissionGranted = stepsPermission in granted
-                allPermissionsGranted = HealthReader.permissions.all { it in granted }
+                anyPermissionsGranted = HealthReader.permissions.any { it in granted }
                 backgroundEnabled = backgroundReadPermission in granted &&
                     withContext(Dispatchers.IO) { PrivateStore.enabled(context) }
                 connected = withContext(Dispatchers.IO) { ActivityCloud.hasToken(context) }
@@ -353,12 +353,12 @@ fun ActivityFeatureScreen(
                     }
                 } else {
                     Button(
-                        enabled = allPermissionsGranted && !loading,
+                        enabled = anyPermissionsGranted && !loading,
                         onClick = { syncHistory(7) }
                     ) { Text("Αποθήκευση τοπικού ιστορικού 7 ημερών") }
                 }
                 Button(
-                    enabled = allPermissionsGranted && !loading,
+                    enabled = anyPermissionsGranted && !loading,
                     onClick = { syncHistory(30) }
                 ) { Text("Αποθήκευση ιστορικού 30 ημερών") }
                 Text(
@@ -368,7 +368,7 @@ fun ActivityFeatureScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
-                        enabled = allPermissionsGranted && !loading,
+                        enabled = anyPermissionsGranted && !loading,
                         onClick = { enableNightlySync() }
                     ) { Text("Ενεργοποίηση 22:00") }
                     Button(
