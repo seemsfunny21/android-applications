@@ -131,7 +131,28 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
   when(page){
    "Γεγονότα"->{
     if(root.optJSONObject("announcement")?.optString("body").orEmpty().isNotBlank())Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Text(root.getJSONObject("announcement").optString("body"),color=Color.White,modifier=Modifier.padding(10.dp))}
+    val draws=root.optJSONObject("casino")?.optJSONArray("draws")?:JSONArray()
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     item{
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Text("🎁 Ημερήσια κλήρωση · 500 μάρκες",color=Color.White,fontWeight=FontWeight.Bold)
+        Text("Αυτόματα στις 12:00 · χωρίς ποντάρισμα",color=predMuted,fontSize=11.sp)
+        if(draws.length()>0){
+         val latest=draws.optJSONObject(0)?:JSONObject()
+         Text(predDateLabel(latest.optString("day"))+" · "+latest.optString("winner_name"),color=predAccent)
+         if(draws.length()>1){
+          var historyOpen by remember{mutableStateOf(false)}
+          TextButton(onClick={historyOpen=!historyOpen}){Text(if(historyOpen)"Απόκρυψη ιστορικού" else "Ιστορικό νικητών")}
+          if(historyOpen)(1 until draws.length()).forEach{idx->
+           val draw=draws.optJSONObject(idx)?:JSONObject()
+           Text(predDateLabel(draw.optString("day"))+" · "+draw.optString("winner_name")+" · 500 🪙",color=predMuted,fontSize=10.sp)
+          }
+         }
+        }else Text("Δεν υπάρχουν ακόμη αποτελέσματα.",color=predMuted,fontSize=10.sp)
+       }
+      }
+     }
      item{Text("Προβλέψεις επόμενης εργάσιμης",color=Color.White,style=MaterialTheme.typography.titleMedium);if(!root.optBoolean("economy_enabled"))Text("Η οικονομία δεν έχει ενεργοποιηθεί.",color=predMuted)}
      if(current.isEmpty())item{Text(if(phase=="closed")"Δεν υπάρχουν ανοιχτές ερωτήσεις σήμερα." else "Οι νέες ερωτήσεις θα εμφανιστούν όταν ανοίξουν.",color=predMuted)}
      items(current,key={it.id}){event->
@@ -298,7 +319,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          rowModes.forEach{key->
           val selected=mode==key
           if(selected)Button(onClick={casinoMode=key},enabled=!open||key=="blackjack",modifier=Modifier.weight(1f)){Text(modeNames.getValue(key),fontSize=9.sp)}
-          else OutlinedButton(onClick={casinoMode=key},enabled=!open,modifier=Modifier.weight(1f)){Text(modeNames.getValue(key),fontSize=9.sp)}
+          else OutlinedButton(onClick={casinoMode=key;casinoChoice=extraOps[key]?.firstOrNull()?.first?:casinoChoice},enabled=!open,modifier=Modifier.weight(1f)){Text(modeNames.getValue(key),fontSize=9.sp)}
          }
         }
        }
