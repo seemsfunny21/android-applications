@@ -198,6 +198,11 @@ private fun navigateToParking(context: Context, record: ParkingRecord) {
     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
 }
 
+private fun openParkingStreetView(context: Context, record: ParkingRecord) {
+    val uri = Uri.parse("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${record.lat},${record.lon}")
+    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+}
+
 @Composable
 fun ParkingFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -205,7 +210,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
     val history = remember { mutableStateListOf<ParkingRecord>() }
     var capturing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var permissionRequested by remember { mutableStateOf(false) }
+    var historyExpanded by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true || result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             scope.launch {
@@ -256,6 +261,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { openParkingMap(context, current) }) { Text("Χάρτης") }
                             Button(onClick = { navigateToParking(context, current) }) { Text("Πλοήγηση") }
+                            OutlinedButton(onClick = { openParkingStreetView(context, current) }) { Text("Street View") }
                         }
                     } else {
                         Text("Πάτησε «Αποθήκευση θέσης» όταν σταθμεύσεις.", color = parkingMuted)
@@ -282,7 +288,6 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                                     capturing = false
                                 }
                             } else {
-                                permissionRequested = true
                                 permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             }
                         },
@@ -296,8 +301,12 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
             }
         }
         if (history.isNotEmpty()) {
-            item { Text("Οι 5 τελευταίες θέσεις", color = Color.White, style = MaterialTheme.typography.titleLarge) }
-            items(history.drop(1), key = { it.timestamp }) { record ->
+            item {
+                OutlinedButton(onClick = { historyExpanded = !historyExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (historyExpanded) "⌃ Απόκρυψη ιστορικού" else "⌄ Ιστορικό θέσεων (${history.size}/$HISTORY_LIMIT)")
+                }
+            }
+            if (historyExpanded) items(history.drop(1), key = { it.timestamp }) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(record.address.ifBlank { "Αποθηκευμένη θέση" }, color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -306,6 +315,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { openParkingMap(context, record) }) { Text("Χάρτης") }
                             Button(onClick = { navigateToParking(context, record) }) { Text("Πλοήγηση") }
+                            OutlinedButton(onClick = { openParkingStreetView(context, record) }) { Text("Street View") }
                         }
                     }
                 }
