@@ -206,10 +206,42 @@ fun ReversiFeatureScreen(onBack:()->Unit){
   }
   Button(onClick={game=rvNew(game.mode,game.difficulty)},modifier=Modifier.fillMaxWidth()){Text("Νέα παρτίδα")}
  }
- if(settings)AlertDialog(onDismissRequest={settings=false},title={Text("Ρυθμίσεις Reversi")},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-  Text("Τρόπος παιχνιδιού")
-  listOf("cpu" to "Εναντίον υπολογιστή","local" to "Δύο παίκτες").forEach{(key,label)->OutlinedButton(onClick={newMode=key},modifier=Modifier.fillMaxWidth()){Text((if(newMode==key)"✓ "else"")+label)}}
-  Text("Δυσκολία")
-  listOf("easy" to "Εύκολη","medium" to "Μέτρια","hard" to "Δύσκολη").forEach{(key,label)->OutlinedButton(onClick={newDifficulty=key},enabled=newMode=="cpu",modifier=Modifier.fillMaxWidth()){Text((if(newDifficulty==key)"✓ "else"")+label)}}
- },confirmButton={Button(onClick={game=rvNew(newMode,newDifficulty);settings=false}){Text("Νέο παιχνίδι")}},dismissButton={TextButton(onClick={settings=false}){Text("Ακύρωση")}})
+ if (settings) {
+  AlertDialog(
+   onDismissRequest = { settings = false },
+   title = { Text("Ρυθμίσεις Reversi") },
+   text = {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+     Text("Τρόπος παιχνιδιού")
+     listOf("cpu" to "Εναντίον υπολογιστή", "local" to "Δύο παίκτες").forEach { (key, label) ->
+      OutlinedButton(
+       onClick = { newMode = key },
+       modifier = Modifier.fillMaxWidth()
+      ) {
+       Text((if (newMode == key) "✓ " else "") + label)
+      }
+     }
+     Text("Δυσκολία")
+     listOf("easy" to "Εύκολη", "medium" to "Μέτρια", "hard" to "Δύσκολη").forEach { (key, label) ->
+      OutlinedButton(
+       onClick = { newDifficulty = key },
+       enabled = newMode == "cpu",
+       modifier = Modifier.fillMaxWidth()
+      ) {
+       Text((if (newDifficulty == key) "✓ " else "") + label)
+      }
+     }
+    }
+   },
+   confirmButton = {
+    Button(onClick = {
+     game = rvNew(newMode, newDifficulty)
+     settings = false
+    }) { Text("Νέο παιχνίδι") }
+   },
+   dismissButton = {
+    TextButton(onClick = { settings = false }) { Text("Ακύρωση") }
+   }
+  )
+ }
 }
