@@ -127,6 +127,9 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
             scope.launch {
                 try {
                     backupText = withContext(Dispatchers.IO) {
+                        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
+                            if (descriptor.length > 5_000_000L) throw IllegalStateException("Το backup υπερβαίνει το όριο των 5 MB.")
+                        }
                         context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                             ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
                     }
@@ -397,7 +400,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                                 }
                             }) { Text("Δημιουργία και αποθήκευση backup") }
                             OutlinedButton(enabled = !busy, onClick = { openBackupLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Επιλογή αρχείου backup") }
-                            AdminField("Ή επικόλλησε JSON backup", backupText, minLines = 4) { backupText = it }
+                            Text(if (backupText.isBlank()) "Δεν έχει επιλεγεί αρχείο backup." else "✓ Έχει φορτωθεί αρχείο backup για επαναφορά.", color = adminMuted, fontSize = 11.sp)
                             OutlinedButton(enabled = !busy && backupText.isNotBlank(), onClick = { dialog = "restoreBackup" }) { Text("Επαναφορά backup") }
                         }
                     }
