@@ -124,13 +124,19 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                             if (changed.enabled) ReminderScheduler.schedule(context, changed) else ReminderScheduler.cancel(context, changed.id)
                             reload()
                         }) { Text(if (record.enabled) "Παύση" else "Ενεργοποίηση") }
+                        if (!record.completed) TextButton(onClick = {
+                            val done = record.copy(enabled = false, completed = true)
+                            ReminderScheduler.cancel(context, record.id)
+                            ReminderStore.write(context, records.map { if (it.id == record.id) done else it })
+                            reload()
+                        }) { Text("Έγινε") }
                         TextButton(onClick = {
                             ReminderScheduler.cancel(context, record.id)
                             ReminderStore.write(context, records.filterNot { it.id == record.id })
                             reload()
                         }) { Text("Διαγραφή") }
                     }
-                    if (!record.enabled) Text("Σε παύση", color = muted)
+                    if (record.completed) Text("Ολοκληρώθηκε", color = muted) else if (!record.enabled) Text("Σε παύση", color = muted)
                 }
             }
         }
