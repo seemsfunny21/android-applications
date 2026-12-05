@@ -1,0 +1,391 @@
+package com.seemsfunny.applications.feature.voltes
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val adminBg = Color(0xFF0B0F0D)
+private val adminPanel = Color(0xFF19251D)
+private val adminGreen = Color(0xFF4CAF50)
+private val adminText = Color(0xFFF1F3F2)
+private val adminMuted = Color(0xFFB3BBB6)
+
+@Composable
+fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var section by remember { mutableStateOf("rides") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var dialog by remember { mutableStateOf("") }
+    var selectedRide by remember { mutableStateOf<VoltesRide?>(null) }
+    var selectedRoute by remember { mutableStateOf<VoltesRouteTemplate?>(null) }
+    var selectedRider by remember { mutableStateOf<VoltesAdminRider?>(null) }
+    var title by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var time by remember { mutableStateOf("09:00") }
+    var timePeriod by remember { mutableStateOf("morning") }
+    var place by remember { mutableStateOf("") }
+    var estimate by remember { mutableStateOf("") }
+    var routeType by remember { mutableStateOf("flat") }
+    var routeId by remember { mutableStateOf("") }
+    var routeName by remember { mutableStateOf("") }
+    var routePoints by remember { mutableStateOf("") }
+    var riderName by remember { mutableStateOf("") }
+    var memberFlag by remember { mutableStateOf(true) }
+    var finishKm by remember { mutableStateOf("") }
+    var finishSpeed by remember { mutableStateOf("") }
+    var finishMinutes by remember { mutableStateOf("") }
+    var finishElevation by remember { mutableStateOf("0") }
+    var finishAttendees by remember { mutableStateOf("") }
+    var finishSlowed by remember { mutableStateOf("") }
+    var finishStrava by remember { mutableStateOf("") }
+    var finishNotes by remember { mutableStateOf("") }
+    var backupText by remember { mutableStateOf("") }
+    var trashItems by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var historyTitle by remember { mutableStateOf("") }
+    var historyDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var historyTime by remember { mutableStateOf("09:00") }
+    var historyKm by remember { mutableStateOf("") }
+    var historySpeed by remember { mutableStateOf("") }
+    var historyMinutes by remember { mutableStateOf("") }
+    var historyElevation by remember { mutableStateOf("0") }
+    var historyAttendees by remember { mutableStateOf("") }
+    var historyStrava by remember { mutableStateOf("") }
+
+    fun run(action: String, fields: JSONObject = JSONObject(), success: String, after: Boolean = true) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            message = ""
+            try {
+                withContext(Dispatchers.IO) { VoltesRepository.adminAction(context, action, fields) }
+                message = success
+                if (after) onRefresh()
+            } catch (e: Exception) {
+                message = e.message ?: "Η ενέργεια απέτυχε."
+            } finally { busy = false }
+        }
+    }
+
+    fun parseNames(value: String) = JSONArray().also { a ->
+        value.split(",", "\n").map { it.trim() }.filter { it.length >= 2 }.distinct().forEach(a::put)
+    }
+
+    fun startFinish(ride: VoltesRide) {
+        selectedRide = ride
+        finishKm = if (ride.estimateKm > 0) ride.estimateKm.toString() else ""
+        finishSpeed = "20"
+        finishMinutes = ""
+        finishElevation = "0"
+        finishAttendees = state.adminRiders.filter { it.isMember }.joinToString(", ") { it.name }
+        finishSlowed = ""
+        finishStrava = ""
+        finishNotes = ""
+        dialog = "finish"
+    }
+
+    fun openRoute(route: VoltesRouteTemplate?) {
+        selectedRoute = route
+        routeName = route?.name.orEmpty()
+        routePoints = route?.points?.joinToString("\n").orEmpty()
+        routeType = route?.routeType ?: "flat"
+        estimate = route?.estimateKm?.toString().orEmpty()
+        dialog = "route"
+    }
+
+    fun createRide() {
+        val fields = JSONObject()
+            .put("date", date).put("time", time).put("timePeriod", timePeriod)
+            .put("place", place.trim()).put("title", title.trim())
+            .put("estimate", estimate.toDoubleOrNull())
+            .put("routeType", routeType)
+            .put("routeTemplateId", routeId.ifBlank { JSONObject.NULL })
+        run("create", fields, "Η βόλτα δημιουργήθηκε.")
+        dialog = ""
+    }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Πλήρης διαχείριση Ποδηλασίας", color = adminText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("rides" to "Βόλτες", "routes" to "Διαδρομές", "members" to "Μέλη", "stats" to "Στατιστικά", "data" to "Backup / Κάδος").forEach { (key, label) ->
+                FilterChip(selected = section == key, onClick = { section = key }, label = { Text(label, fontSize = 11.sp) }, enabled = !busy)
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = adminGreen)
+        if (message.isNotBlank()) Text(message, color = adminMuted, fontSize = 12.sp)
+        when (section) {
+            "rides" -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item {
+                        AdminCard {
+                            Text("Νέα βόλτα", color = adminText, fontWeight = FontWeight.Bold)
+                            AdminField("Τίτλος", title) { title = it }
+                            AdminField("Ημερομηνία (YYYY-MM-DD)", date) { date = it }
+                            AdminField("Ώρα (HH:MM)", time) { time = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("morning" to "Πρωί", "noon" to "Μεσημέρι", "afternoon" to "Απόγευμα").forEach { (v, label) ->
+                                    FilterChip(selected = timePeriod == v, onClick = { timePeriod = v }, label = { Text(label) })
+                                }
+                            }
+                            AdminField("Σημείο συνάντησης", place) { place = it }
+                            AdminField("Εκτιμώμενα χιλιόμετρα", estimate) { estimate = it }
+                            AdminTypePicker(routeType) { routeType = it }
+                            Text("Προαιρετικά: επίλεξε αποθηκευμένη διαδρομή", color = adminMuted, fontSize = 11.sp)
+                            state.routeTemplates.forEach { route ->
+                                FilterChip(selected = routeId == route.id, onClick = { routeId = if (routeId == route.id) "" else route.id }, label = { Text(route.name) })
+                            }
+                            Button(enabled = !busy && date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && place.isNotBlank() && (time.matches(Regex("([01]\\d|2[0-3]):[0-5]\\d")) || timePeriod.isNotBlank()), onClick = { createRide() }, colors = ButtonDefaults.buttonColors(containerColor = adminGreen, contentColor = Color.Black)) { Text("Δημιουργία βόλτας") }
+                        }
+                    }
+                    item { Text("Προγραμματισμένες βόλτες", color = adminText, fontWeight = FontWeight.Bold) }
+                    items(state.rides.filter { !it.done }, key = { "upcoming-${it.id}" }) { ride ->
+                        AdminCard {
+                            Text(ride.title, color = adminText, fontWeight = FontWeight.Bold)
+                            Text("${ride.date} · ${ride.time.ifBlank { ride.timePeriod }} · ${ride.place}", color = adminMuted, fontSize = 12.sp)
+                            Text("Δηλώσεις: ${ride.participants} · Εκτίμηση: ${ride.estimateKm} km", color = adminMuted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(enabled = !busy, onClick = { startFinish(ride) }) { Text("Ολοκλήρωση") }
+                                OutlinedButton(enabled = !busy, onClick = { selectedRide = ride; dialog = "deleteRide" }) { Text("Διαγραφή") }
+                            }
+                        }
+                    }
+                    item { Text("Ολοκληρωμένες βόλτες", color = adminText, fontWeight = FontWeight.Bold) }
+                    items(state.rides.filter { it.done }, key = { "done-${it.id}" }) { ride ->
+                        AdminCard {
+                            Text(ride.title, color = adminText, fontWeight = FontWeight.Bold)
+                            Text("${ride.date} · ${ride.distanceKm} km · ${ride.movingMinutes ?: 0} λεπτά", color = adminMuted, fontSize = 12.sp)
+                            Text("Συμμετέχοντες: ${ride.attendees.joinToString().ifBlank { "—" }}", color = adminMuted, fontSize = 11.sp)
+                        }
+                    }
+                    item { OutlinedButton(onClick = onRefresh, enabled = !busy) { Text("Ανανέωση δεδομένων") } }
+                }
+            }
+            "routes" -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item {
+                        AdminCard {
+                            Text("Νέα αποθηκευμένη διαδρομή", color = adminText, fontWeight = FontWeight.Bold)
+                            AdminField("Όνομα", routeName) { routeName = it }
+                            AdminField("Σημεία (ένα ανά γραμμή)", routePoints, minLines = 3) { routePoints = it }
+                            AdminTypePicker(routeType) { routeType = it }
+                            AdminField("Εκτιμώμενα km", estimate) { estimate = it }
+                            Button(enabled = !busy && routeName.trim().length >= 2 && routePoints.lines().count { it.trim().length >= 2 } in 2..6, onClick = {
+                                val fields = JSONObject().put("name", routeName.trim()).put("points", JSONArray(routePoints.lines().map { it.trim() }.filter { it.length >= 2 })).put("routeType", routeType).put("estimate", estimate.toDoubleOrNull())
+                                run("saveRoute", fields, "Η διαδρομή αποθηκεύτηκε.")
+                                routeName = ""; routePoints = ""; estimate = ""
+                            }, colors = ButtonDefaults.buttonColors(containerColor = adminGreen, contentColor = Color.Black)) { Text("Αποθήκευση διαδρομής") }
+                        }
+                    }
+                    items(state.routeTemplates, key = { "route-${it.id}" }) { route ->
+                        AdminCard {
+                            Text(route.name, color = adminText, fontWeight = FontWeight.Bold)
+                            Text(route.points.joinToString(" → "), color = adminMuted, fontSize = 12.sp)
+                            Text("${route.estimateKm ?: "—"} km · ${route.routeType}", color = adminMuted, fontSize = 11.sp)
+                            OutlinedButton(onClick = { openRoute(route) }, enabled = !busy) { Text("Επεξεργασία") }
+                        }
+                    }
+                }
+            }
+            "members" -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item {
+                        AdminCard {
+                            Text("Προσθήκη ποδηλάτη", color = adminText, fontWeight = FontWeight.Bold)
+                            AdminField("Ονοματεπώνυμο", riderName) { riderName = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Checkbox(checked = memberFlag, onCheckedChange = { memberFlag = it })
+                                Text("Μέλος ομάδας", color = adminText, modifier = Modifier.padding(top = 12.dp))
+                            }
+                            Button(enabled = !busy && riderName.trim().length >= 2, onClick = {
+                                run("addRider", JSONObject().put("name", riderName.trim()).put("member", memberFlag), "Ο ποδηλάτης προστέθηκε.")
+                                riderName = ""
+                            }) { Text("Προσθήκη") }
+                        }
+                    }
+                    items(state.adminRiders, key = { "rider-${it.id}" }) { rider ->
+                        AdminCard {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(rider.name, color = adminText, fontWeight = FontWeight.SemiBold)
+                                    Text(if (rider.isMember) "Μέλος" else "Επισκέπτης", color = adminMuted, fontSize = 11.sp)
+                                }
+                                TextButton(enabled = !busy, onClick = { run("toggleMember", JSONObject().put("id", rider.id), "Η ιδιότητα μέλους ενημερώθηκε.") }) { Text(if (rider.isMember) "Επισκέπτης" else "Μέλος") }
+                                TextButton(enabled = !busy, onClick = { selectedRider = rider; dialog = "deleteRider" }) { Text("Διαγραφή", color = Color(0xFFFF8A80)) }
+                            }
+                        }
+                    }
+                }
+            }
+            "stats" -> {
+                val completed = state.rides.filter { it.done }
+                val totalKm = completed.sumOf { it.distanceKm }
+                val totalMinutes = completed.sumOf { it.movingMinutes ?: 0 }
+                val attendees = completed.flatMap { it.attendees }.distinct()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { AdminCard { Text("Συνολική εικόνα", color = adminText, fontWeight = FontWeight.Bold); AdminMetric("Βόλτες", completed.size.toString()); AdminMetric("Συνολικά χιλιόμετρα", "%.1f km".format(totalKm)); AdminMetric("Χρόνος κίνησης", "${totalMinutes / 60} ώρες ${totalMinutes % 60} λεπτά"); AdminMetric("Ενεργοί συμμετέχοντες", attendees.size.toString()); AdminMetric("Καταχωρισμένοι ποδηλάτες", state.adminRiders.size.toString()) } }
+                    items(attendees.sorted()) { name -> AdminCard { Text(name, color = adminText); Text("${completed.count { ride -> ride.attendees.any { it.equals(name, true) } }} συμμετοχές · %.1f km".format(completed.filter { ride -> ride.attendees.any { it.equals(name, true) } }.sumOf { it.distanceKm }), color = adminMuted, fontSize = 12.sp) } }
+                }
+            }
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item {
+                        AdminCard {
+                            Text("Αντίγραφο ασφαλείας", color = adminText, fontWeight = FontWeight.Bold)
+                            Text("Το export δημιουργεί το επίσημο JSON backup του backend. Αντέγραψέ το και φύλαξέ το εκτός συσκευής.", color = adminMuted, fontSize = 12.sp)
+                            Button(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val result = withContext(Dispatchers.IO) { VoltesRepository.adminAction(context, "backupExport") }
+                                        backupText = result.optJSONObject("backup")?.toString(2) ?: throw IllegalStateException("Δεν επιστράφηκε backup.")
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("Voltes backup", backupText))
+                                        Toast.makeText(context, "Το backup αντιγράφηκε στο πρόχειρο.", Toast.LENGTH_LONG).show()
+                                        message = "Το backup δημιουργήθηκε και αντιγράφηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Αποτυχία backup." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Δημιουργία και αντιγραφή backup") }
+                            AdminField("Επικόλλησε εδώ backup για επαναφορά", backupText, minLines = 4) { backupText = it }
+                            OutlinedButton(enabled = !busy && backupText.isNotBlank(), onClick = { dialog = "restoreBackup" }) { Text("Επαναφορά backup") }
+                        }
+                    }
+                    item {
+                        AdminCard {
+                            Text("Κάδος ανακύκλωσης", color = adminText, fontWeight = FontWeight.Bold)
+                            OutlinedButton(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val result = withContext(Dispatchers.IO) { VoltesRepository.adminAction(context, "trashList") }
+                                        val items = result.optJSONArray("items") ?: JSONArray()
+                                        trashItems = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+                                        message = "Φορτώθηκαν ${trashItems.size} εγγραφές από τον κάδο."
+                                    } catch (e: Exception) { message = e.message ?: "Αποτυχία φόρτωσης κάδου." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Φόρτωση κάδου") }
+                            if (trashItems.isEmpty()) Text("Δεν υπάρχουν φορτωμένες εγγραφές.", color = adminMuted, fontSize = 12.sp)
+                            trashItems.forEach { item ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.optString("label"), color = adminText, fontSize = 12.sp)
+                                        Text("${item.optString("kind")} · ${item.optString("deleted_at")}", color = adminMuted, fontSize = 10.sp)
+                                    }
+                                    TextButton(enabled = !busy, onClick = { run("trashRestore", JSONObject().put("id", item.optString("id")), "Η εγγραφή επαναφέρθηκε.") }) { Text("Επαναφορά") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dialog == "finish" && selectedRide != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Ολοκλήρωση βόλτας") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(selectedRide!!.title)
+                AdminField("Πραγματικά km", finishKm) { finishKm = it }
+                AdminField("Μέση ταχύτητα km/h", finishSpeed) { finishSpeed = it }
+                AdminField("Χρόνος κίνησης σε λεπτά", finishMinutes) { finishMinutes = it }
+                AdminField("Υψομετρικά μέτρα", finishElevation) { finishElevation = it }
+                AdminField("Συμμετέχοντες (χωρισμένοι με κόμμα)", finishAttendees, minLines = 2) { finishAttendees = it }
+                AdminField("Πιο αργοί συμμετέχοντες (προαιρετικό)", finishSlowed) { finishSlowed = it }
+                AdminField("Σύνδεσμος Strava (προαιρετικό)", finishStrava) { finishStrava = it }
+                AdminField("Ιδιωτική σημείωση (προαιρετικό)", finishNotes, minLines = 2) { finishNotes = it }
+            }
+        }, confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val attendees = parseNames(finishAttendees)
+                val fields = JSONObject().put("id", selectedRide!!.id).put("km", finishKm.toDoubleOrNull())
+                    .put("speed", finishSpeed.toDoubleOrNull()).put("movingMinutes", finishMinutes.toIntOrNull())
+                    .put("elevationGain", finishElevation.toIntOrNull()).put("attendees", attendees)
+                    .put("slowed", parseNames(finishSlowed)).put("strava", finishStrava.trim()).put("slowdownNotes", finishNotes)
+                run("finish", fields, "Η βόλτα ολοκληρώθηκε.")
+                dialog = ""
+            }) { Text("Ολοκλήρωση") }
+        }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "route") {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Επεξεργασία διαδρομής") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                AdminField("Όνομα", routeName) { routeName = it }
+                AdminField("Σημεία (ένα ανά γραμμή)", routePoints, minLines = 3) { routePoints = it }
+                AdminTypePicker(routeType) { routeType = it }
+                AdminField("Εκτιμώμενα km", estimate) { estimate = it }
+            }
+        }, confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val fields = JSONObject().put("id", selectedRoute?.id).put("name", routeName.trim())
+                    .put("points", JSONArray(routePoints.lines().map { it.trim() }.filter { it.length >= 2 }))
+                    .put("routeType", routeType).put("estimate", estimate.toDoubleOrNull())
+                run("editRoute", fields, "Η διαδρομή ενημερώθηκε.")
+                dialog = ""
+            }) { Text("Αποθήκευση") }
+        }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "deleteRide" && selectedRide != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Διαγραφή βόλτας") }, text = { Text("Να διαγραφεί η βόλτα «${selectedRide!!.title}»;") }, confirmButton = { TextButton(onClick = { run("delete", JSONObject().put("id", selectedRide!!.id), "Η βόλτα διαγράφηκε."); dialog = "" }) { Text("Διαγραφή") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "deleteRider" && selectedRider != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Διαγραφή ποδηλάτη") }, text = { Text("Να διαγραφεί ο/η ${selectedRider!!.name}; Αν έχει συνδεδεμένο ποδήλατο ή δεδομένα, ο server θα απορρίψει τη διαγραφή.") }, confirmButton = { TextButton(onClick = { run("deleteRider", JSONObject().put("id", selectedRider!!.id), "Ο ποδηλάτης διαγράφηκε."); dialog = "" }) { Text("Διαγραφή") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "restoreBackup") {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Επαναφορά backup") }, text = { Text("Η επαναφορά αντικαθιστά δεδομένα στο backend. Συνέχισε μόνο αν είσαι βέβαιος ότι το αρχείο είναι το σωστό backup.") }, confirmButton = { TextButton(enabled = !busy, onClick = {
+            try {
+                val backup = JSONObject(backupText)
+                run("backupRestore", JSONObject().put("backup", backup), "Η επαναφορά backup ολοκληρώθηκε.")
+                dialog = ""
+            } catch (e: Exception) { message = e.message ?: "Μη έγκυρο JSON backup."; dialog = "" }
+        }) { Text("Επιβεβαίωση επαναφοράς") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+}
+
+@Composable
+private fun AdminCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = adminPanel), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    }
+}
+
+@Composable
+private fun AdminField(label: String, value: String, minLines: Int = 1, change: (String) -> Unit) {
+    OutlinedTextField(value = value, onValueChange = change, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
+        singleLine = minLines == 1, minLines = minLines, maxLines = if (minLines == 1) 1 else 5)
+}
+
+@Composable
+private fun AdminTypePicker(value: String, change: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf("flat" to "Επίπεδη", "mixed" to "Μικτή", "mountain" to "Ορεινή").forEach { (key, label) ->
+            FilterChip(selected = value == key, onClick = { change(key) }, label = { Text(label, fontSize = 11.sp) })
+        }
+    }
+}
+
+@Composable
+private fun AdminMetric(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = adminMuted, fontSize = 12.sp)
+        Text(value, color = adminGreen, fontWeight = FontWeight.Bold)
+    }
+}
