@@ -110,7 +110,8 @@ internal fun warehouseCsvExport(
 ): String {
     val names = snapshot?.optJSONObject("people")
     fun cell(value: String): String {
-        val safe = if (value.firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
+        val first = value.firstOrNull()
+        val safe = if (first != null && first in listOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }
     val lines = mutableListOf(listOf("Ημερομηνία", "Δρομολόγιο", "Κατηγορία", "Εργαζόμενος"))
