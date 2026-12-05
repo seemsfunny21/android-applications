@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
-import com.google.firebase.messaging.FirebaseMessaging
+import com.seemsfunny.applications.feature.voltes.NativePushClient
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
-  refreshFcmRegistration()
+  NativePushClient.refreshToken(applicationContext)
   checkForUpdate()
   setContent {
    MaterialTheme {
