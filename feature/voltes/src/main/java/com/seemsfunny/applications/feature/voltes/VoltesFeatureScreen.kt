@@ -166,7 +166,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 }
 
                 when (tab) {
-                    "game" -> VoltesGameSection(member = member, onNeedLogin = { tab = "profile" })
+                    "game" -> VoltesGameSection(member = member, isAdmin = state.isAdmin, onNeedLogin = { tab = "profile" })
                     "admin" -> {
                         VoltesAdminSection(state = state, onRefresh = { runRefresh() })
                     }
