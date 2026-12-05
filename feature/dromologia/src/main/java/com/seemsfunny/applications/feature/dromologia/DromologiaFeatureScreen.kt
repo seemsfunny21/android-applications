@@ -157,6 +157,37 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     var statsMonth by remember { mutableStateOf(YearMonth.from(today).toString()) }
     var statsRows by remember { mutableStateOf<List<HistoryRow>>(emptyList()) }
 
+    val context = LocalContext.current
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val rows = history.filter {
+                    (routeFilter.isBlank() || it.routeCode == routeFilter) &&
+                        (driverFilter.isBlank() || it.driverId == driverFilter)
+                }
+                val lines = buildList {
+                    add(listOf("Ημερομηνία", "Δρομολόγιο", "Οδηγός", "Αναχώρηση", "Άφιξη", "Διάρκεια").joinToString(",") { csvField(it) })
+                    rows.forEach { row ->
+                        val routeName = state?.routes?.firstOrNull { it.code == row.routeCode }?.name ?: row.routeCode
+                        val driverName = state?.drivers?.firstOrNull { it.id == row.driverId }?.name ?: row.driverId
+                        add(listOf(row.serviceDate, routeName, driverName, clock(row.departure), clock(row.arrival), duration(row.departure, row.arrival)).joinToString(",") { csvField(it) })
+                    }
+                }
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Δεν ήταν δυνατή η δημιουργία του αρχείου.")
+                output.bufferedWriter(Charsets.UTF_8).use {
+                    it.write("\uFEFF")
+                    it.write(lines.joinToString("\r\n"))
+                }
+                message = "Εξήχθησαν ${rows.size} εγγραφές σε CSV."
+                error = ""
+            }.onFailure {
+                error = it.message ?: "Η εξαγωγή CSV απέτυχε."
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -270,6 +301,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                     current.drivers.forEach { driver -> FilterChip(selected = driverFilter == driver.id, onClick = { driverFilter = driver.id }, label = { Text(driver.name) }) }
                 }
                 Button(enabled = !loading && fromDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && toDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && fromDate <= toDate, onClick = { reload++ }, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
+                Button(enabled = history.isNotEmpty(), onClick = { csvLauncher.launch("dromologia-history-${LocalDate.now(ZoneId.of(\"Europe/Athens\"))}.csv") }, modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή ιστορικού CSV") }
             }
             val filtered = history.filter { (routeFilter.isBlank() || it.routeCode == routeFilter) && (driverFilter.isBlank() || it.driverId == driverFilter) }
             if (filtered.isEmpty() && !loading) item { Text("Δεν βρέθηκαν καταχωρίσεις.", color = muted) }
