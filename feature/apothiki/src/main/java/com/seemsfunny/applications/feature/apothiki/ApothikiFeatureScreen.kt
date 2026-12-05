@@ -27,6 +27,7 @@ import java.util.Locale
 import java.text.Normalizer
 import java.util.TimeZone
 import java.time.LocalDate
+import java.time.YearMonth
 
 private val panel=Color(0xFF102844)
 private val accent=Color(0xFF75B7FF)
@@ -104,6 +105,10 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  var confirmSkip by remember{mutableStateOf(false)}
  var refresh by remember{mutableIntStateOf(0)}
  var clockTick by remember{mutableLongStateOf(System.currentTimeMillis())}
+ var section by remember{mutableStateOf("picking")}
+ var historyMonth by remember{mutableStateOf(today().take(7))}
+ var statsPeriod by remember{mutableStateOf("month")}
+ var statsGroup by remember{mutableStateOf("pick")}
  LaunchedEffect(day){while(true){clockTick=System.currentTimeMillis();delay(30_000)}}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
@@ -140,6 +145,29 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val availablePeople=staffAvailable(data,day)
  val availableIds=availablePeople.map{it.id}.toSet()
  val people=data.staff.filter{it.id in selectedIds||it.id in availableIds}
+ val allHistoryDays=mutableListOf<Pair<String,JSONObject>>()
+ snapshot?.optJSONObject("days")?.let{dayObject->
+  val keys=dayObject.keys()
+  while(keys.hasNext()){
+   val key=keys.next()
+   val value=dayObject.optJSONObject(key)?:continue
+   if(value.optJSONObject("entries")?.length()?.let{it>0}==true||value.optJSONObject("skipped")?.length()?.let{it>0}==true)allHistoryDays.add(key to value)
+  }
+ }
+ val historyDays=allHistoryDays.filter{it.first.startsWith(historyMonth)}.sortedByDescending{it.first}
+ val todayDate=LocalDate.parse(today())
+ val statsDays=allHistoryDays.filter{(date,_)->
+  val d=runCatching{LocalDate.parse(date)}.getOrNull()?:return@filter false
+  when(statsPeriod){
+   "day"->d==todayDate
+   "week"->d>=todayDate.with(java.time.DayOfWeek.MONDAY)&&d<=todayDate.with(java.time.DayOfWeek.MONDAY).plusDays(6)
+   "month"->d.year==todayDate.year&&d.monthValue==todayDate.monthValue
+   "year"->d.year==todayDate.year
+   else->true
+  }
+ }
+ val statsTasks=tasks.filter{if(statsGroup=="pick")it.area else !it.area}
+ val statsRows=warehouseStats(statsDays,data.staff,statsTasks)
  fun selectTask(key:String){
   taskKey=key
   val nextTask=tasks.first{it.key==key}
