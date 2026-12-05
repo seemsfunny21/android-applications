@@ -128,4 +128,16 @@ object WorkDirectoryClient {
         return post(WORK_API, "warehouse_write", fields, current)
     }
 
+    suspend fun predictionsState(context: Context): JSONObject {
+        val current = token(context)
+        check(current.isNotBlank()) { "Απαιτείται σύνδεση." }
+        return post(WORK_AUTH, "state", session = current)
+    }
+
+    suspend fun predictionsAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val current = token(context)
+        check(current.isNotBlank()) { "Απαιτείται σύνδεση." }
+        return post(WORK_AUTH, action, fields, current)
+    }
+
 }

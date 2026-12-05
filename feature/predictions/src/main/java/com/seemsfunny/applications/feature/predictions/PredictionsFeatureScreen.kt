@@ -1,0 +1,202 @@
+package com.seemsfunny.applications.feature.predictions
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.seemsfunny.applications.feature.staff.WorkDirectoryClient
+import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private val predPanel=Color(0xFF102844)
+private val predAccent=Color(0xFF75B7FF)
+private val predMuted=Color(0xFFB8C7D9)
+private data class PredOption(val key:String,val label:String,val odds:Double)
+private data class PredEvent(val id:String,val name:String,val kind:String,val date:String,val openDate:String,val alreadyBet:Boolean,val settled:Boolean,val voted:Boolean,val canBet:Boolean,val options:List<PredOption>)
+private fun predToday()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
+private fun money(n:Int)=String.format(Locale.forLanguageTag("el-GR"),"%,d",n)
+private fun predEvents(game:JSONObject):List<PredEvent>{
+ val array=game.optJSONArray("events")?:JSONArray()
+ return (0 until array.length()).mapNotNull{idx->
+  val e=array.optJSONObject(idx)?:return@mapNotNull null
+  val id=e.optString("id");if(id.isBlank())return@mapNotNull null
+  val opts=e.optJSONArray("options")
+  val options=if(opts!=null&&opts.length()>0)(0 until opts.length()).mapNotNull{i->opts.optJSONObject(i)?.let{o->PredOption(o.optString("key"),o.optString("label"),o.optDouble("odds",0.0))}} else listOf(
+   PredOption("yes","Θα έρθει",e.optDouble("odds_yes",0.0)),
+   PredOption("no","Δεν θα έρθει",e.optDouble("odds_no",0.0))
+  )
+  val rawName=e.optString("name",e.optString("kind","Γεγονός"))
+  val title=when(e.optString("kind")){"customers"->"Πόσοι πελάτες θα έρθουν στο διάλειμμα (12:00–13:00);";"statements"->"Πότε θα βγει η τελευταία κατάσταση;";"supervisor_shout"->"Θα φωνάξει κάποιος προϊστάμενος μέχρι τη λήξη του ωραρίου?";"attendance"->"👤 "+rawName;else->rawName}
+  PredEvent(id,title,e.optString("kind"),e.optString("date"),e.optString("open_date"),e.optBoolean("already_bet"),e.optBoolean("settled"),e.optBoolean("voted"),e.optBoolean("can_bet",true),options)
+ }
+}
+private fun predDateLabel(v:String):String=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("d MMM yyyy",Locale.forLanguageTag("el-GR")).format(d)}catch(_:Exception){v}
+
+@Composable
+fun PredictionsFeatureScreen(onBack:()->Unit){
+ val context=LocalContext.current
+ val scope= rememberCoroutineScope()
+ var state by remember{mutableStateOf<JSONObject?>(null)}
+ var loading by remember{mutableStateOf(false)}
+ var busy by remember{mutableStateOf(false)}
+ var message by remember{mutableStateOf("")}
+ var refresh by remember{mutableIntStateOf(0)}
+ var page by remember{mutableStateOf("Γεγονότα")}
+ var picks by remember{mutableStateOf(mapOf<String,String>())}
+ var stakeText by remember{mutableStateOf("10")}
+ LaunchedEffect(refresh){
+  if(!WorkDirectoryClient.hasSession(context)){state=null;return@LaunchedEffect}
+  loading=true
+  try{state=WorkDirectoryClient.predictionsState(context);message=""}
+  catch(e:Exception){state=null;message=e.message?:"Δεν φορτώθηκε η κατάσταση."}
+  loading=false
+ }
+ val root=state
+ if(root==null){
+  WorkDirectoryLoginScreen(onBack=onBack){refresh++}
+  return
+ }
+ val player=root.optJSONObject("player")?:JSONObject()
+ if(player.optString("status")=="pending"){
+  Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+   Text("Η αίτηση συμμετοχής περιμένει έγκριση από τον Admin.",color=predMuted)
+   Button(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Αποσύνδεση")}
+   TextButton(onClick={refresh++}){Text("Έλεγχος ξανά")}
+  }
+  return
+ }
+ val game=root.optJSONObject("game")?:JSONObject()
+ val today=predToday()
+ val allEvents=predEvents(game)
+ val current=allEvents.filter{it.openDate==today&&!it.settled}
+ val prior=allEvents.filter{it.openDate!=today&&it.date==today&&!it.settled}
+ val chips=player.optInt("chips",0)
+ val reserve=game.optInt("reserve",0)
+ val available=(chips-reserve).coerceAtLeast(0)
+ val phase=game.optString("phase","closed")
+ val isOpen=root.optBoolean("economy_enabled")&&game.optBoolean("sync_ok")&&phase=="open"
+ val target=game.optString("target_date")
+ val selected=current.filter{picks.containsKey(it.id)}
+ val stake=stakeText.toIntOrNull()?:0
+ val canSubmit=selected.isNotEmpty()&&stake in 10..1000&&stake<=available&&isOpen&&!busy
+ fun transact(action:String,fields:JSONObject,success:String){
+  if(busy)return
+  busy=true;message="Καταχώριση…"
+  scope.launch{
+   try{WorkDirectoryClient.predictionsAction(context,action,fields);state=WorkDirectoryClient.predictionsState(context);picks=emptyMap();message=success}
+   catch(e:Exception){message=e.message?:"Η ενέργεια απέτυχε."}
+   busy=false
+  }
+ }
+ Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Column{Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
+   TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
+  }
+  Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+   Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+     Column{Text("Υπόλοιπο",color=predMuted,fontSize=11.sp);Text(money(chips)+" 🪙",color=Color.White,style=MaterialTheme.typography.headlineSmall)}
+     Column(horizontalAlignment=Alignment.End){Text("Διαθέσιμες",color=predMuted,fontSize=11.sp);Text(money(available)+" 🪙",color=predAccent,fontWeight=FontWeight.Bold)}
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Κρατημένες: "+money(reserve),color=predMuted,fontSize=11.sp);Text(when(phase){"open"->"● Ανοιχτά";"vote"->"Επιβεβαίωση";"locked"->"🔒 Κλειδωμένα";else->"Κλειστά"},color=predAccent,fontSize=11.sp)}
+    if(target.isNotBlank())Text("Ημερομηνία προβλέψεων: "+predDateLabel(target),color=predMuted,fontSize=11.sp)
+   }
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+   listOf("Γεγονότα","Δελτία","Κατάταξη").forEach{item->if(page==item)Button(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}else OutlinedButton(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}}
+  }
+  when(page){
+   "Γεγονότα"->{
+    if(root.optJSONObject("announcement")?.optString("body").orEmpty().isNotBlank())Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Text(root.getJSONObject("announcement").optString("body"),color=Color.White,modifier=Modifier.padding(10.dp))}
+    if(!root.optBoolean("economy_enabled"))item { }
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     item{Text("Προβλέψεις επόμενης εργάσιμης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     if(current.isEmpty())item{Text(if(phase=="closed")"Δεν υπάρχουν ανοιχτές ερωτήσεις σήμερα." else "Οι νέες ερωτήσεις θα εμφανιστούν όταν ανοίξουν.",color=predMuted)}
+     items(current,key={it.id}){event->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Text(event.name,color=Color.White,fontWeight=FontWeight.SemiBold)
+        Text(predDateLabel(event.date),color=predMuted,fontSize=10.sp)
+        if(event.alreadyBet)Text("✓ Έχεις ήδη ποντάρει",color=predAccent,fontSize=11.sp)
+        else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+         event.options.forEach{option->
+          val chosen=picks[event.id]==option.key
+          if(chosen)Button(onClick={picks=picks-optionKey(event.id)},modifier=Modifier.weight(1f),enabled=isOpen){Text(option.label+"
+"+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
+          else OutlinedButton(onClick={picks=picks+(event.id to option.key)},modifier=Modifier.weight(1f),enabled=isOpen&&(!event.canBet||event.canBet)&& (picks.containsKey(event.id)||picks.size<6)){Text(option.label+"
+"+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
+         }
+        }
+       }
+      }
+     }
+     if(selected.isNotEmpty()){
+      item{Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+       Text(selected.size.toString()+" επιλογές στο δελτίο",color=Color.White,fontWeight=FontWeight.Bold)
+       OutlinedTextField(value=stakeText,onValueChange={stakeText=it.filter(Char::isDigit).take(4)},label={Text("Ποντάρισμα σε μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
+       Text("Ελάχιστο 10 · μέγιστο 1.000 · διαθέσιμα "+money(available),color=predMuted,fontSize=11.sp)
+       Button(onClick={
+        val ids=JSONArray(selected.map{it.id});val sides=JSONArray(selected.map{picks[it.id]})
+        val ticket=JSONObject().put("ids",ids).put("sides",sides).put("stake",stake)
+        transact("place",ticket,"Το δελτίο καταχωρίστηκε οριστικά.")
+       },enabled=canSubmit,modifier=Modifier.fillMaxWidth()){Text(if(busy)"Καταχώριση…" else "Οριστικό ποντάρισμα")}
+      }}}
+     }
+     item{Text("Τι έγινε σήμερα;",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     items(prior,key={it.id}){event->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+       Text(event.name,color=Color.White,fontWeight=FontWeight.SemiBold)
+       if(event.voted)Text("✓ Η ψήφος σου καταχωρίστηκε",color=predAccent,fontSize=11.sp)
+       else event.options.forEach{option->OutlinedButton(onClick={transact("vote",JSONObject().put("event_id",event.id).put("side",option.key),"Η ψήφος καταχωρίστηκε.")},modifier=Modifier.fillMaxWidth(),enabled=!busy){Text(option.label)}}
+      }}
+     }
+    }
+   }
+   "Δελτία"->{
+    val tickets=game.optJSONArray("tickets")?:JSONArray()
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+     item{Text("Ιστορικό δελτίων",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     if(tickets.length()==0)item{Text("Δεν υπάρχουν δελτία.",color=predMuted)}
+     items((0 until tickets.length()).mapNotNull{tickets.optJSONObject(it)},key={it.optString("id")}){ticket->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp)){
+       Text("Ποντάρισμα: "+money(ticket.optInt("stake"))+" 🪙",color=Color.White,fontWeight=FontWeight.Bold)
+       Text(if(ticket.optBoolean("settled"))"Εκκαθαρίστηκε · επιστροφή "+money(ticket.optInt("paid")) else "Σε εκκρεμότητα",color=predMuted,fontSize=11.sp)
+       Text(ticket.optString("created_at"),color=predMuted,fontSize=10.sp)
+      }}
+     }
+    }
+   }
+   else->{
+    val players=root.optJSONArray("players")?:JSONArray()
+    val ranking=(0 until players.length()).mapNotNull{players.optJSONObject(it)}.sortedByDescending{it.optInt("chips")}
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     item{Text("Κατάταξη",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     items(ranking,key={it.optString("id")}){p->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(p.optString("nickname"),color=Color.White);Text(money(p.optInt("chips"))+" 🪙",color=predAccent)}}
+     }
+    }
+   }
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Text(message,color=if(message.startsWith("✓")||message.startsWith("Το δελτίο"))predAccent else predMuted,fontSize=10.sp)
+   Row{TextButton(onClick={refresh++},enabled=!loading&&!busy){Text("Ανανέωση")};TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Έξοδος")}}
+  }
+ }
+}
+private fun optionKey(id:String)=id
