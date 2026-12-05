@@ -68,7 +68,9 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
     var historyMinutes by remember { mutableStateOf("") }
     var historyElevation by remember { mutableStateOf("0") }
     var historyAttendees by remember { mutableStateOf("") }
+    var historySlowed by remember { mutableStateOf("") }
     var historyStrava by remember { mutableStateOf("") }
+    var historyRouteId by remember { mutableStateOf("") }
     var editCompletedTitle by remember { mutableStateOf("") }
     var editCompletedAttendees by remember { mutableStateOf("") }
     var editCompletedPoints by remember { mutableStateOf("") }
@@ -99,7 +101,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         finishSpeed = "20"
         finishMinutes = ""
         finishElevation = "0"
-        finishAttendees = (ride.signups + state.adminRiders.map { it.name }).distinct().joinToString(", ")
+        finishAttendees = ride.signups.distinct().joinToString(", ")
         finishSlowed = ""
         finishStrava = ""
         finishNotes = ""
@@ -203,12 +205,27 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                             AdminField("Χρόνος κίνησης σε λεπτά", historyMinutes) { historyMinutes = it }
                             AdminField("Υψομετρικά μέτρα", historyElevation) { historyElevation = it }
                             AdminField("Συμμετέχοντες (χωρισμένοι με κόμμα)", historyAttendees, minLines = 2) { historyAttendees = it }
+                            AdminField("Ποιοι δυσκολεύτηκαν (προαιρετικό)", historySlowed) { historySlowed = it }
                             AdminField("Σύνδεσμος Strava (προαιρετικό)", historyStrava) { historyStrava = it }
+                            Text("Αποθηκευμένη διαδρομή (προαιρετικά)", color = adminMuted, fontSize = 11.sp)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = historyRouteId.isBlank(), onClick = { historyRouteId = ""; }, label = { Text("Χωρίς διαδρομή") })
+                                state.routeTemplates.forEach { route ->
+                                    FilterChip(selected = historyRouteId == route.id, onClick = {
+                                        historyRouteId = if (historyRouteId == route.id) "" else route.id
+                                        if (historyRouteId == route.id && historyTitle.isBlank()) historyTitle = route.name
+                                    }, label = { Text(route.name) })
+                                }
+                            }
+                            state.routeTemplates.firstOrNull { it.id == historyRouteId }?.let { route ->
+                                Text("Σημεία: " + route.points.joinToString(" → "), color = adminMuted, fontSize = 11.sp)
+                            }
                             Button(enabled = !busy && historyDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && historyTime.matches(Regex("([01]\\d|2[0-3]):[0-5]\\d")) && historyKm.toDoubleOrNull() != null && historySpeed.toDoubleOrNull() != null && historyMinutes.toIntOrNull() != null && parseNames(historyAttendees).length() > 0, onClick = {
                                 val fields = JSONObject().put("date", historyDate).put("time", historyTime).put("title", historyTitle.ifBlank { "Ιστορική βόλτα" })
                                     .put("km", historyKm.toDoubleOrNull()).put("speed", historySpeed.toDoubleOrNull())
                                     .put("movingMinutes", historyMinutes.toIntOrNull()).put("elevationGain", historyElevation.toIntOrNull())
-                                    .put("attendees", parseNames(historyAttendees)).put("slowed", JSONArray()).put("strava", historyStrava.trim())
+                                    .put("attendees", parseNames(historyAttendees)).put("slowed", parseNames(historySlowed)).put("strava", historyStrava.trim())
+                                    .put("routeTemplateId", if (historyRouteId.isBlank()) JSONObject.NULL else historyRouteId)
                                 run("addHistoricalRide", fields, "Η παλαιότερη βόλτα προστέθηκε.")
                             }, colors = ButtonDefaults.buttonColors(containerColor = adminGreen, contentColor = Color.Black)) { Text("Προσθήκη στο ιστορικό") }
                         }
