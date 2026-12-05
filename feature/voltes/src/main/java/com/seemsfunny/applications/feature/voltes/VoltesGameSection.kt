@@ -35,6 +35,9 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var adminData by remember { mutableStateOf<JSONObject?>(null) }
+    var rateDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var capDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var multiplierDrafts by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var tab by remember { mutableStateOf("activity") }
     var sport by remember { mutableStateOf("bike") }
     var amount by remember { mutableStateOf("") }
@@ -68,6 +71,18 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
             catch (e: Exception) { notice = e.message ?: "Δεν φορτώθηκε η διαχείριση." }
         }
     }
+    fun adminChange(action: String, fields: JSONObject, success: String) {
+        scope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, action, fields, admin = true) }
+                adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) }
+                notice = success
+            } catch (e: Exception) { notice = e.message ?: "Η ρύθμιση δεν αποθηκεύτηκε." }
+            finally { busy = false }
+        }
+    }
+
     fun adminAct(action: String, id: String) {
         scope.launch {
             busy = true
@@ -169,6 +184,32 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                         Text("Ομαδικές δραστηριότητες · ${pendingGroups.length()}", color = gameWhite, fontWeight = FontWeight.Bold)
                         if (pendingGroups.length() == 0) Text("Δεν υπάρχουν εκκρεμείς ομαδικές δραστηριότητες.", color = gameMuted)
                         for (i in 0 until pendingGroups.length()) { val g = pendingGroups.optJSONObject(i) ?: continue; Text("${g.optString("name")} · ${g.optString("sport")} · ${g.optString("amount")} · ${g.optString("day")} · ${g.optInt("people")} συμμετέχοντες · ${g.optInt("waiting")} αναμονή", color = gameMuted, fontSize = 12.sp); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !busy && g.optInt("waiting") == 0, onClick = { adminAct("approve_group", g.optString("id")) }) { Text("Έγκριση") }; TextButton(enabled = !busy, onClick = { adminAct("reject_group", g.optString("id")) }) { Text("Απόρριψη", color = Color(0xFFFF7777)) } } }
+                    val rates = a.optJSONArray("rates") ?: JSONArray()
+                    GameCard {
+                        Text("Ρυθμίσεις ανταμοιβών", color = gameWhite, fontWeight = FontWeight.Bold)
+                        for (i in 0 until rates.length()) {
+                            val r = rates.optJSONObject(i) ?: continue
+                            val key = r.optString("sport")
+                            val rateValue = rateDrafts[key] ?: r.optString("rate")
+                            val capValue = capDrafts[key] ?: r.optString("daily_cap")
+                            Text(key, color = gameAccent, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(value = rateValue, onValueChange = { rateDrafts = rateDrafts + (key to it) }, label = { Text("Νομίσματα ανά μονάδα") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            OutlinedTextField(value = capValue, onValueChange = { capDrafts = capDrafts + (key to it) }, label = { Text("Ημερήσιο όριο") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            Button(enabled = !busy && rateValue.toIntOrNull() != null && capValue.toIntOrNull() != null, onClick = { adminChange("set_rate", JSONObject().put("sport", key).put("rate", rateValue.toInt()).put("cap", capValue.toInt()), "Η ανταμοιβή ενημερώθηκε.") }) { Text("Αποθήκευση $key") }
+                        }
+                    }
+                    val multipliers = a.optJSONArray("multipliers") ?: JSONArray()
+                    GameCard {
+                        Text("Πολλαπλασιαστές ομαδικών δραστηριοτήτων", color = gameWhite, fontWeight = FontWeight.Bold)
+                        for (i in 0 until multipliers.length()) {
+                            val m = multipliers.optJSONObject(i) ?: continue
+                            val people = m.optInt("people")
+                            val value = multiplierDrafts[people] ?: m.optString("multiplier")
+                            Text("$people άτομα", color = gameMuted)
+                            OutlinedTextField(value = value, onValueChange = { multiplierDrafts = multiplierDrafts + (people to it) }, label = { Text("Πολλαπλασιαστής") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            Button(enabled = !busy && value.toDoubleOrNull() != null, onClick = { adminChange("set_multiplier", JSONObject().put("people", people).put("multiplier", value.toDouble()), "Ο πολλαπλασιαστής ενημερώθηκε.") }) { Text("Αποθήκευση") }
+                        }
+                    }
                     }
                 }
             }
