@@ -24,6 +24,7 @@ import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import com.seemsfunny.applications.feature.voltes.NativePushClient
+import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -199,6 +200,8 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
   VoltesFeatureScreen(onBack={selected=null})
+ } else if(selected=="weather") {
+  WeatherFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
