@@ -260,6 +260,20 @@ object VoltesRepository {
         )
     }
 
+    fun gameAction(context: Context, action: String, fields: JSONObject = JSONObject(), admin: Boolean = false): JSONObject {
+        val tokenName = if (admin) ADMIN_TOKEN else TOKEN
+        val token = readSecret(context, tokenName)
+            ?: throw IllegalStateException(if (admin) "Η συνεδρία Admin έληξε. Συνδέσου ξανά." else "Συνδέσου στο προφίλ σου.")
+        val payload = JSONObject().put("action", action)
+            .put(if (admin) "adminToken" else "memberToken", token)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            payload.put(key, fields.get(key))
+        }
+        return post("voltes-game", payload)
+    }
+
     fun adminAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
         val token = readSecret(context, ADMIN_TOKEN)
             ?: throw IllegalStateException("Η συνεδρία Admin έληξε. Συνδέσου ξανά.")
