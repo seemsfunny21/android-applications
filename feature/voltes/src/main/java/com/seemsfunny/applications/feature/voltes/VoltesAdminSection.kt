@@ -48,6 +48,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
     var estimate by remember { mutableStateOf("") }
     var routeType by remember { mutableStateOf("flat") }
     var routeId by remember { mutableStateOf("") }
+    var plannedRouteChoice by remember { mutableStateOf("keep") }
     var routeName by remember { mutableStateOf("") }
     var routePoints by remember { mutableStateOf("") }
     var riderName by remember { mutableStateOf("") }
@@ -177,10 +178,11 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         title = ride.title
         date = ride.date
         time = ride.time
-        timePeriod = ride.timePeriod.ifBlank { "morning" }
+        timePeriod = ride.timePeriod
         place = ride.place
         estimate = if (ride.estimateKm > 0) ride.estimateKm.toString() else ""
-        routeType = "flat"
+        routeType = ride.routeType
+        plannedRouteChoice = "keep"
         dialog = "editPlanned"
     }
     fun openCompleted(ride: VoltesRide) {
@@ -443,17 +445,35 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                 AdminField("Ημερομηνία (YYYY-MM-DD)", date) { date = it }
                 AdminField("Ώρα (HH:MM)", time) { time = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = timePeriod.isBlank(), onClick = { timePeriod = "" }, label = { Text("Χωρίς επιλογή") })
                     listOf("morning" to "Πρωί", "noon" to "Μεσημέρι", "afternoon" to "Απόγευμα").forEach { (v, label) -> FilterChip(selected = timePeriod == v, onClick = { timePeriod = v }, label = { Text(label) }) }
                 }
                 AdminField("Σημείο συνάντησης", place) { place = it }
                 AdminField("Εκτιμώμενα χιλιόμετρα", estimate) { estimate = it }
-                Text("Η υπάρχουσα αποθηκευμένη διαδρομή διατηρείται.", color = adminMuted, fontSize = 11.sp)
+                Text("Διαδρομή", color = adminMuted, fontSize = 11.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FilterChip(selected = plannedRouteChoice == "keep", onClick = { plannedRouteChoice = "keep" }, label = { Text("Διατήρηση") })
+                    FilterChip(selected = plannedRouteChoice.isBlank(), onClick = { plannedRouteChoice = "" }, label = { Text("Χωρίς διαδρομή") })
+                    state.routeTemplates.forEach { route ->
+                        FilterChip(selected = plannedRouteChoice == route.id, onClick = {
+                            plannedRouteChoice = route.id
+                            routeType = route.routeType
+                            if (route.estimateKm != null) estimate = route.estimateKm.toString()
+                        }, label = { Text(route.name) })
+                    }
+                }
+                state.routeTemplates.firstOrNull { it.id == plannedRouteChoice }?.let { route ->
+                    Text("Σημεία: " + route.points.joinToString(" → "), color = adminMuted, fontSize = 10.sp)
+                }
+                AdminTypePicker(routeType) { routeType = it }
             }
         }, confirmButton = {
             TextButton(enabled = !busy && date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && place.isNotBlank() && (time.matches(Regex("([01]\\d|2[0-3]):[0-5]\\d")) || timePeriod.isNotBlank()), onClick = {
                 val fields = JSONObject().put("id", selectedRide!!.id).put("title", title.trim()).put("date", date).put("time", time)
                     .put("timePeriod", timePeriod).put("place", place.trim()).put("estimate", estimate.toDoubleOrNull())
-                    .put("routeType", "flat").put("keepRoute", true)
+                    .put("routeType", routeType)
+                    .put("routeTemplateId", if (plannedRouteChoice.isBlank() || plannedRouteChoice == "keep") JSONObject.NULL else plannedRouteChoice)
+                    .put("keepRoute", plannedRouteChoice == "keep")
                 run("editPlannedRide", fields, "Η προγραμματισμένη βόλτα ενημερώθηκε.")
                 dialog = ""
             }) { Text("Αποθήκευση") }
