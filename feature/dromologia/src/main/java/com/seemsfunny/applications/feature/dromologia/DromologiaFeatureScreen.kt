@@ -98,7 +98,7 @@ private fun fetchState(): RouteState {
     return RouteState(json.optString("todayDate", LocalDate.now(ZoneId.of("Europe/Athens")).toString()), routes, drivers, today)
 }
 
-private fun fetchHistory(from: String, to: String): List<HistoryRow> {
+private fun fetchHistory(from: String = LocalDate.now(ZoneId.of("Europe/Athens")).minusDays(30).toString(), to: String = LocalDate.now(ZoneId.of("Europe/Athens")).toString()): List<HistoryRow> {
     val result = mutableListOf<HistoryRow>()
     var offset = 0
     while (true) {
