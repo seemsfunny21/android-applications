@@ -65,7 +65,8 @@ private data class ParkingRecord(
     val lon: Double,
     val accuracy: Float,
     val timestamp: Long,
-    val address: String
+    val address: String,
+    val addressLookedUp: Boolean = false
 ) {
     fun same(other: ParkingRecord) = timestamp == other.timestamp && lat == other.lat && lon == other.lon
 }
@@ -80,7 +81,7 @@ private fun readParkingHistory(context: Context): List<ParkingRecord> {
             val lon = item.optDouble("lon", Double.NaN)
             val timestamp = item.optLong("timestamp", 0L)
             if (!lat.isFinite() || !lon.isFinite() || kotlin.math.abs(lat) > 90 || kotlin.math.abs(lon) > 180 || timestamp <= 0) null
-            else ParkingRecord(lat, lon, item.optDouble("accuracy", 0.0).toFloat(), timestamp, item.optString("address"))
+            else ParkingRecord(lat, lon, item.optDouble("accuracy", 0.0).toFloat(), timestamp, item.optString("address"), item.optBoolean("addressLookedUp", item.optString("address").isNotBlank()))
         }.distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
     } catch (_: Exception) { emptyList() }
 }
@@ -94,6 +95,7 @@ private fun writeParkingHistory(context: Context, records: List<ParkingRecord>) 
             put("accuracy", record.accuracy.toDouble())
             put("timestamp", record.timestamp)
             put("address", record.address)
+            put("addressLookedUp", record.addressLookedUp)
         })
     }
     context.getSharedPreferences(PARKING_PREFS, Context.MODE_PRIVATE).edit().putString(PARKING_HISTORY, array.toString()).apply()
@@ -134,16 +136,56 @@ private suspend fun captureParkingLocation(context: Context): Location? = suspen
     } catch (_: Exception) { finish() }
 }
 
-private suspend fun resolveParkingAddress(context: Context, lat: Double, lon: Double): String = withContext(Dispatchers.IO) {
-    if (!Geocoder.isPresent()) return@withContext ""
+private suspend fun resolveParkingAddress(context: Context, lat: Double, lon: Double, accuracy: Float): String = withContext(Dispatchers.IO) {
+    fun label(road: String?, house: String?, city: String?): String {
+        val street = road.orEmpty().trim()
+        if (street.isBlank()) return ""
+        val number = house.orEmpty().trim()
+        val locality = city.orEmpty().trim()
+        return street + (if (accuracy <= 40f && number.isNotBlank()) " $number" else "") +
+            (if (locality.isNotBlank()) ", $locality" else "")
+    }
     try {
-        @Suppress("DEPRECATION")
-        Geocoder(context, Locale.forLanguageTag("el-GR")).getFromLocation(lat, lon, 1)
-            ?.firstOrNull()?.let { address ->
-                listOfNotNull(address.thoroughfare, address.subThoroughfare, address.locality ?: address.subAdminArea)
-                    .filter { it.isNotBlank() }.joinToString(" ")
-            }.orEmpty()
-    } catch (_: Exception) { "" }
+        if (Geocoder.isPresent()) {
+            @Suppress("DEPRECATION")
+            val native = Geocoder(context, Locale.forLanguageTag("el-GR")).getFromLocation(lat, lon, 1)
+                ?.firstOrNull()?.let { a -> label(a.thoroughfare, a.subThoroughfare, a.locality ?: a.subAdminArea) }.orEmpty()
+            if (native.isNotBlank()) return@withContext native
+        }
+    } catch (_: Exception) { }
+    fun getJson(url: String): JSONObject {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 10000
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "SeemsFunny-Android-Parking/1.0")
+        }
+        try {
+            check(connection.responseCode in 200..299) { "Reverse geocoding failed" }
+            return JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+        } finally { connection.disconnect() }
+    }
+    try {
+        val photon = getJson("https://photon.komoot.io/reverse?lat=$lat&lon=$lon&lang=el&limit=5")
+        val features = photon.optJSONArray("features") ?: org.json.JSONArray()
+        for (i in 0 until features.length()) {
+            val p = features.optJSONObject(i)?.optJSONObject("properties") ?: continue
+            val road = p.optString("street").ifBlank {
+                if (p.optString("osm_key") == "highway") p.optString("name") else ""
+            }
+            val result = label(road, p.optString("housenumber"), p.optString("city").ifBlank { p.optString("locality").ifBlank { p.optString("district") } })
+            if (result.isNotBlank()) return@withContext result
+        }
+    } catch (_: Exception) { }
+    try {
+        val nominatim = getJson("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=el&lat=$lat&lon=$lon")
+        val a = nominatim.optJSONObject("address") ?: JSONObject()
+        val road = listOf("road", "pedestrian", "residential", "living_street", "footway", "path")
+            .firstNotNullOfOrNull { key -> a.optString(key).takeIf { it.isNotBlank() } }.orEmpty()
+        return@withContext label(road, a.optString("house_number"), listOf("city", "town", "village", "municipality").firstNotNullOfOrNull { key -> a.optString(key).takeIf { it.isNotBlank() } })
+    } catch (_: Exception) { }
+    ""
 }
 
 private fun openParkingMap(context: Context, record: ParkingRecord) {
@@ -173,8 +215,8 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                 if (location == null) {
                     message = "Δεν βρέθηκε θέση. Η προηγούμενη αποθηκευμένη θέση παραμένει."
                 } else {
-                    val address = resolveParkingAddress(context, location.latitude, location.longitude)
-                    val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address)
+                    val address = resolveParkingAddress(context, location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE)
+                    val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address, true)
                     val updated = (listOf(record) + history).distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
                     writeParkingHistory(context, updated)
                     history.clear(); history.addAll(updated)
