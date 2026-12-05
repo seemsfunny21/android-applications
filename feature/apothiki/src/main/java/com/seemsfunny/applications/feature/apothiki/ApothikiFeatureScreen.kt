@@ -156,7 +156,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }
  }
  val historyDays=allHistoryDays.filter{it.first.startsWith(historyMonth)}.sortedByDescending{it.first}
- val todayDate=LocalDate.parse(today())
+ val todayDate=runCatching{LocalDate.parse(day)}.getOrDefault(LocalDate.parse(today()))
  val statsDays=allHistoryDays.filter{(date,_)->
   val d=runCatching{LocalDate.parse(date)}.getOrNull()?:return@filter false
   when(statsPeriod){
@@ -291,8 +291,6 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    if((existing.isNotEmpty()||isSkipped)&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
    OutlinedButton(onClick={skipTask()},enabled=!saving&&!loading&&canEdit,modifier=Modifier.fillMaxWidth()){Text("Δεν χρειάστηκε")}
   }}}
-  item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
-  item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
   }
   if(section=="history"){
    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -341,6 +339,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
     item{Text("Κάθε συμμετοχή μετρά μία φορά ανά καταχώριση.",color=muted,fontSize=10.sp)}
    }
   }
+  item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
+  item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
  }
  if(confirmSkip){
   AlertDialog(
