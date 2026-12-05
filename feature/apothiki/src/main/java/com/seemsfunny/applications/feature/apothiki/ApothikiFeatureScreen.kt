@@ -17,6 +17,7 @@ import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
 import com.seemsfunny.applications.feature.staff.WorkSnapshot
 import com.seemsfunny.applications.feature.staff.WorkStaff
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -59,6 +60,7 @@ private fun putawayNames(snapshot:JSONObject?):List<String>{
 }
 private const val LOCAL="seemsfunny.apothiki.native"
 private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
+private fun athensClock(timestamp:Long)=SimpleDateFormat("HH:mm",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date(timestamp))
 private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("EEE d MMM yyyy",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){v}
 private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));c.time=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();c.add(Calendar.DAY_OF_MONTH,n);return SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(c.time)}
 private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
@@ -101,6 +103,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  var message by remember{mutableStateOf("")}
  var confirmSkip by remember{mutableStateOf(false)}
  var refresh by remember{mutableIntStateOf(0)}
+ var clockTick by remember{mutableLongStateOf(System.currentTimeMillis())}
+ LaunchedEffect(day){while(true){clockTick=System.currentTimeMillis();delay(30_000)}}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
   loading=true
@@ -127,7 +131,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
  val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
  val minSelection=if(task.key=="creta")maxSelection else 1
- val taskAvailable=(if(task.area)routeOptions.isNotEmpty() else weekday in 1..5&&(task.key!="ioniki"||weekday==3)&&(task.key!="creta"||weekday<=4))
+ val routeStartAllowed=!task.area||day<today()||(day==today()&&athensClock(clockTick)>="09:00")
+ val taskAvailable=(if(task.area)routeOptions.isNotEmpty()&&routeStartAllowed else weekday in 1..5&&(task.key!="ioniki"||weekday==3)&&(task.key!="creta"||weekday<=4))
  val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
  val putawayDefault=if(task.key=="putaway"&&putawayKey.startsWith(PUTAWAY_PREFIX))fixedStaff(data,"Θωμάς",day)else null
  val canSave=selectedIds.size>=minSelection||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
@@ -241,7 +246,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else if(task.key=="putaway")"Ποιοι τακτοποίησαν: "+putawayKey.removePrefix(PUTAWAY_PREFIX) else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
-   if(!taskAvailable)Text(if(task.area)"Δεν υπάρχουν προγραμματισμένα δρομολόγια για αυτή την ημερομηνία." else if(weekday !in 1..5)"Οι εργασίες προσωπικού δεν προγραμματίζονται τα Σαββατοκύριακα." else if(task.key=="ioniki")"Η Ιονική προγραμματίζεται μόνο Τετάρτη." else "Η Creta Farm προγραμματίζεται μόνο Δευτέρα έως Πέμπτη.",color=muted,fontSize=11.sp)
+   if(!taskAvailable)Text(if(task.area&&day>today())"Η επιλεγμένη ημέρα δεν έχει έρθει ακόμη." else if(task.area&&day==today()&&athensClock(clockTick)<"09:00")"Η επιλογή δρομολογίων ανοίγει στις 09:00." else if(task.area)"Δεν υπάρχουν προγραμματισμένα δρομολόγια για αυτή την ημερομηνία." else if(weekday !in 1..5)"Οι εργασίες προσωπικού δεν προγραμματίζονται τα Σαββατοκύριακα." else if(task.key=="ioniki")"Η Ιονική προγραμματίζεται μόνο Τετάρτη." else "Η Creta Farm προγραμματίζεται μόνο Δευτέρα έως Πέμπτη.",color=muted,fontSize=11.sp)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+availablePeople.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
    people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit&&(person.id in selectedIds||person.id in availableIds),onCheckedChange={v->if(!v&&requiredFixed?.id==person.id)message="Σταθερό πόστο: "+person.name+"." else if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
