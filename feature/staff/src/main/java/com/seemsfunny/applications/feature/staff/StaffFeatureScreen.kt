@@ -84,7 +84,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
 
     LaunchedEffect(Unit) {
         loading = true
-        try { profiles = WorkDirectoryClient.loginProfiles() } catch (e: Exception) { error = e.message ?: "Αποτυχία φόρτωσης προφίλ." }
+        try { profiles = WorkDirectoryClient.loginProfiles(context) } catch (e: Exception) { error = e.message ?: "Αποτυχία φόρτωσης προφίλ." }
         loading = false
     }
 
@@ -101,7 +101,10 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
         }
         profiles.forEach { profile ->
             OutlinedButton(onClick = { selected = profile.nickname }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (selected == profile.nickname) "✓  " + profile.nickname else profile.nickname)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    WorkAvatar(WorkStaff(profile.nickname, profile.nickname, "other", true, profile.avatar))
+                    Text(if (selected == profile.nickname) "✓  " + profile.nickname else profile.nickname, color = Color.White)
+                }
             }
         }
         OutlinedTextField(
