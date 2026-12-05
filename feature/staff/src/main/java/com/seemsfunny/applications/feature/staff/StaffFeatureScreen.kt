@@ -32,11 +32,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import java.text.Normalizer
 
 private val workPanel = Color(0xFF102844)
 private val workAccent = Color(0xFF75B7FF)
 private val workMuted = Color(0xFFB8C7D9)
 private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
+
+private fun normalizeWorkSearch(value: String): String = Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "").lowercase().replace('ς', 'σ')
 
 @Composable
 fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
@@ -132,6 +136,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             Button(onClick = onBack) { Text("Επιστροφή") }
             Text("Προσωπικό", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
+            if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true)
             if (data.isAdmin) Button(onClick = {
                 editingId = null; editName = ""; editRole = "other"; editActive = true; editorOpen = true
@@ -142,7 +147,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             }
         }
         workRoles.forEach { (role, title) ->
-            val members = data.staff.filter { it.role == role && it.name.contains(search, ignoreCase = true) }
+            val members = data.staff.filter { it.active && it.role == role && normalizeWorkSearch(it.name).contains(normalizeWorkSearch(search)) }
             if (members.isNotEmpty()) {
                 item { Text(title + " · " + members.size, color = Color.White, style = MaterialTheme.typography.titleMedium) }
                 items(members, key = { it.id }) { person ->
@@ -156,6 +161,23 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
                                 editingId = person.id; editName = person.name; editRole = person.role; editActive = person.active; editorOpen = true
                             }) { Text("Επεξεργασία") }
                         }
+                    }
+                }
+            }
+        }
+        val inactiveMembers = data.staff.filter { !it.active && normalizeWorkSearch(it.name).contains(normalizeWorkSearch(search)) }
+        if (inactiveMembers.isNotEmpty()) {
+            item { Text("Ανενεργοί · " + inactiveMembers.size, color = Color.White, style = MaterialTheme.typography.titleMedium) }
+            items(inactiveMembers, key = { it.id }) { person ->
+                Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(person.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text("Ανενεργός", color = workMuted, fontSize = 11.sp)
+                        }
+                        if (data.isAdmin) TextButton(onClick = {
+                            editingId = person.id; editName = person.name; editRole = person.role; editActive = person.active; editorOpen = true
+                        }) { Text("Επεξεργασία") }
                     }
                 }
             }
