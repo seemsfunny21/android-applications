@@ -355,4 +355,10 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
   )
  }
 }
+private fun casinoCardText(value:Int):String {
+ if(value !in 1..52)return "🂠"
+ val ranks=listOf("A","2","3","4","5","6","7","8","9","10","J","Q","K")
+ val suits=listOf("♠","♥","♦","♣")
+ return ranks[(value-1)%13]+suits[(value-1)/13]
+}
 private fun optionKey(id:String)=id
