@@ -30,7 +30,10 @@ data class VoltesRide(
     val elevationGain: Int? = null,
     val movingMinutes: Int? = null,
     val routePoints: List<String> = emptyList(),
+    val routeType: String = "flat",
+    val routeTemplateId: String? = null,
     val attendees: List<String> = emptyList(),
+    val signups: List<String> = emptyList(),
     val temperature: Double? = null,
     val wind: Double? = null,
     val rain: Double? = null,
@@ -213,7 +216,12 @@ object VoltesRepository {
                 elevationGain = if (item.isNull("elevationGain")) null else item.optInt("elevationGain"),
                 movingMinutes = if (item.isNull("movingMinutes")) null else item.optInt("movingMinutes"),
                 routePoints = item.optJSONArray("routePoints")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                routeType = item.optString("routeType", "flat"),
+                routeTemplateId = item.optString("routeTemplateId").takeIf { it.isNotBlank() && it != "null" },
                 attendees = item.optJSONArray("attendees")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                signups = item.optJSONArray("signups")?.let { a ->
+                    (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name")?.takeIf(String::isNotBlank) }
+                } ?: emptyList(),
                 temperature = item.optJSONObject("weather")?.let { if (it.has("temperature")) it.optDouble("temperature") else null },
                 wind = item.optJSONObject("weather")?.let { if (it.has("wind")) it.optDouble("wind") else null },
                 rain = item.optJSONObject("weather")?.let { if (it.has("rain")) it.optDouble("rain") else null },
