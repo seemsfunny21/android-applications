@@ -40,6 +40,23 @@ private val tasks=listOf(
 private val routes=listOf("Α","Β","Γ","Δ")
 private val putawayDefaults=listOf("Ιονική","Ιονική παρακαταθήκη","Creta Farm","Βιοσαλ","Βικρε","Θύρα","Μέγα γύρος","Magma Carta")
 private const val PUTAWAY_PREFIX="@put:"
+private fun putawayNames(snapshot:JSONObject?):List<String>{
+ val names=linkedSetOf<String>().apply{addAll(putawayDefaults)}
+ val days=snapshot?.optJSONObject("days")?:return names.toList()
+ val dayKeys=days.keys()
+ while(dayKeys.hasNext()){
+  val record=days.optJSONObject(dayKeys.next())?:continue
+  listOf("entries","skipped").forEach{section->
+   val category=record.optJSONObject(section)?.optJSONObject("putaway")?:return@forEach
+   val keys=category.keys()
+   while(keys.hasNext()){
+    val key=keys.next()
+    if(key.startsWith(PUTAWAY_PREFIX))names.add(key.removePrefix(PUTAWAY_PREFIX))
+   }
+  }
+ }
+ return names.toList()
+}
 private const val LOCAL="seemsfunny.apothiki.native"
 private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
 private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("EEE d MMM yyyy",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){v}
@@ -205,8 +222,16 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
-  item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
-  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routeOptions.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
+  if(task.area){
+   item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routeOptions.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
+  }
+  if(task.key=="putaway"){
+   val putawayCategories=putawayNames(snapshot)
+   item{Text("Εργασία τακτοποίησης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+   items(putawayCategories.chunked(2)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{name->val key=PUTAWAY_PREFIX+name;if(putawayKey==key)Button(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}else OutlinedButton(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}};if(group.size==1)Spacer(Modifier.weight(1f))}}
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value=newPutawayTask,onValueChange={newPutawayTask=it.take(80)},label={Text("Νέα εργασία")},singleLine=true,modifier=Modifier.weight(1f));Button(onClick={val name=newPutawayTask.trim();if(name.isNotBlank())selectPutaway(PUTAWAY_PREFIX+name)},enabled=newPutawayTask.isNotBlank()){Text("+")}}}
+  }
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
