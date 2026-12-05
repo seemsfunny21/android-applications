@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seemsfunny.applications.feature.staff.WorkAvatar
 import com.seemsfunny.applications.feature.staff.WorkDirectoryClient
 import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
 import com.seemsfunny.applications.feature.staff.WorkLeave
@@ -94,7 +95,12 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
                     Text("Σήμερα σε άδεια", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     if (onLeave.isEmpty()) Text("Κανείς σε άδεια σήμερα.", color = leaveMuted)
                     onLeave.forEach { leave ->
-                        Text(staffById[leave.staffId]?.name ?: "Παλαιά εγγραφή", color = leaveAccent)
+                        val person = staffById[leave.staffId]
+                        if (person == null) Text("Παλαιά εγγραφή", color = leaveMuted)
+                        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            WorkAvatar(person)
+                            Text(person.name, color = leaveAccent)
+                        }
                     }
                 }
             }
