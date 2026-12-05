@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +41,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -122,6 +124,13 @@ private fun durationSeconds(seconds: Long?): String {
     return if (minutes / 60 > 0) "${minutes / 60}ώ ${minutes % 60}λ" else "${minutes}λ"
 }
 private fun csvField(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+private fun localDateTimeInput(iso: String?): String = try {
+    java.time.Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).toLocalDateTime()
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+} catch (_: Exception) { "" }
+private fun localDateTimeIso(value: String): String =
+    LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+        .atZone(ZoneId.of("Europe/Athens")).toInstant().toString()
 
 
 private fun postAction(action: String, payload: JSONObject) { apiRequest(action, payload) }
@@ -156,6 +165,12 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     var driverFilter by remember { mutableStateOf("") }
     var statsMonth by remember { mutableStateOf(YearMonth.from(today).toString()) }
     var statsRows by remember { mutableStateOf<List<HistoryRow>>(emptyList()) }
+    var editingRow by remember { mutableStateOf<HistoryRow?>(null) }
+    var editDriverId by remember { mutableStateOf("") }
+    var editDeparture by remember { mutableStateOf("") }
+    var editArrival by remember { mutableStateOf("") }
+    var editReason by remember { mutableStateOf("") }
+    var deleteDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val csvLauncher = rememberLauncherForActivityResult(
@@ -313,6 +328,21 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                         Text(routeName, color = Color.White)
                         Text("$driverName · ${row.serviceDate}", color = muted)
                         Text("${clock(row.departure)} → ${clock(row.arrival)} · ${duration(row.departure, row.arrival)}", color = accent)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(enabled = !working, onClick = {
+                                editingRow = row
+                                editDriverId = row.driverId
+                                editDeparture = localDateTimeInput(row.departure)
+                                editArrival = localDateTimeInput(row.arrival)
+                                editReason = ""
+                                deleteDialog = false
+                            }) { Text("Διόρθωση") }
+                            TextButton(enabled = !working, onClick = {
+                                editingRow = row
+                                editReason = ""
+                                deleteDialog = true
+                            }) { Text("Διαγραφή") }
+                        }
                     }
                 }
             }
@@ -340,6 +370,74 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+
+    val rowToEdit = editingRow
+    if (rowToEdit != null && !deleteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!working) editingRow = null },
+            title = { Text("Διόρθωση δρομολογίου") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Οδηγός", color = muted)
+                    current?.drivers?.forEach { driver ->
+                        FilterChip(
+                            selected = editDriverId == driver.id,
+                            onClick = { editDriverId = driver.id },
+                            label = { Text(driver.name) }
+                        )
+                    }
+                    OutlinedTextField(editDeparture, { editDeparture = it }, label = { Text("Αναχώρηση (YYYY-MM-DDTHH:MM)") }, singleLine = true)
+                    OutlinedTextField(editArrival, { editArrival = it }, label = { Text("Άφιξη (κενό = σε εξέλιξη)") }, singleLine = true)
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !working && editDriverId.isNotBlank() && editReason.trim().length >= 4 &&
+                        editDeparture.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}""")) &&
+                        (editArrival.isBlank() || editArrival.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"""))),
+                    onClick = {
+                        runCatching {
+                            val payload = JSONObject()
+                                .put("p_run", rowToEdit.id)
+                                .put("p_driver", editDriverId)
+                                .put("p_departure", localDateTimeIso(editDeparture))
+                                .put("p_arrival", if (editArrival.isBlank()) JSONObject.NULL else localDateTimeIso(editArrival))
+                                .put("p_reason", editReason.trim())
+                            pendingAction = "correct" to payload
+                            working = true
+                            editingRow = null
+                            reload++
+                        }.onFailure { error = it.message ?: "Μη έγκυρες ημερομηνίες." }
+                    }
+                ) { Text("Αποθήκευση") }
+            },
+            dismissButton = { TextButton(onClick = { editingRow = null }) { Text("Άκυρο") } }
+        )
+    }
+    if (rowToEdit != null && deleteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!working) { editingRow = null; deleteDialog = false } },
+            title = { Text("Διαγραφή καταχώρισης") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Η διαγραφή καταγράφεται στο ιστορικό αλλαγών.", color = muted)
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(enabled = !working && editReason.trim().length >= 4, onClick = {
+                    pendingAction = "remove" to JSONObject().put("p_run", rowToEdit.id).put("p_reason", editReason.trim())
+                    working = true
+                    editingRow = null
+                    deleteDialog = false
+                    reload++
+                }) { Text("Διαγραφή") }
+            },
+            dismissButton = { TextButton(onClick = { editingRow = null; deleteDialog = false }) { Text("Άκυρο") } }
+        )
     }
 
     LaunchedEffect(reload, tab) {
