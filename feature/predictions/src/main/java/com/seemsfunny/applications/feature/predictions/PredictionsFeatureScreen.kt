@@ -119,7 +119,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    }
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-   listOf("Γεγονότα","Δελτία","Κατάταξη").forEach{item->if(page==item)Button(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}else OutlinedButton(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}}
+   listOf("Γεγονότα","Δελτία","Κατάταξη","Τράπεζα").forEach{item->if(page==item)Button(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}else OutlinedButton(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}}
   }
   when(page){
    "Γεγονότα"->{
@@ -176,6 +176,43 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        Text(if(ticket.optBoolean("settled"))"Εκκαθαρίστηκε · επιστροφή "+money(ticket.optInt("paid")) else "Σε εκκρεμότητα",color=predMuted,fontSize=11.sp)
        Text(ticket.optString("created_at"),color=predMuted,fontSize=10.sp)
       }}
+     }
+    }
+   }
+   "Τράπεζα"->{
+    val bank=root.optJSONObject("bank")?:JSONObject()
+    val requests=bank.optJSONArray("requests")?:JSONArray()
+    val loans=bank.optJSONArray("loans")?:JSONArray()
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     item{
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Text("Τράπεζα εικονικών μαρκών",color=Color.White,fontWeight=FontWeight.Bold)
+        Text("Διαθέσιμες: "+money(bank.optInt("available",available))+" 🪙",color=predAccent)
+        Text("Δανείστηκες αυτή την εβδομάδα: "+money(bank.optInt("borrowed"))+" / 300",color=predMuted,fontSize=11.sp)
+        Text("Δάνεισες αυτή την εβδομάδα: "+money(bank.optInt("lent"))+" / 300",color=predMuted,fontSize=11.sp)
+        Text("Επόμενη πίστωση: "+predDateLabel(bank.optString("due_date"))+" · "+money(bank.optInt("weekly_credit",1000))+" 🪙",color=predMuted,fontSize=11.sp)
+       }
+      }
+     }
+     item{Text("Ανοιχτά αιτήματα: "+requests.length(),color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     items((0 until requests.length()).mapNotNull{requests.optJSONObject(it)},key={it.optString("id")}){request->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       Column(Modifier.fillMaxWidth().padding(10.dp)){
+        Text(request.optString("name"),color=Color.White,fontWeight=FontWeight.SemiBold)
+        Text(money(request.optInt("principal"))+" 🪙",color=predAccent)
+       }
+      }
+     }
+     item{Text("Τα δάνειά μου: "+loans.length(),color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     items((0 until loans.length()).mapNotNull{loans.optJSONObject(it)},key={it.optString("id")}){loan->
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       Column(Modifier.fillMaxWidth().padding(10.dp)){
+        Text(if(loan.optString("borrower")==player.optString("id"))"Δάνειο που έλαβες" else "Δάνειο που έδωσες",color=Color.White)
+        Text("Υπόλοιπο: "+money(loan.optInt("outstanding"))+" 🪙",color=predMuted)
+        Text("Κατάσταση: "+loan.optString("status"),color=predAccent)
+       }
+      }
      }
     }
    }
