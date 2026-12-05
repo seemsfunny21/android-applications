@@ -63,6 +63,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  var bankAmount by remember{mutableStateOf("100")}
  var bankPending by remember{mutableStateOf<JSONObject?>(null)}
  var bankPendingMessage by remember{mutableStateOf("")}
+ var rankingPeriod by remember{mutableStateOf("wealth")}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){state=null;return@LaunchedEffect}
   loading=true
@@ -188,48 +189,79 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     val bank=root.optJSONObject("bank")?:JSONObject()
     val requests=bank.optJSONArray("requests")?:JSONArray()
     val loans=bank.optJSONArray("loans")?:JSONArray()
+    val mine=(0 until requests.length()).mapNotNull{requests.optJSONObject(it)}.firstOrNull{it.optString("borrower")==player.optString("id")}
+    val otherRequests=(0 until requests.length()).mapNotNull{requests.optJSONObject(it)}.filter{it.optString("borrower")!=player.optString("id")}
+    val availableNow=bank.optInt("available",available)
+    val borrowed=bank.optInt("borrowed")
+    val lent=bank.optInt("lent")
+    val borrowMax=(300-borrowed).coerceAtLeast(0)
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item{
       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
        Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Τράπεζα εικονικών μαρκών",color=Color.White,fontWeight=FontWeight.Bold)
-        Text("Διαθέσιμες: "+money(bank.optInt("available",available))+" 🪙",color=predAccent)
-        Text("Δανείστηκες αυτή την εβδομάδα: "+money(bank.optInt("borrowed"))+" / 300",color=predMuted,fontSize=11.sp)
-        Text("Δάνεισες αυτή την εβδομάδα: "+money(bank.optInt("lent"))+" / 300",color=predMuted,fontSize=11.sp)
+        Text("Διαθέσιμες: "+money(availableNow)+" 🪙",color=predAccent)
+        Text("Δανείστηκες αυτή την εβδομάδα: "+money(borrowed)+" / 300",color=predMuted,fontSize=11.sp)
+        Text("Δάνεισες αυτή την εβδομάδα: "+money(lent)+" / 300",color=predMuted,fontSize=11.sp)
         Text("Επόμενη πίστωση: "+predDateLabel(bank.optString("due_date"))+" · "+money(bank.optInt("weekly_credit",1000))+" 🪙",color=predMuted,fontSize=11.sp)
-        OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(4)},label={Text("Ποσό δανείου (50–300)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        Button(onClick={
-         val amount=bankAmount.toIntOrNull()?:0
-         if(amount<50||amount>300-bank.optInt("borrowed")||!bank.optBoolean("borrow_available")) message="Μη έγκυρο ποσό ή εξαντλημένο εβδομαδιαίο όριο."
-         else transact("bank",JSONObject().put("operation","request").put("amount",amount),"Το αίτημα δανείου δημοσιεύθηκε.")
-        },enabled=!busy&&bank.optBoolean("borrow_available")&&300-bank.optInt("borrowed")>=50,modifier=Modifier.fillMaxWidth()){Text("Δημιουργία αιτήματος")}
        }
       }
      }
-     item{Text("Ανοιχτά αιτήματα: "+requests.length(),color=Color.White,style=MaterialTheme.typography.titleMedium)}
-     items((0 until requests.length()).mapNotNull{requests.optJSONObject(it)},key={it.optString("id")}){request->
+     item{
+      Text("Ζήτησε δάνειο",color=Color.White,style=MaterialTheme.typography.titleMedium)
+      if(mine!=null){
+       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+         Text(money(mine.optInt("principal"))+" 🪙 · Αναμονή αποδοχής",color=Color.White,fontWeight=FontWeight.Bold)
+         Button(onClick={bankPending=JSONObject().put("operation","cancel").put("id",mine.optString("id"));bankPendingMessage="Να ακυρωθεί το αίτημα δανείου;"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Ακύρωση αιτήματος")}
+        }
+       }
+      }else if(bank.optBoolean("borrow_available")&&borrowMax>=50){
+       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+         OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(3)},label={Text("Ποσό 50–"+borrowMax+" μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         Button(onClick={
+          val amount=bankAmount.toIntOrNull()?:0
+          if(amount<50||amount>borrowMax)message="Μη έγκυρο ποσό."
+          else transact("bank",JSONObject().put("operation","request").put("amount",amount),"Το αίτημα δημοσιεύθηκε.")
+         },enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Δημιουργία αιτήματος")}
+        }
+       }
+      }else Text("Δάνειο διαθέσιμο όταν πληρούνται οι προϋποθέσεις και υπάρχει εβδομαδιαίο όριο.",color=predMuted,fontSize=11.sp)
+     }
+     item{Text("Αιτήματα παικτών",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     if(otherRequests.isEmpty())item{Text("Δεν υπάρχουν ανοιχτά αιτήματα.",color=predMuted)}
+     items(otherRequests,key={it.optString("id")}){request->
       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
-       Column(Modifier.fillMaxWidth().padding(10.dp)){
+       Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text(request.optString("name"),color=Color.White,fontWeight=FontWeight.SemiBold)
         Text(money(request.optInt("principal"))+" 🪙",color=predAccent)
-        Button(onClick={bankPending=JSONObject().put("operation","accept").put("id",request.optString("id"));bankPendingMessage="Να δανείσεις "+money(request.optInt("principal"))+" μάρκες στον/στην "+request.optString("name")+";"},enabled=!busy&&bank.optInt("lend_available",bank.optInt("available",available))>=request.optInt("principal")&&bank.optInt("lent")+request.optInt("principal")<=300,modifier=Modifier.fillMaxWidth()){Text("Δάνεισε μάρκες")}
+        Button(onClick={bankPending=JSONObject().put("operation","accept").put("id",request.optString("id"));bankPendingMessage="Να δανείσεις "+money(request.optInt("principal"))+" μάρκες στον/στην "+request.optString("name")+";"},enabled=!busy&&bank.optInt("lend_available",availableNow)>=request.optInt("principal")&&lent+request.optInt("principal")<=300,modifier=Modifier.fillMaxWidth()){Text("Δάνεισε μάρκες")}
        }
       }
      }
-     item{Text("Τα δάνειά μου: "+loans.length(),color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     item{Text("Τα δάνειά μου",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     if(loans.length()==0)item{Text("Δεν υπάρχουν δάνεια.",color=predMuted)}
      items((0 until loans.length()).mapNotNull{loans.optJSONObject(it)},key={it.optString("id")}){loan->
+      val isBorrower=loan.optString("borrower")==player.optString("id")
+      val outstanding=loan.optInt("outstanding")
+      val interest=(outstanding+9)/10
       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
-       Column(Modifier.fillMaxWidth().padding(10.dp)){
-        Text(if(loan.optString("borrower")==player.optString("id"))"Δάνειο που έλαβες" else "Δάνειο που έδωσες",color=Color.White)
-        Text("Υπόλοιπο: "+money(loan.optInt("outstanding"))+" 🪙",color=predMuted)
-        Text("Κατάσταση: "+loan.optString("status"),color=predAccent)
-        if(loan.optString("status")=="active"&&loan.optString("borrower")==player.optString("id")&&bank.optInt("available",available)>0){
-         val repay=minOf(loan.optInt("outstanding"),bank.optInt("available",available))
-         Button(onClick={bankPending=JSONObject().put("operation","repay").put("id",loan.optString("id")).put("amount",repay);bankPendingMessage="Να εξοφληθούν "+money(repay)+" μάρκες χωρίς τόκο;"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Εξόφληση χωρίς τόκο · "+money(repay))}
+       Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Text(if(isBorrower)"Οφείλεις στον/στην "+loan.optString("lender_name") else "Δάνεισες στον/στην "+loan.optString("borrower_name"),color=Color.White,fontWeight=FontWeight.SemiBold)
+        if(loan.optString("status")=="paid")Text("Εξοφλήθηκε · τόκος "+money(loan.optInt("interest_paid"))+" 🪙",color=predAccent)
+        else{
+         Text("Υπόλοιπο: "+money(outstanding)+" 🪙",color=predAccent)
+         Text("Λήξη: "+predDateLabel(loan.optString("due_date"))+" · "+money(outstanding+interest)+" μάρκες αν δεν εξοφληθεί",color=predMuted,fontSize=11.sp)
+         if(isBorrower&&availableNow>0){
+          val repay=minOf(outstanding,availableNow)
+          Button(onClick={bankPending=JSONObject().put("operation","repay").put("id",loan.optString("id")).put("amount",repay);bankPendingMessage="Να εξοφληθούν "+money(repay)+" μάρκες χωρίς τόκο;"},enabled=!busy&&repay>=1,modifier=Modifier.fillMaxWidth()){Text("Εξόφληση χωρίς τόκο · "+money(repay))}
+         }
         }
        }
       }
      }
+     item{Text("Εξόφληση πριν από τη λήξη: χωρίς τόκο. Στη λήξη επιβάλλεται τόκος 10% με στρογγυλοποίηση προς τα πάνω ανά δάνειο. Μόνο ο τόκος μετρά στην κατάταξη.",color=predMuted,fontSize=10.sp)}
     }
    }
    "Καζίνο"->{
@@ -331,13 +363,32 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    }
    else->{
     val players=root.optJSONArray("players")?:JSONArray()
-    val ranking=(0 until players.length()).mapNotNull{players.optJSONObject(it)}.sortedByDescending{it.optInt("chips")}
+    val stats=game.optJSONArray("stats")?:JSONArray()
+    val statById=(0 until stats.length()).mapNotNull{stats.optJSONObject(it)}.associateBy{it.optString("id")}
+    val score:(JSONObject)->Int={p->
+     val stat=statById[p.optString("id")]?:JSONObject()
+     when(rankingPeriod){"net"->stat.optInt("net");"season_net"->stat.optInt("season_net");"weekly_net"->stat.optInt("weekly_net");"monthly_net"->stat.optInt("monthly_net");else->p.optInt("chips")}
+    }
+    val ranking=(0 until players.length()).mapNotNull{players.optJSONObject(it)}.sortedWith(compareByDescending<JSONObject>{score(it)}.thenBy{it.optString("nickname")})
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
      item{Text("Κατάταξη",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+     item{
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+       listOf("wealth" to "Περιουσία","net" to "Κέρδη","season_net" to "Σεζόν","weekly_net" to "Εβδομάδα","monthly_net" to "Μήνας").forEach{(key,label)->
+        if(rankingPeriod==key)Button(onClick={rankingPeriod=key},modifier=Modifier.weight(1f)){Text(label,fontSize=9.sp)}
+        else OutlinedButton(onClick={rankingPeriod=key},modifier=Modifier.weight(1f)){Text(label,fontSize=9.sp)}
+       }
+      }
+     }
      items(ranking,key={it.optString("id")}){p->
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(p.optString("nickname"),color=Color.White);Text(money(p.optInt("chips"))+" 🪙",color=predAccent)}}
+      val value=score(p)
+      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+       Column{Text(p.optString("nickname"),color=Color.White,fontWeight=FontWeight.SemiBold);Text(if(rankingPeriod=="wealth")"Υπόλοιπο" else "Καθαρό αποτέλεσμα",color=predMuted,fontSize=10.sp)}
+       Text((if(value>0&&rankingPeriod!="wealth")"+" else "")+money(value)+" 🪙",color=if(value>=0)predAccent else Color(0xFFFF8585),fontWeight=FontWeight.Bold)
+      }}
      }
     }
+   }
    }
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
