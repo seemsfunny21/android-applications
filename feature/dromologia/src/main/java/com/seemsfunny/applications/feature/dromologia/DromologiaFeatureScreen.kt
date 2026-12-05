@@ -125,6 +125,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
     var pendingAction by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+    var combo2Expanded by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -163,12 +164,27 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
         val current = state
         if (current != null && tab == "today") {
             val busyDrivers = current.today.filter { it.arrival == null }.map { it.driverId }.toSet()
+            val isWorkday = runCatching { LocalDate.parse(current.todayDate).dayOfWeek.value in 1..5 }.getOrDefault(true)
+            val visibleRoutes = current.routes.filter { route ->
+                when (route.code) {
+                    "BG" -> current.todayDate < "2026-11-30"
+                    "B", "G" -> current.todayDate >= "2026-11-30"
+                    "COMBO2" -> current.today.any { it.routeCode == route.code } || combo2Expanded
+                    else -> true
+                }
+            }
+            if (!isWorkday) item { Text("Σαββατοκύριακο — δεν υπάρχουν προγραμματισμένες αναχωρήσεις.", color = muted) }
+            if (current.routes.any { it.code == "COMBO2" } && current.today.none { it.routeCode == "COMBO2" } && !combo2Expanded && isWorkday) {
+                item {
+                    Button(onClick = { combo2Expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Προσθήκη 2ου Combo") }
+                }
+            }
             item {
                 val complete = current.today.count { it.arrival != null }
                 val open = current.today.size - complete
                 Text("${current.todayDate} · $open στον δρόμο · $complete ολοκληρώθηκαν", color = muted)
             }
-            items(current.routes, key = { it.code }) { route ->
+            items(visibleRoutes, key = { it.code }) { route ->
                 val run = current.today.firstOrNull { it.routeCode == route.code }
                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,7 +193,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                             Text("Αναμονή αναχώρησης", color = muted)
                             current.drivers.filter { it.active }.forEach { driver ->
                                 Button(
-                                    enabled = !working && driver.id !in busyDrivers,
+                                    enabled = !working && isWorkday && driver.id !in busyDrivers,
                                     onClick = {
                                         working = true
                                         message = ""
