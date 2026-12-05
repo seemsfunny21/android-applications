@@ -59,6 +59,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var currentPassword by remember { mutableStateOf("") }
     var profileNewPassword by remember { mutableStateOf("") }
     var profileConfirmPassword by remember { mutableStateOf("") }
+    var adminPin by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         state = withContext(Dispatchers.IO) { VoltesRepository.loadState(context) }
@@ -138,7 +139,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "profile" to "Προφίλ").forEach { (key, label) ->
+                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "members" to "Μέλη", "bikes" to "Ποδήλατο", "service" to "Service", "maintenance" to "Έλεγχοι", "profile" to "Προφίλ", "admin" to "Admin").forEach { (key, label) ->
                         Button(
                             onClick = { tab = key },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
@@ -157,6 +158,85 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 }
 
                 when (tab) {
+                    "admin" -> {
+                        if (!state.isAdmin) {
+                            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Text("Διαχείριση Admin", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                            Text("Η πρόσβαση προστατεύεται από το PIN διαχειριστή της Ποδηλασίας.", color = muted, fontSize = 12.sp)
+                                            VoltesField("PIN Admin", adminPin, { adminPin = it }, true)
+                                            Button(enabled = !loading && adminPin.matches(Regex("^\\d{4}$")), onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        withContext(Dispatchers.IO) { VoltesRepository.loginAdmin(context, adminPin) }
+                                                        adminPin = ""
+                                                        refresh()
+                                                        message = "Η σύνδεση Admin ολοκληρώθηκε."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η σύνδεση Admin απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF07140A))) {
+                                                Text("Σύνδεση Admin")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("Πίνακας διαχείρισης", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                            Text("Ενεργή ασφαλής συνεδρία Admin", color = accent, fontSize = 12.sp)
+                                            Text("Καταχωρισμένοι ποδηλάτες: ${state.adminRiders.size}", color = muted)
+                                            Text("Αποθηκευμένες διαδρομές: ${state.routeTemplates.size}", color = muted)
+                                            OutlinedButton(enabled = !loading, onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        withContext(Dispatchers.IO) { VoltesRepository.logoutAdmin(context) }
+                                                        refresh()
+                                                        message = "Αποσυνδέθηκες από τον Admin."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η αποσύνδεση απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }) { Text("Αποσύνδεση Admin") }
+                                        }
+                                    }
+                                }
+                                item { Text("Ποδηλάτες", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                                if (state.adminRiders.isEmpty()) item { EmptyCard("Δεν υπάρχουν καταχωρισμένοι ποδηλάτες.") }
+                                items(state.adminRiders, key = { "admin-rider-${it.id}" }) { rider ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            VoltesAvatar(rider.avatarDataUrl, rider.name, 38)
+                                            Column {
+                                                Text(rider.name, color = white, fontWeight = FontWeight.SemiBold)
+                                                Text(if (rider.isMember) "Μέλος ομάδας" else "Επισκέπτης", color = muted, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                                item { Text("Αποθηκευμένες διαδρομές", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                                if (state.routeTemplates.isEmpty()) item { EmptyCard("Δεν υπάρχουν αποθηκευμένες διαδρομές.") }
+                                items(state.routeTemplates, key = { "admin-route-${it.id}" }) { route ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(route.name, color = white, fontWeight = FontWeight.SemiBold)
+                                            Text(route.points.joinToString(" → "), color = muted, fontSize = 12.sp)
+                                            Text("${route.estimateKm?.let { "%.1f km".format(it) } ?: "Χωρίς εκτίμηση"} · ${when (route.routeType) { "mountain" -> "Ορεινή"; "mixed" -> "Μικτή"; else -> "Επίπεδη" }}", color = accent, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "profile" -> {
                         if (member != null) {
                             LazyColumn(
