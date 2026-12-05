@@ -20,10 +20,11 @@ private const val WORK_AUTH = "https://zrbmsziipzabnniqcpav.supabase.co/function
 private const val WORK_API = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/work-directory"
 private const val WORK_PREFS = "seemsfunny.work-directory"
 private const val WORK_TOKEN = "session-token"
+private const val WORK_LOGIN_PHOTOS = "login-photos"
 private const val WORK_KEY_ALIAS = "seemsfunny.work-directory.session.v1"
 private const val ENCRYPTED_PREFIX = "enc:v1:"
 
-data class WorkProfile(val nickname: String)
+data class WorkProfile(val nickname: String, val avatar: String = "")
 data class WorkStaff(val id: String, val name: String, val role: String, val active: Boolean, val avatar: String = "")
 data class WorkLeave(val id: String, val staffId: String, val startDate: String, val endDate: String, val daysCount: Int)
 data class WorkSnapshot(val staff: List<WorkStaff>, val leaves: List<WorkLeave>, val serverDate: String, val isAdmin: Boolean, val syncPending: Boolean = false)
@@ -128,12 +129,16 @@ object WorkDirectoryClient {
             } finally { connection.disconnect() }
         }
 
-    suspend fun loginProfiles(): List<WorkProfile> {
+    suspend fun loginProfiles(context: Context): List<WorkProfile> {
         val response = post(WORK_AUTH, "login_profiles")
+        val cached = runCatching {
+            val raw = context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).getString(WORK_LOGIN_PHOTOS, "{}").orEmpty()
+            JSONObject(raw)
+        }.getOrDefault(JSONObject())
         val array = response.optJSONArray("profiles") ?: JSONArray()
         return (0 until array.length()).mapNotNull { i ->
             val nickname = array.optJSONObject(i)?.optString("nickname").orEmpty()
-            nickname.takeIf { it.isNotBlank() }?.let(::WorkProfile)
+            nickname.takeIf { it.isNotBlank() }?.let { WorkProfile(it, cached.optString(it)) }
         }
     }
 
@@ -175,12 +180,25 @@ object WorkDirectoryClient {
         val photoMap = runCatching {
             val photoResponse = post(WORK_AUTH, "work_photos", session = current)
             val photoArray = photoResponse.optJSONArray("photos") ?: JSONArray()
-            (0 until photoArray.length()).mapNotNull { i ->
+            val photos = (0 until photoArray.length()).mapNotNull { i ->
                 val item = photoArray.optJSONObject(i) ?: return@mapNotNull null
                 val id = item.optString("staff_id")
                 val avatar = item.optString("avatar")
-                if (id.isBlank() || !avatar.startsWith("data:image/")) null else id to avatar
+                if (id.isBlank() || !avatar.startsWith("data:image/") || avatar.length > 100_000) null else id to avatar
             }.toMap()
+            val loginIndex = photoResponse.optJSONArray("login_index") ?: JSONArray()
+            val loginPhotos = JSONObject()
+            for (i in 0 until loginIndex.length()) {
+                val item = loginIndex.optJSONObject(i) ?: continue
+                val nickname = item.optString("nickname")
+                val avatar = photos[item.optString("staff_id")]
+                if (nickname.isNotBlank() && avatar != null) loginPhotos.put(nickname, avatar)
+            }
+            if (loginPhotos.length() > 0) {
+                context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(WORK_LOGIN_PHOTOS, loginPhotos.toString()).apply()
+            }
+            photos
         }.getOrDefault(emptyMap())
         val staffWithPhotos = staff.map { person -> person.copy(avatar = photoMap[person.id].orEmpty()) }
         return WorkSnapshot(staffWithPhotos, leaves, response.optString("serverDate"), response.optBoolean("is_admin"), response.optBoolean("sync_pending"))
