@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
+  refreshFcmRegistration()
   checkForUpdate()
   setContent {
    MaterialTheme {
@@ -87,6 +89,19 @@ class MainActivity : ComponentActivity() {
   val uri = intent?.data ?: return null
   if (uri.scheme != "seemsfunnyactivity" || uri.host != "connect") return null
   return uri.getQueryParameter("code")?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
+ }
+
+ private fun refreshFcmRegistration() {
+  try {
+   FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+    if (token.isNotBlank()) worker.execute {
+     runCatching { NativePushClient.register(applicationContext, token) }
+      .onFailure { android.util.Log.w("SeemsFunnyPush", "FCM registration will retry later", it) }
+    }
+   }
+  } catch (e: Exception) {
+   android.util.Log.i("SeemsFunnyPush", "Firebase is not configured on this build yet")
+  }
  }
 
  private fun checkForUpdate() {
