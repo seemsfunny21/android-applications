@@ -251,6 +251,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }}}
   item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
   item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
+ }
  if(confirmSkip){
   AlertDialog(
    onDismissRequest={confirmSkip=false},
@@ -259,7 +260,5 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    confirmButton={Button(onClick={skipTask(true)}){Text("Επιβεβαίωση")}},
    dismissButton={TextButton(onClick={confirmSkip=false}){Text("Άκυρο")}}
   )
- }
-
  }
 }
