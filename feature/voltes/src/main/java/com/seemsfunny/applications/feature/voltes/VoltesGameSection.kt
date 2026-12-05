@@ -47,6 +47,8 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     var messageText by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var giftVisible by remember { mutableStateOf(false) }
+    var groupMode by remember { mutableStateOf(false) }
+    val selectedParticipants = remember { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Φόρτωση παιχνιδιού…") }
 
@@ -187,11 +189,45 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                         Text("Νέα δραστηριότητα", color = gameWhite, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text(if (sport == "gym") "Λεπτά" else "Χιλιόμετρα") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                         OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία (YYYY-MM-DD)") }, singleLine = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Ομαδική δραστηριότητα", color = gameWhite)
+                            Switch(checked = groupMode, onCheckedChange = { groupMode = it; selectedParticipants.clear() })
+                        }
+                        if (groupMode) {
+                            val people = current.optJSONArray("members") ?: JSONArray()
+                            Text("Επίλεξε τα μέλη που συμμετείχαν μαζί σου:", color = gameMuted, fontSize = 12.sp)
+                            for (i in 0 until people.length()) {
+                                val p = people.optJSONObject(i) ?: continue
+                                if (p.optString("name") == member.name) continue
+                                val id = p.optString("id")
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(p.optString("name"), color = gameWhite)
+                                    Checkbox(checked = selectedParticipants.contains(id), onCheckedChange = { checked ->
+                                        if (checked && id.isNotBlank() && !selectedParticipants.contains(id)) selectedParticipants.add(id)
+                                        else selectedParticipants.remove(id)
+                                    })
+                                }
+                            }
+                        }
                         Text("Η καταχώριση χρειάζεται έγκριση Admin. Ισχύει ημερήσιο όριο ανά άθλημα.", color = gameMuted, fontSize = 11.sp)
-                        Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && runCatching { java.time.LocalDate.parse(day) }.isSuccess, onClick = {
-                            act("activity", JSONObject().put("requestId", UUID.randomUUID().toString()).put("sport", sport).put("amount", amount.toDouble()).put("day", day), "Η δραστηριότητα καταχωρίστηκε για έγκριση.")
-                            amount = ""
-                        }) { Text("Καταχώριση") }
+                        Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && (!groupMode || selectedParticipants.isNotEmpty()) && runCatching { java.time.LocalDate.parse(day) }.isSuccess, onClick = {
+                            val fields = JSONObject().put("requestId", UUID.randomUUID().toString()).put("sport", sport).put("amount", amount.toDouble()).put("day", day)
+                            if (groupMode) fields.put("participants", JSONArray(selectedParticipants.toList()))
+                            act(if (groupMode) "group_activity" else "activity", fields, if (groupMode) "Η ομαδική δραστηριότητα στάλθηκε για επιβεβαίωση." else "Η δραστηριότητα καταχωρίστηκε για έγκριση.")
+                            amount = ""; selectedParticipants.clear(); groupMode = false
+                        }) { Text(if (groupMode) "Υποβολή ομαδικής δραστηριότητας" else "Καταχώριση") }
+                    }
+                }
+                val groups = current.optJSONArray("groups") ?: JSONArray()
+                for (i in 0 until groups.length()) {
+                    val g = groups.optJSONObject(i) ?: continue
+                    if (g.optString("my_status") == "invited") GameCard {
+                        Text("Πρόσκληση ομαδικής δραστηριότητας", color = gameWhite, fontWeight = FontWeight.Bold)
+                        Text(g.optString("organizer") + " · " + g.optString("sport") + " · " + g.optString("day") + " · " + g.optString("amount"), color = gameMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = !busy, onClick = { act("confirm_group", JSONObject().put("target", g.optString("id")), "Η συμμετοχή επιβεβαιώθηκε.") }) { Text("Αποδοχή") }
+                            TextButton(enabled = !busy, onClick = { act("decline_group", JSONObject().put("target", g.optString("id")), "Η πρόσκληση απορρίφθηκε.") }) { Text("Άρνηση", color = Color(0xFFFF7777)) }
+                        }
                     }
                 }
                 GameCard {
