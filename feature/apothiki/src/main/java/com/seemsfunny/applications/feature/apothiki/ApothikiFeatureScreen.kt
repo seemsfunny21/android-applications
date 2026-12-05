@@ -66,7 +66,7 @@ private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set
 private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
 private fun normalizedStaffName(value:String)=Normalizer.normalize(value,Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"),"").lowercase(Locale.ROOT).replace('ς','σ')
 private fun fixedStaff(data:WorkSnapshot?,firstName:String,day:String):WorkStaff?=
- staffAvailable(data,day).firstOrNull{normalizedStaffName(it.name).substringBefore(' ')==normalizedStaffName(firstName)}
+ staffAvailable(data,day).filter{normalizedStaffName(it.name).substringBefore(' ')==normalizedStaffName(firstName)}.singleOrNull()
 private fun plannedRoutes(snapshot:JSONObject?,day:String):List<String>{
  if(snapshot==null)return emptyList()
  val record=snapshot.optJSONObject("days")?.optJSONObject(day)
