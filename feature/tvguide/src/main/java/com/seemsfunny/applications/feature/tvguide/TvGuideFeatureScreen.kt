@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -243,7 +244,7 @@ private suspend fun fetchTvSchedule(context: Context): Pair<TvSchedule?, String>
     for (source in EPG_SOURCES) {
         try {
             val parsed = parseXmlTv(httpText(source, 15000), source)
-            val now = System.currentTimeMillis()
+            val now = clockNow
             val active = parsed.rows.filter { it.start <= now && now < it.stop }.map { it.channel }.distinct().size
             if (active >= 4) {
                 writeTvCache(context, parsed)
@@ -273,6 +274,16 @@ private suspend fun fetchTvMovies(): Map<String, TvMovie> = withContext(Dispatch
     } catch (_: Exception) { emptyMap() }
 }
 
+private fun isExplicitTvMovie(program: TvProgram): Boolean =
+    program.categories.any { Regex("ταινία|ταινίες|κινηματογρ|\\bmovies?\\b|\\bfilms?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } ||
+        Regex("\\b(?:Ελληνική|Ξένη)\\s+Ταινία", RegexOption.IGNORE_CASE).containsMatchIn(program.title) ||
+        Regex("ταινία\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(program.title)
+
+private fun isTvMovieCandidate(program: TvProgram): Boolean =
+    isExplicitTvMovie(program) ||
+        ((program.stop - program.start) >= 75 * 60_000L &&
+            Regex("\\([A-Za-z][^()]+\\)\\s*$").containsMatchIn(cleanTvTitle(program.title)))
+
 private fun isTvMovie(program: TvProgram): Boolean =
     program.categories.any { it.contains("ταιν", true) || it.contains("movie", true) || it.contains("film", true) } ||
         Regex("(?:Ελληνική|Ξένη)\\s+Ταινία", RegexOption.IGNORE_CASE).containsMatchIn(program.title) ||
@@ -292,6 +303,25 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
     var refreshKey by remember { mutableStateOf(0) }
     var selectedDate by remember { mutableStateOf(tvDateKey(System.currentTimeMillis())) }
     var expandedChannels by remember { mutableStateOf(setOf<String>()) }
+    var clockNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    var lastAutomaticRefresh by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val previousDay = tvDateKey(clockNow)
+            clockNow = System.currentTimeMillis()
+            val currentDay = tvDateKey(clockNow)
+            if (selectedDate == previousDay && currentDay != previousDay) {
+                selectedDate = currentDay
+                expandedChannels = emptySet()
+            }
+            if (clockNow - lastAutomaticRefresh >= 15 * 60_000L) {
+                lastAutomaticRefresh = clockNow
+                refreshKey++
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         val cached = readTvCache(context)
@@ -320,7 +350,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
     val today = selectedDate == tvDateKey(now)
     val dayRows = schedule?.rows.orEmpty().filter { tvDateKey(it.start) == selectedDate || tvDateKey(it.stop - 1) == selectedDate }
     val channelIds = dayRows.map { it.channel }.distinct().sortedBy { schedule?.channels?.get(it).orEmpty() }
-    val filmRows = dayRows.filter(::isTvMovie).sortedByDescending { movies[it.title + "|" + it.year]?.rating ?: 0.0 }
+    val filmRows = dayRows.filter(::isTvMovieCandidate).sortedByDescending { movies[it.title + "|" + it.year]?.rating ?: 0.0 }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp),
@@ -403,6 +433,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
                 val meta = movies[program.title + "|" + program.year]
                 Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (!isExplicitTvMovie(program)) Text("Πιθανή ταινία", color = tvMuted, fontSize = 10.sp)
                         Text(cleanTvTitle(program.title), color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Text("${schedule?.channels?.get(program.channel) ?: program.channel} · ${tvClock(program.start)}–${tvClock(program.stop)}", color = tvMuted, fontSize = 11.sp)
                         if (meta != null) {
