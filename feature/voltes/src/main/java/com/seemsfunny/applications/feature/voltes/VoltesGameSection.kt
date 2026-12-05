@@ -313,10 +313,6 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                     }) { Text("Επιβεβαίωση") } }, dismissButton = { TextButton(onClick = { confirmSeason = false }) { Text("Άκυρο") } })
                 }
             }
-            "activity" -> {                    }
-                    }
-                }
-            }
             "activity" -> {
                 val sports = listOf("bike" to "🚴 Ποδηλασία", "run" to "🏃 Τρέξιμο", "walk" to "🚶 Περπάτημα", "gym" to "🏋️ Γυμναστήριο", "steps" to "👣 Βήματα")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
