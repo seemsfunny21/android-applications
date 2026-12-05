@@ -265,6 +265,26 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                             Button(onClick = { navigateToParking(context, current) }) { Text("Πλοήγηση") }
                             OutlinedButton(onClick = { openParkingStreetView(context, current) }) { Text("Street View") }
                         }
+                        if (current.address.isBlank() && current.addressLookedUp) {
+                            OutlinedButton(
+                                enabled = !capturing,
+                                onClick = {
+                                    scope.launch {
+                                        capturing = true
+                                        message = "Νέα αναζήτηση οδού…"
+                                        val address = resolveParkingAddress(context, current.lat, current.lon, current.accuracy)
+                                        val updated = history.map { record ->
+                                            if (record.same(current)) record.copy(address = address, addressLookedUp = true) else record
+                                        }
+                                        writeParkingHistory(context, updated)
+                                        history.clear()
+                                        history.addAll(updated)
+                                        message = if (address.isBlank()) "Δεν βρέθηκε οδός. Μπορείς να δοκιμάσεις ξανά." else "✓ Η διεύθυνση ενημερώθηκε."
+                                        capturing = false
+                                    }
+                                }
+                            ) { Text("↻ Επανάληψη αναζήτησης οδού") }
+                        }
                     } else {
                         Text("Πάτησε «Αποθήκευση θέσης» όταν σταθμεύσεις.", color = parkingMuted)
                     }
