@@ -259,6 +259,12 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  }
  LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   if(section=="picking")Button(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
+   if(section=="history")Button(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}else OutlinedButton(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}
+   if(data.isAdmin){if(section=="stats")Button(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}else OutlinedButton(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}}
+  }}
+  if(section=="picking"){
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
   if(task.area){
    item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
