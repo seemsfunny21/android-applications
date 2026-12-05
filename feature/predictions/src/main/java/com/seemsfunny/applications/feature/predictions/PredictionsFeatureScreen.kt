@@ -58,6 +58,9 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  var page by remember{mutableStateOf("Γεγονότα")}
  var picks by remember{mutableStateOf(mapOf<String,String>())}
  var stakeText by remember{mutableStateOf("10")}
+ var bankAmount by remember{mutableStateOf("100")}
+ var bankPending by remember{mutableStateOf<JSONObject?>(null)}
+ var bankPendingMessage by remember{mutableStateOf("")}
  LaunchedEffect(refresh){
   if(!WorkDirectoryClient.hasSession(context)){state=null;return@LaunchedEffect}
   loading=true
@@ -192,6 +195,12 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
         Text("Δανείστηκες αυτή την εβδομάδα: "+money(bank.optInt("borrowed"))+" / 300",color=predMuted,fontSize=11.sp)
         Text("Δάνεισες αυτή την εβδομάδα: "+money(bank.optInt("lent"))+" / 300",color=predMuted,fontSize=11.sp)
         Text("Επόμενη πίστωση: "+predDateLabel(bank.optString("due_date"))+" · "+money(bank.optInt("weekly_credit",1000))+" 🪙",color=predMuted,fontSize=11.sp)
+        OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(4)},label={Text("Ποσό δανείου (50–300)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Button(onClick={
+         val amount=bankAmount.toIntOrNull()?:0
+         if(amount<50||amount>300-bank.optInt("borrowed")||!bank.optBoolean("borrow_available")) message="Μη έγκυρο ποσό ή εξαντλημένο εβδομαδιαίο όριο."
+         else transact("bank",JSONObject().put("operation","request").put("amount",amount),"Το αίτημα δανείου δημοσιεύθηκε.")
+        },enabled=!busy&&bank.optBoolean("borrow_available")&&300-bank.optInt("borrowed")>=50,modifier=Modifier.fillMaxWidth()){Text("Δημιουργία αιτήματος")}
        }
       }
      }
@@ -201,6 +210,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        Column(Modifier.fillMaxWidth().padding(10.dp)){
         Text(request.optString("name"),color=Color.White,fontWeight=FontWeight.SemiBold)
         Text(money(request.optInt("principal"))+" 🪙",color=predAccent)
+        Button(onClick={bankPending=JSONObject().put("operation","accept").put("id",request.optString("id"));bankPendingMessage="Να δανείσεις "+money(request.optInt("principal"))+" μάρκες στον/στην "+request.optString("name")+";"},enabled=!busy&&bank.optInt("lend_available",bank.optInt("available",available))>=request.optInt("principal")&&bank.optInt("lent")+request.optInt("principal")<=300,modifier=Modifier.fillMaxWidth()){Text("Δάνεισε μάρκες")}
        }
       }
      }
@@ -211,6 +221,10 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
         Text(if(loan.optString("borrower")==player.optString("id"))"Δάνειο που έλαβες" else "Δάνειο που έδωσες",color=Color.White)
         Text("Υπόλοιπο: "+money(loan.optInt("outstanding"))+" 🪙",color=predMuted)
         Text("Κατάσταση: "+loan.optString("status"),color=predAccent)
+        if(loan.optString("status")=="active"&&loan.optString("borrower")==player.optString("id")&&bank.optInt("available",available)>0){
+         val repay=minOf(loan.optInt("outstanding"),bank.optInt("available",available))
+         Button(onClick={bankPending=JSONObject().put("operation","repay").put("id",loan.optString("id")).put("amount",repay);bankPendingMessage="Να εξοφληθούν "+money(repay)+" μάρκες χωρίς τόκο;"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Εξόφληση χωρίς τόκο · "+money(repay))}
+        }
        }
       }
      }
@@ -231,6 +245,15 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    Text(message,color=if(message.startsWith("✓")||message.startsWith("Το δελτίο"))predAccent else predMuted,fontSize=10.sp)
    Row{TextButton(onClick={refresh++},enabled=!loading&&!busy){Text("Ανανέωση")};TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Έξοδος")}}
   }
+ }
+ bankPending?.let{payload->
+  AlertDialog(
+   onDismissRequest={bankPending=null},
+   title={Text("Επιβεβαίωση τράπεζας")},
+   text={Text(bankPendingMessage)},
+   confirmButton={Button(onClick={val action=JSONObject(payload.toString());bankPending=null;transact("bank",action,"Η τραπεζική ενέργεια καταχωρίστηκε.")},enabled=!busy){Text("Επιβεβαίωση")}},
+   dismissButton={TextButton(onClick={bankPending=null}){Text("Άκυρο")}}
+  )
  }
 }
 private fun optionKey(id:String)=id
