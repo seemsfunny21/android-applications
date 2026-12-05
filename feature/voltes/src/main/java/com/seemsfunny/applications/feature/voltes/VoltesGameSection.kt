@@ -46,6 +46,7 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     var planDuration by remember { mutableStateOf("90") }
     var messageText by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
+    var giftVisible by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Φόρτωση παιχνιδιού…") }
 
@@ -132,7 +133,7 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
             return@Column
         }
 
-        val tabs = listOf("activity" to "Άθληση", "shop" to "Κατάστημα", "plans" to "Ομαδικά", "awards" to "Επιτεύγματα", "members" to "Κατάταξη", "chat" to "Chat") + if (isAdmin) listOf("admin" to "Admin") else emptyList()
+        val tabs = listOf("activity" to "Άθληση", "shop" to "Κατάστημα", "gift" to "Δώρα", "appearance" to "Εμφάνιση", "plans" to "Ομαδικά", "awards" to "Επιτεύγματα", "members" to "Κατάταξη", "chat" to "Chat", "private" to "Μηνύματα") + if (isAdmin) listOf("admin" to "Admin") else emptyList()
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEach { (key, label) ->
                 Button(onClick = { tab = key }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -246,6 +247,84 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                         Button(enabled = !busy && plan.optString("organizer") != member.name, onClick = { act("rsvp", JSONObject().put("target", plan.optString("id")), "Η συμμετοχή δηλώθηκε.") }) { Text("Συμμετοχή") }
                         if (plan.optString("organizer") == member.name) TextButton(onClick = { act("cancel_plan", JSONObject().put("target", plan.optString("id")), "Η δραστηριότητα ακυρώθηκε.") }) { Text("Ακύρωση", color = Color(0xFFFF7777)) }
                     }
+                }
+            }
+            "gift" -> {
+                val coins = current.optInt("coins")
+                val people = current.optJSONArray("members") ?: JSONArray()
+                GameCard {
+                    Text("Στείλε δώρο σε μέλος", color = gameWhite, fontWeight = FontWeight.Bold)
+                    Text("Διαθέσιμα νομίσματα: $coins 🪙", color = gameAccent)
+                    for (i in 0 until people.length()) {
+                        val p = people.optJSONObject(i) ?: continue
+                        if (p.optString("name") == member.name) continue
+                        FilterChip(selected = recipient == p.optString("id"), onClick = { recipient = p.optString("id") }, label = { Text(p.optString("name")) })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Εμφάνιση δώρου στο προφίλ", color = gameMuted)
+                        Switch(checked = giftVisible, onCheckedChange = { giftVisible = it })
+                    }
+                }
+                val catalog = current.optJSONArray("catalog") ?: JSONArray()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    items((0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }) { item ->
+                        GameCard {
+                            Text(item.optString("icon") + " " + item.optString("name"), color = gameWhite, fontWeight = FontWeight.Bold)
+                            Text("${item.optInt("price")} 🪙", color = gameMuted)
+                            Button(enabled = !busy && recipient.isNotBlank() && coins >= item.optInt("price"), onClick = {
+                                act("gift", JSONObject().put("requestId", UUID.randomUUID().toString()).put("item", item.optString("id")).put("target", recipient).put("visible", giftVisible).put("expectedPrice", item.optInt("price")), "Το δώρο στάλθηκε.")
+                            }) { Text("Αποστολή δώρου") }
+                        }
+                    }
+                }
+            }
+            "appearance" -> {
+                val owned = current.optJSONArray("owned") ?: JSONArray()
+                val catalog = current.optJSONArray("catalog") ?: JSONArray()
+                val appearance = current.optJSONObject("appearance") ?: JSONObject()
+                GameCard {
+                    Text("Εμφάνιση προφίλ", color = gameWhite, fontWeight = FontWeight.Bold)
+                    Text("Ενεργό θέμα: ${current.optString("style", "blue")}", color = gameAccent)
+                    listOf("blue", "gold", "green").forEach { style ->
+                        Button(enabled = !busy && (style == "blue" || isOwned(current, style)), onClick = { act("style", JSONObject().put("style", style), "Το θέμα προφίλ άλλαξε.") }) { Text(style) }
+                    }
+                }
+                for (i in 0 until owned.length()) {
+                    val id = owned.optString(i)
+                    val item = (0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: continue
+                    val category = item.optString("source_category")
+                    if (category !in listOf("color", "frame", "background", "effect", "title", "trophy")) continue
+                    val equipped = appearance.optString(category) == id
+                    GameCard {
+                        Text(item.optString("name"), color = gameWhite, fontWeight = FontWeight.Bold)
+                        Text(category, color = gameMuted)
+                        Button(enabled = !busy, onClick = {
+                            if (equipped) act("unequip", JSONObject().put("category", category), "Η εμφάνιση αφαιρέθηκε.")
+                            else act("equip", JSONObject().put("item", id), "Η εμφάνιση εφαρμόστηκε.")
+                        }) { Text(if (equipped) "Αφαίρεση" else "Εφαρμογή") }
+                    }
+                }
+            }
+            "private" -> {
+                val people = current.optJSONArray("members") ?: JSONArray()
+                GameCard {
+                    Text("Προσωπικά μηνύματα", color = gameWhite, fontWeight = FontWeight.Bold)
+                    for (i in 0 until people.length()) {
+                        val p = people.optJSONObject(i) ?: continue
+                        if (p.optString("name") == member.name) continue
+                        FilterChip(selected = recipient == p.optString("id"), onClick = { recipient = p.optString("id") }, label = { Text(p.optString("name")) })
+                    }
+                    OutlinedTextField(value = messageText, onValueChange = { messageText = it.take(500) }, label = { Text("Μήνυμα") })
+                    Button(enabled = !busy && recipient.isNotBlank() && messageText.isNotBlank(), onClick = {
+                        act("message", JSONObject().put("body", messageText).put("target", recipient), "Το προσωπικό μήνυμα στάλθηκε.")
+                        messageText = ""
+                    }) { Text("Αποστολή") }
+                }
+                val messages = current.optJSONArray("messages") ?: JSONArray()
+                for (i in 0 until messages.length()) {
+                    val m = messages.optJSONObject(i) ?: continue
+                    if (m.optString("sender") != recipient && m.optString("recipient") != recipient) continue
+                    GameCard { Text(m.optString("name"), color = gameAccent, fontWeight = FontWeight.Bold); Text(m.optString("body"), color = gameWhite); Text(m.optString("created_at"), color = gameMuted, fontSize = 10.sp) }
                 }
             }
             "awards" -> {
