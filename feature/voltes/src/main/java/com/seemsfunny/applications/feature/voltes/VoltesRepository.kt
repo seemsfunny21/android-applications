@@ -260,6 +260,12 @@ object VoltesRepository {
         )
     }
 
+    fun activityLinkAction(context: Context, action: String): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό σου προφίλ.")
+        return post("member-accounts", JSONObject().put("action", action).put("memberToken", token))
+    }
+
     fun gameAction(context: Context, action: String, fields: JSONObject = JSONObject(), admin: Boolean = false): JSONObject {
         val tokenName = if (admin) ADMIN_TOKEN else TOKEN
         val token = readSecret(context, tokenName)
