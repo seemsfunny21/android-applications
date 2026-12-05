@@ -19,6 +19,8 @@ internal data class VoltesStravaMetrics(
 )
 
 internal suspend fun readVoltesStravaMetrics(context: Context, uri: Uri): VoltesStravaMetrics {
+    val imageSize = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+    require(imageSize <= 10_000_000L || imageSize < 0L) { "Επίλεξε εικόνα Strava έως 10 MB." }
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     return try {
         val image = InputImage.fromFilePath(context, uri)
