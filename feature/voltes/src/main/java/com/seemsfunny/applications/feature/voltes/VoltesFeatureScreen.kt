@@ -69,6 +69,10 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var keepaliveBusy by remember { mutableStateOf(false) }
     var keepaliveLastPressed by remember { mutableStateOf("") }
     var keepaliveMessage by remember { mutableStateOf("Δεν έχει φορτωθεί ακόμη.") }
+    var pushEnabled by remember { mutableStateOf(NativePushClient.isEnabled(context)) }
+    var pushBusy by remember { mutableStateOf(false) }
+    var pushStatus by remember { mutableStateOf("Δεν έχει ελεγχθεί η σύνδεση.") }
+    var adminPushAlerts by remember { mutableStateOf(false) }
 
     LaunchedEffect(member?.name) {
         activityConnected = if (member == null) false else runCatching {
@@ -76,12 +80,20 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
         }.getOrDefault(false)
     }
     LaunchedEffect(tab, state.isAdmin) {
-        if (tab == "settings" && state.isAdmin) {
-            keepaliveMessage = try {
-                val result = withContext(Dispatchers.IO) { VoltesRepository.keepaliveAction(context, "state") }
-                keepaliveLastPressed = result.optString("lastPressedAt")
-                if (keepaliveLastPressed.isBlank()) "Δεν έχει πατηθεί ακόμη." else "Τελευταίο πάτημα: " + keepaliveLastPressed
-            } catch (e: Exception) { e.message ?: "Δεν ήταν δυνατή η φόρτωση Keep Alive." }
+        if (tab == "settings") {
+            pushEnabled = NativePushClient.isEnabled(context)
+            pushStatus = try {
+                val result = withContext(Dispatchers.IO) { NativePushClient.status(context) }
+                adminPushAlerts = result.optBoolean("adminKeepaliveAlerts")
+                if (result.optBoolean("enabled")) "Η συσκευή είναι καταχωρισμένη για Push." else "Οι ειδοποιήσεις είναι απενεργοποιημένες."
+            } catch (e: Exception) { "Η σύνδεση FCM θα ενεργοποιηθεί μετά τη ρύθμιση Firebase και Supabase." }
+            if (state.isAdmin) {
+                keepaliveMessage = try {
+                    val result = withContext(Dispatchers.IO) { VoltesRepository.keepaliveAction(context, "state") }
+                    keepaliveLastPressed = result.optString("lastPressedAt")
+                    if (keepaliveLastPressed.isBlank()) "Δεν έχει πατηθεί ακόμη." else "Τελευταίο πάτημα: " + keepaliveLastPressed
+                } catch (e: Exception) { e.message ?: "Δεν ήταν δυνατή η φόρτωση Keep Alive." }
+            }
         }
     }
     suspend fun refresh() {
@@ -196,7 +208,44 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("🔔 Ειδοποιήσεις", color = white, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                        Text("Η ενσωμάτωση Firebase Cloud Messaging έχει προετοιμαστεί. Απομένει η σύνδεση του Firebase project και του ασφαλούς backend για την πραγματική αποστολή.", color = muted, fontSize = 12.sp)
+                                        Text("Push μέσω Firebase Cloud Messaging για νέες βόλτες και ειδοποιήσεις διαχείρισης.", color = muted, fontSize = 12.sp)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Text("Λήψη ειδοποιήσεων", color = white, fontSize = 13.sp)
+                                            Switch(checked = pushEnabled, onCheckedChange = { enabled ->
+                                                pushEnabled = enabled
+                                                scope.launch {
+                                                    withContext(Dispatchers.IO) { NativePushClient.setEnabled(context, enabled) }
+                                                    pushStatus = if (enabled) "Ενεργοποιήθηκε τοπικά. Περιμένει σύνδεση Firebase/backend." else "Οι ειδοποιήσεις απενεργοποιήθηκαν."
+                                                }
+                                            })
+                                        }
+                                        Text(pushStatus, color = muted, fontSize = 11.sp)
+                                        Button(enabled = pushEnabled && !pushBusy, onClick = {
+                                            scope.launch {
+                                                pushBusy = true
+                                                pushStatus = try {
+                                                    val result = withContext(Dispatchers.IO) { NativePushClient.test(context) }
+                                                    if (result.optBoolean("sent")) "✓ Η δοκιμαστική ειδοποίηση στάλθηκε." else "Δεν επιβεβαιώθηκε η αποστολή."
+                                                } catch (e: Exception) { e.message ?: "Αποτυχία δοκιμαστικής ειδοποίησης." }
+                                                pushBusy = false
+                                            }
+                                        }) { Text(if (pushBusy) "Αποστολή…" else "Δοκιμή ειδοποίησης") }
+                                        if (state.isAdmin) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Text("Ειδοποίηση Admin Keep Alive", color = white, fontSize = 12.sp)
+                                                Switch(checked = adminPushAlerts, enabled = pushEnabled, onCheckedChange = { enabled ->
+                                                    scope.launch {
+                                                        try {
+                                                            val token = withContext(Dispatchers.IO) { VoltesRepository.adminSessionToken(context) }
+                                                                ?: throw IllegalStateException("Η συνεδρία Admin έληξε.")
+                                                            withContext(Dispatchers.IO) { NativePushClient.setAdminAlerts(context, token, enabled) }
+                                                            adminPushAlerts = enabled
+                                                            pushStatus = if (enabled) "Οι ειδοποιήσεις Keep Alive ενεργοποιήθηκαν." else "Οι ειδοποιήσεις Keep Alive απενεργοποιήθηκαν."
+                                                        } catch (e: Exception) { pushStatus = e.message ?: "Δεν άλλαξε η ρύθμιση Admin." }
+                                                    }
+                                                })
+                                            }
+                                        }
                                         if (Build.VERSION.SDK_INT >= 33) {
                                             val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                                             Text(if (allowed) "✓ Η άδεια ειδοποιήσεων Android είναι ενεργή." else "Η άδεια ειδοποιήσεων Android δεν έχει δοθεί.", color = muted, fontSize = 11.sp)
