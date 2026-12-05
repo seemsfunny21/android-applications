@@ -87,7 +87,11 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routes)).put("entries",JSONObject()).also{days.put(day,it)}
   val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
   val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
-  category.put(if(task.area)route else "@job",JSONArray(selectedIds.toList()))
+  val entryKey=if(task.area)route else "@job"
+  if(selectedIds.isEmpty()){
+   category.remove(entryKey)
+   if(category.length()==0)entries.remove(task.key)
+  }else category.put(entryKey,JSONArray(selectedIds.toList()))
   val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
   data.staff.forEach{names.put(it.id,it.name)}
   if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
