@@ -260,6 +260,18 @@ object VoltesRepository {
         )
     }
 
+    fun adminAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val token = readSecret(context, ADMIN_TOKEN)
+            ?: throw IllegalStateException("Η συνεδρία Admin έληξε. Συνδέσου ξανά.")
+        val payload = JSONObject().put("action", action).put("adminToken", token)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            payload.put(key, fields.get(key))
+        }
+        return post("rapid-responder", payload)
+    }
+
     fun loginAdmin(context: Context, pin: String): JSONObject {
         val result = post("rapid-responder", JSONObject().put("action", "login").put("pin", pin))
         val token = result.optString("adminToken")
