@@ -29,8 +29,7 @@ data class WorkLeave(val id: String, val staffId: String, val startDate: String,
 data class WorkSnapshot(val staff: List<WorkStaff>, val leaves: List<WorkLeave>, val serverDate: String, val isAdmin: Boolean)
 
 object WorkDirectoryClient {
-    fun hasSession(context: Context): Boolean =
-        context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).getString(WORK_TOKEN, null).orEmpty().isNotBlank()
+    fun hasSession(context: Context): Boolean = token(context).isNotBlank()
 
     fun clearSession(context: Context) {
         context.getSharedPreferences(WORK_PREFS, Context.MODE_PRIVATE).edit().remove(WORK_TOKEN).apply()
