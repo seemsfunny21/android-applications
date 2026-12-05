@@ -62,6 +62,8 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 private val parkingPanel = Color(0xFF102844)
 private val parkingAccent = Color(0xFF75B7FF)
@@ -240,11 +242,31 @@ private fun ParkingMapView(record: ParkingRecord?) {
         mapView.invalidate()
     }
 
+    val locationPermissionGranted =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val locationOverlay = remember(mapView) {
+        MyLocationNewOverlay(GpsMyLocationProvider(context), mapView).also {
+            mapView.overlays.add(0, it)
+        }
+    }
+
+    LaunchedEffect(locationPermissionGranted) {
+        if (locationPermissionGranted) locationOverlay.enableMyLocation()
+        else locationOverlay.disableMyLocation()
+    }
+
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxWidth().height(250.dp))
+    if (locationPermissionGranted) {
+        OutlinedButton(onClick = { locationOverlay.enableFollowLocation() }, modifier = Modifier.fillMaxWidth()) {
+            Text("⌖  Η θέση μου")
+        }
+    }
 
     DisposableEffect(mapView) {
         mapView.onResume()
         onDispose {
+            locationOverlay.disableMyLocation()
             mapView.onPause()
             mapView.onDetach()
         }
