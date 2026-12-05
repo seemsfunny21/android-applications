@@ -301,7 +301,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                     current.drivers.forEach { driver -> FilterChip(selected = driverFilter == driver.id, onClick = { driverFilter = driver.id }, label = { Text(driver.name) }) }
                 }
                 Button(enabled = !loading && fromDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && toDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && fromDate <= toDate, onClick = { reload++ }, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
-                Button(enabled = history.isNotEmpty(), onClick = { csvLauncher.launch("dromologia-history-${LocalDate.now(ZoneId.of(\"Europe/Athens\"))}.csv") }, modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή ιστορικού CSV") }
+                Button(enabled = history.isNotEmpty(), onClick = { csvLauncher.launch("dromologia-history-${LocalDate.now()}.csv") }, modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή ιστορικού CSV") }
             }
             val filtered = history.filter { (routeFilter.isBlank() || it.routeCode == routeFilter) && (driverFilter.isBlank() || it.driverId == driverFilter) }
             if (filtered.isEmpty() && !loading) item { Text("Δεν βρέθηκαν καταχωρίσεις.", color = muted) }
