@@ -99,7 +99,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         finishSpeed = "20"
         finishMinutes = ""
         finishElevation = "0"
-        finishAttendees = state.adminRiders.filter { it.isMember }.joinToString(", ") { it.name }
+        finishAttendees = (ride.signups + state.adminRiders.map { it.name }).distinct().joinToString(", ")
         finishSlowed = ""
         finishStrava = ""
         finishNotes = ""
@@ -122,7 +122,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         editCompletedTitle = ride.title
         editCompletedAttendees = ride.attendees.joinToString(", ")
         editCompletedPoints = ride.routePoints.joinToString("\n")
-        editCompletedType = "flat"
+        editCompletedType = ride.routeType
         dialog = "editCompleted"
     }
 
@@ -411,7 +411,8 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                 val fields = JSONObject().put("id", selectedRide!!.id).put("title", editCompletedTitle.trim())
                     .put("attendees", parseNames(editCompletedAttendees))
                     .put("points", JSONArray(editCompletedPoints.lines().map { it.trim() }.filter { it.length >= 2 }))
-                    .put("routeType", editCompletedType).put("routeTemplateId", JSONObject.NULL)
+                    .put("routeType", editCompletedType)
+                    .put("routeTemplateId", selectedRide!!.routeTemplateId ?: JSONObject.NULL)
                 run("editCompletedRide", fields, "Η βόλτα ενημερώθηκε.")
                 dialog = ""
             }) { Text("Αποθήκευση") }
