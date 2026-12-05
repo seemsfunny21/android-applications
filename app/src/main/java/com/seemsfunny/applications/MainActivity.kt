@@ -91,19 +91,6 @@ class MainActivity : ComponentActivity() {
   return uri.getQueryParameter("code")?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
  }
 
- private fun refreshFcmRegistration() {
-  try {
-   FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-    if (token.isNotBlank()) worker.execute {
-     runCatching { NativePushClient.register(applicationContext, token) }
-      .onFailure { android.util.Log.w("SeemsFunnyPush", "FCM registration will retry later", it) }
-    }
-   }
-  } catch (e: Exception) {
-   android.util.Log.i("SeemsFunnyPush", "Firebase is not configured on this build yet")
-  }
- }
-
  private fun checkForUpdate() {
   worker.execute {
    try {
