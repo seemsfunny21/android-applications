@@ -1,5 +1,7 @@
 package com.seemsfunny.applications.feature.admin
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,7 @@ private fun adminDate(value:String):String=try{val d=SimpleDateFormat("yyyy-MM-d
 @Composable
 fun AdminFeatureScreen(onBack:()->Unit){
  val scope= rememberCoroutineScope()
+ val context=LocalContext.current
  var password by remember{mutableStateOf("")}
  var token by remember{mutableStateOf("")}
  var states by remember{mutableStateOf(listOf<JSONObject?>(null,null))}
@@ -78,6 +82,10 @@ fun AdminFeatureScreen(onBack:()->Unit){
  var loading by remember{mutableStateOf(false)}
  var message by remember{mutableStateOf("")}
  var expanded by remember{mutableStateOf(setOf<Int>())}
+ var backupMessage by remember{mutableStateOf("Αναμονή ελέγχου αντιγράφου.")}
+ var backupConfirmed by remember{mutableStateOf(false)}
+ var backupChecked by remember{mutableStateOf(setOf<String>())}
+ var backupBusy by remember{mutableStateOf(false)}
 
  fun run(action:String){
   if(token.isBlank()||loading)return
@@ -94,6 +102,24 @@ fun AdminFeatureScreen(onBack:()->Unit){
    states=newStates.toList();errors=newErrors.toList()
    message=if(newErrors.all{it.isBlank()})when(action){"check"->"Ο πλήρης έλεγχος ολοκληρώθηκε.";"repair"->"Η ασφαλής συντήρηση ολοκληρώθηκε." ;else->"Η κατάσταση ενημερώθηκε."}else "Υπάρχουν βάσεις που δεν απάντησαν. Δες τις λεπτομέρειες."
    loading=false
+  }
+ }
+ fun backupStatus(confirm:Boolean=false){
+  if(token.isBlank()||backupBusy)return
+  backupBusy=true
+  scope.launch{
+   try{
+    val response=withContext(Dispatchers.IO){
+     adminPost(adminBases[0],JSONObject().put("action",if(confirm)"backup_confirm" else "backup_status").put("adminToken",token))
+    }
+    val data=response.optJSONObject("data")?:response
+    val confirmedAt=data.optString("confirmed_at").takeIf{it.isNotBlank()&&it!="null"}
+    backupConfirmed=confirmedAt!=null
+    backupMessage=if(confirmedAt!=null)"Επιβεβαιωμένο αντίγραφο: "+adminDate(confirmedAt)
+     else "Εκκρεμεί το εβδομαδιαίο αντίγραφο ("+data.optString("sunday").ifBlank{"Κυριακή"}+")."
+    if(backupConfirmed)backupChecked=emptySet()
+   }catch(e:Exception){backupMessage="Δεν επιβεβαιώθηκε: "+(e.message?:"Αποτυχία επικοινωνίας.")}
+   backupBusy=false
   }
  }
  fun login(){
@@ -126,7 +152,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
    }
   }else{
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-    OutlinedButton(onClick={run("status")},enabled=!loading,modifier=Modifier.weight(1f)){Text("Ανανέωση")}
+    OutlinedButton(onClick={ { run("status"); backupStatus() } },enabled=!loading,modifier=Modifier.weight(1f)){Text("Ανανέωση")}
     Button(onClick={run("check")},enabled=!loading,modifier=Modifier.weight(1f)){Text("Πλήρης έλεγχος")}
    }
    Button(onClick={run("repair")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text(if(loading)"Εργασία σε εξέλιξη…" else "Ασφαλής συντήρηση")}
@@ -165,7 +191,32 @@ fun AdminFeatureScreen(onBack:()->Unit){
      }
     }
    }
-   TextButton(onClick={token="";states=listOf(null,null);errors=listOf("","");message="Αποσυνδέθηκες."},modifier=Modifier.fillMaxWidth()){Text("Αποσύνδεση")}
+   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Text("Πλήρες Backup / Restore",color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+     Text(backupMessage,color=if(backupConfirmed)adminAccent else Color(0xFFFFD180),fontSize=11.sp)
+     Text("Επιβεβαίωση εβδομαδιαίου αντιγράφου",color=Color.White,fontWeight=FontWeight.SemiBold)
+     Text("Επίλεξε τα παρακάτω μόνο αφού αποθηκεύσεις και ελέγξεις τα αντίγραφα στον υπολογιστή σου.",color=adminMuted,fontSize=11.sp)
+     val parts=listOf("sql" to "Και οι δύο βάσεις SQL","storage" to "Αρχεία Storage και Edge Functions","github" to "Κώδικας GitHub και ασφαλής φύλαξη ρυθμίσεων")
+     parts.forEach{(key,label)->
+      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+       Checkbox(checked=key in backupChecked,onCheckedChange={checked->backupChecked=if(checked)backupChecked+key else backupChecked-key},enabled=!backupBusy&&!backupConfirmed)
+       Text(label,color=Color.White,fontSize=12.sp)
+      }
+     }
+     Button(onClick={backupStatus(true)},enabled=!backupBusy&&!backupConfirmed&&backupChecked.size==parts.size,modifier=Modifier.fillMaxWidth()){
+      Text(if(backupBusy)"Έλεγχος…" else "Επιβεβαίωση αντιγράφου")
+     }
+     Text("Χειροκίνητη επιβεβαίωση — δεν ελέγχονται αυτόματα τα αρχεία του υπολογιστή.",color=adminMuted,fontSize=10.sp)
+     Text("Για πλήρες αντίγραφο απαιτούνται SQL και των δύο βάσεων, Storage, Edge Functions, ρυθμίσεις/μυστικά σε ασφαλή φύλαξη και αντίγραφα GitHub. Φύλαξη εκτός Supabase και όχι σε δημόσιο repository.",color=adminMuted,fontSize=10.sp)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://supabase.com/docs/guides/platform/backups")))}){Text("Οδηγίες Backup")}
+      TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://supabase.com/docs/guides/platform/migrating-within-supabase")))}){Text("Οδηγίες Restore")}
+     }
+     TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/seemsfunny21?tab=repositories")))}){Text("Κώδικας GitHub")}
+    }
+   }
+   TextButton(onClick={token="";states=listOf(null,null);errors=listOf("","");backupConfirmed=false;backupChecked=emptySet();backupMessage="Αναμονή ελέγχου αντιγράφου.";message="Αποσυνδέθηκες."},modifier=Modifier.fillMaxWidth()){Text("Αποσύνδεση")}
   }
   Text(message,color=if(message.contains("ολοκληρώθηκε")||message.contains("επιτυχής"))adminAccent else adminMuted,fontSize=11.sp)
   Text("© 2026 seemsfunny",color=adminMuted,fontSize=10.sp,modifier=Modifier.fillMaxWidth())
