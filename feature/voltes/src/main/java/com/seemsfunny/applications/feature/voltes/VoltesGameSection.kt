@@ -35,6 +35,11 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var adminData by remember { mutableStateOf<JSONObject?>(null) }
+    var seasonState by remember { mutableStateOf<JSONObject?>(null) }
+    var economyPreview by remember { mutableStateOf<JSONObject?>(null) }
+    var rewardFactor by remember { mutableStateOf("1.0") }
+    var paceFactor by remember { mutableStateOf("1.0") }
+    var confirmSeason by remember { mutableStateOf(false) }
     var rateDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var capDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var multiplierDrafts by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
@@ -163,7 +168,7 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
         Spacer(Modifier.height(8.dp))
         when (tab) {
             "admin" -> {
-                LaunchedEffect(tab, isAdmin) { if (isAdmin && adminData == null) adminRefresh() }
+                LaunchedEffect(tab, isAdmin) { if (isAdmin && tab == "admin") { if (adminData == null) adminRefresh(); runCatching { seasonState = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "season_state", admin = true) } } } }
                 val a = adminData
                 if (a == null) { GameCard { Text("Φόρτωση διαχείρισης…", color = gameMuted); Button(onClick = { adminRefresh() }) { Text("Ανανέωση") } } }
                 else {
@@ -222,7 +227,64 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
                             OutlinedTextField(value = value, onValueChange = { priceDrafts = priceDrafts + (id to it) }, label = { Text("Τιμή σε νομίσματα") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                             Button(enabled = !busy && value.toIntOrNull() != null && value.toInt() >= 0, onClick = { adminChange("set_price", JSONObject().put("item", id).put("price", value.toInt()), "Η τιμή ενημερώθηκε.") }) { Text("Αποθήκευση τιμής") }
                         }
+                    GameCard {
+                        Text("Προεπισκόπηση οικονομίας", color = gameWhite, fontWeight = FontWeight.Bold)
+                        Text("Υπολογίζει νέες ανταμοιβές και τιμές χωρίς να αλλάζει δεδομένα μέχρι να πατήσεις εφαρμογή.", color = gameMuted, fontSize = 12.sp)
+                        OutlinedTextField(value = rewardFactor, onValueChange = { rewardFactor = it }, label = { Text("Συντελεστής ανταμοιβών (0.5–3)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        OutlinedTextField(value = paceFactor, onValueChange = { paceFactor = it }, label = { Text("Συντελεστής τιμών (1–3)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        Button(enabled = !busy && rewardFactor.toDoubleOrNull()?.let { it in 0.5..3.0 } == true && paceFactor.toDoubleOrNull()?.let { it in 1.0..3.0 } == true, onClick = {
+                            scope.launch {
+                                busy = true
+                                try { economyPreview = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "economy_plan", JSONObject().put("reward", rewardFactor.toDouble()).put("pace", paceFactor.toDouble()), admin = true) }; notice = "Η προεπισκόπηση ετοιμάστηκε." }
+                                catch (e: Exception) { notice = e.message ?: "Αποτυχία προεπισκόπησης." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Υπολογισμός πλάνου") }
+                        economyPreview?.let { preview ->
+                            Text("Προϊόντα: ${preview.optInt("item_count")} · συνολική αξία ${preview.optLong("old_total")} → ${preview.optLong("new_total")} νομίσματα", color = gameMuted, fontSize = 12.sp)
+                            Text("Ενδεικτικά εβδομαδιαία κέρδη: ${preview.optDouble("median_weekly_earned")}", color = gameMuted, fontSize = 12.sp)
+                            Button(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "economy_apply", JSONObject().put("reward", preview.optDouble("reward")).put("pace", preview.optDouble("pace")).put("expected", preview.optString("fingerprint")), admin = true) }
+                                        economyPreview = null
+                                        adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) }
+                                        notice = "Το πλάνο οικονομίας εφαρμόστηκε."
+                                    } catch (e: Exception) { notice = e.message ?: "Δεν εφαρμόστηκε το πλάνο." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Εφαρμογή αλλαγών") }
+                        }
                     }
+                    val season = seasonState?.optJSONObject("current")
+                    GameCard {
+                        Text("Διαχείριση σεζόν", color = gameWhite, fontWeight = FontWeight.Bold)
+                        if (season == null) Text("Δεν φορτώθηκαν τα στοιχεία σεζόν.", color = gameMuted)
+                        else {
+                            Text("Σεζόν #${season.optInt("season_no")} · έναρξη ${season.optString("started_on")}", color = gameAccent)
+                            Text("Εκκρεμείς παλιές δραστηριότητες: ${seasonState?.optInt("pending_old") ?: 0}", color = gameMuted)
+                            Button(enabled = !busy && (seasonState?.optInt("pending_old") ?: 1) == 0, onClick = { confirmSeason = true }) { Text("Έναρξη νέας σεζόν") }
+                        }
+                    }
+                    if (confirmSeason) AlertDialog(onDismissRequest = { confirmSeason = false }, title = { Text("Νέα σεζόν") }, text = { Text("Η τρέχουσα κατάταξη θα αρχειοθετηθεί και θα ξεκινήσει νέα σεζόν. Οι παλιές δραστηριότητες δεν διαγράφονται.") }, confirmButton = { TextButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val currentSeason = seasonState?.optJSONObject("current") ?: throw IllegalStateException("Δεν βρέθηκε ενεργή σεζόν.")
+                                withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "season_start", JSONObject().put("expected", currentSeason.optInt("season_no")), admin = true) }
+                                seasonState = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "season_state", admin = true) }
+                                data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+                                notice = "Η νέα σεζόν ξεκίνησε."
+                            } catch (e: Exception) { notice = e.message ?: "Δεν ξεκίνησε νέα σεζόν." }
+                            finally { busy = false; confirmSeason = false }
+                        }
+                    }) { Text("Επιβεβαίωση") } }, dismissButton = { TextButton(onClick = { confirmSeason = false }) { Text("Άκυρο") } })
+                    }
+                    }
+                }
+            }
+            "activity" -> {                    }
                     }
                 }
             }
