@@ -1,0 +1,257 @@
+package com.seemsfunny.applications.feature.voltes
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val gameBg = Color(0xFF0B0F0D)
+private val gamePanel = Color(0xFF19251D)
+private val gameAccent = Color(0xFF4CAF50)
+private val gameMuted = Color(0xFFB3BBB6)
+private val gameWhite = Color(0xFFF1F3F2)
+
+@Composable
+fun VoltesGameSection(member: VoltesMember?, onNeedLogin: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var data by remember { mutableStateOf<JSONObject?>(null) }
+    var tab by remember { mutableStateOf("activity") }
+    var sport by remember { mutableStateOf("bike") }
+    var amount by remember { mutableStateOf("") }
+    var day by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var planTitle by remember { mutableStateOf("") }
+    var planPlace by remember { mutableStateOf("") }
+    var planTime by remember { mutableStateOf("10:00") }
+    var planAmount by remember { mutableStateOf("20") }
+    var planDuration by remember { mutableStateOf("90") }
+    var messageText by remember { mutableStateOf("") }
+    var recipient by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("Φόρτωση παιχνιδιού…") }
+
+    fun refresh() {
+        scope.launch {
+            busy = true
+            try {
+                data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+                notice = "Τα στοιχεία ενημερώθηκαν."
+            } catch (e: Exception) { notice = e.message ?: "Αποτυχία φόρτωσης." }
+            finally { busy = false }
+        }
+    }
+    fun act(action: String, fields: JSONObject = JSONObject(), success: String = "Η ενέργεια ολοκληρώθηκε.") {
+        scope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, action, fields) }
+                data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+                notice = success
+            } catch (e: Exception) { notice = e.message ?: "Η ενέργεια απέτυχε." }
+            finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(member?.name) {
+        data = null
+        if (member != null) {
+            busy = true
+            try {
+                data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+                notice = "Έτοιμο."
+            } catch (e: Exception) { notice = e.message ?: "Δεν φορτώθηκε το παιχνίδι." }
+            finally { busy = false }
+        }
+    }
+
+    if (member == null) {
+        GameCard {
+            Text("Δραστηριότητες & ανταμοιβές", color = gameWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Συνδέσου στο προφίλ Ποδηλασίας για να συμμετάσχεις στο παιχνίδι της ομάδας.", color = gameMuted)
+            Button(onClick = onNeedLogin) { Text("Σύνδεση μέλους") }
+        }
+        return
+    }
+
+    val current = data
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("🏆 Δραστηριότητες", color = gameWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            TextButton(enabled = !busy, onClick = { refresh() }) { Text("↻ Ανανέωση", color = gameAccent) }
+        }
+        Text(notice, color = gameMuted, fontSize = 11.sp)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = gameAccent)
+        if (current == null) {
+            GameCard { Text("Δεν υπάρχουν διαθέσιμα στοιχεία.", color = gameMuted); Button(onClick = { refresh() }) { Text("Δοκιμή ξανά") } }
+            return@Column
+        }
+        val status = current.optString("status")
+        if (status != "approved") {
+            GameCard {
+                Text(if (status == "pending") "Αναμονή έγκρισης Admin" else if (status == "rejected") "Η αίτηση δεν εγκρίθηκε" else "Συμμετοχή στο παιχνίδι", color = gameWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(if (status == "pending") "Η αίτησή σου είναι σε αναμονή. Θα ενεργοποιηθεί μόλις εγκριθεί." else "Η συμμετοχή γίνεται με το υπάρχον προφίλ της ομάδας.", color = gameMuted)
+                if (status == "unregistered" || status == "rejected") Button(enabled = !busy, onClick = { act("join", success = "Η αίτηση υποβλήθηκε.") }) { Text("Υποβολή αίτησης") }
+            }
+            return@Column
+        }
+
+        val tabs = listOf("activity" to "Άθληση", "shop" to "Κατάστημα", "plans" to "Ομαδικά", "awards" to "Επιτεύγματα", "members" to "Κατάταξη", "chat" to "Chat")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            tabs.forEach { (key, label) ->
+                Button(onClick = { tab = key }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (tab == key) gameAccent else gamePanel, contentColor = if (tab == key) Color(0xFF07140A) else gameWhite)) {
+                    Text(label, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (tab) {
+            "activity" -> {
+                val sports = listOf("bike" to "🚴 Ποδηλασία", "run" to "🏃 Τρέξιμο", "walk" to "🚶 Περπάτημα", "gym" to "🏋️ Γυμναστήριο", "steps" to "👣 Βήματα")
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    sports.forEach { (key, label) -> FilterChip(selected = sport == key, onClick = { sport = key }, label = { Text(label, fontSize = 11.sp) }) }
+                }
+                if (sport == "steps") {
+                    GameCard {
+                        Text("Αυτόματος συγχρονισμός βημάτων", color = gameWhite, fontWeight = FontWeight.Bold)
+                        Text("Τα βήματα καταχωρίζονται από το Activity μέσω Health Connect. Ο συγχρονισμός και οι ανταμοιβές εμφανίζονται εδώ μετά την ενημέρωση.", color = gameMuted)
+                        val days = current.optJSONObject("stepsSummary")?.optJSONArray("days") ?: JSONArray()
+                        Text("Ημερήσιες καταχωρίσεις: ${days.length()}", color = gameAccent)
+                    }
+                } else {
+                    GameCard {
+                        Text("Νέα δραστηριότητα", color = gameWhite, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text(if (sport == "gym") "Λεπτά" else "Χιλιόμετρα") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία (YYYY-MM-DD)") }, singleLine = true)
+                        Text("Η καταχώριση χρειάζεται έγκριση Admin. Ισχύει ημερήσιο όριο ανά άθλημα.", color = gameMuted, fontSize = 11.sp)
+                        Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && runCatching { java.time.LocalDate.parse(day) }.isSuccess, onClick = {
+                            act("activity", JSONObject().put("requestId", UUID.randomUUID().toString()).put("sport", sport).put("amount", amount.toDouble()).put("day", day), "Η δραστηριότητα καταχωρίστηκε για έγκριση.")
+                            amount = ""
+                        }) { Text("Καταχώριση") }
+                    }
+                }
+                GameCard {
+                    Text("Σύνολα εγκεκριμένων δραστηριοτήτων", color = gameWhite, fontWeight = FontWeight.Bold)
+                    val totals = current.optJSONObject("totals") ?: JSONObject()
+                    sports.forEach { (key, label) -> Text("$label: ${totals.optString(key, "0")} ${if (key == "gym") "λεπτά" else if (key == "steps") "βήματα" else "km"}", color = gameMuted) }
+                }
+                val activities = current.optJSONArray("activities") ?: JSONArray()
+                GameCard {
+                    Text("Ιστορικό", color = gameWhite, fontWeight = FontWeight.Bold)
+                    if (activities.length() == 0) Text("Δεν υπάρχουν καταχωρίσεις.", color = gameMuted)
+                    for (i in 0 until activities.length()) {
+                        val a = activities.optJSONObject(i) ?: continue
+                        Text("${a.optString("day")} · ${a.optString("sport")} · ${a.optString("amount")} · ${a.optString("status")} · +${a.optInt("reward")} 🪙", color = gameMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+            "shop" -> {
+                val coins = current.optInt("coins")
+                GameCard { Text("Πορτοφόλι", color = gameMuted); Text("$coins 🪙", color = gameAccent, fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("XP: ${current.optInt("xp")}", color = gameMuted) }
+                val catalog = current.optJSONArray("catalog") ?: JSONArray()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    items((0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }) { item ->
+                        GameCard {
+                            Text(item.optString("icon") + " " + item.optString("name"), color = gameWhite, fontWeight = FontWeight.Bold)
+                            Text("${item.optString("category")} · ${item.optInt("price")} 🪙", color = gameMuted)
+                            Button(enabled = !busy && coins >= item.optInt("price") && !isOwned(current, item.optString("id")), onClick = { act("buy", JSONObject().put("requestId", UUID.randomUUID().toString()).put("item", item.optString("id")).put("expectedPrice", item.optInt("price")), "Το αντικείμενο αγοράστηκε.") }) { Text(if (isOwned(current, item.optString("id"))) "Αποκτήθηκε" else "Αγορά") }
+                        }
+                    }
+                }
+            }
+            "plans" -> {
+                GameCard {
+                    Text("Νέα ομαδική δραστηριότητα", color = gameWhite, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = planTitle, onValueChange = { planTitle = it }, label = { Text("Τίτλος") }, singleLine = true)
+                    OutlinedTextField(value = planPlace, onValueChange = { planPlace = it }, label = { Text("Σημείο συνάντησης") }, singleLine = true)
+                    OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία") }, singleLine = true)
+                    OutlinedTextField(value = planTime, onValueChange = { planTime = it }, label = { Text("Ώρα") }, singleLine = true)
+                    OutlinedTextField(value = planAmount, onValueChange = { planAmount = it }, label = { Text("Απόσταση / διάρκεια") }, singleLine = true)
+                    OutlinedTextField(value = planDuration, onValueChange = { planDuration = it }, label = { Text("Διάρκεια σε λεπτά") }, singleLine = true)
+                    Button(enabled = !busy && planTitle.length >= 2 && planPlace.length >= 2 && planAmount.toDoubleOrNull() != null && planDuration.toIntOrNull() != null, onClick = {
+                        act("plan", JSONObject().put("requestId", UUID.randomUUID().toString()).put("sport", "bike").put("title", planTitle).put("place", planPlace).put("day", day).put("time", planTime).put("amount", planAmount.toDouble()).put("duration", planDuration.toInt()), "Η δραστηριότητα προγραμματίστηκε.")
+                        planTitle = ""; planPlace = ""
+                    }) { Text("Δημιουργία") }
+                }
+                val plans = current.optJSONArray("plans") ?: JSONArray()
+                for (i in 0 until plans.length()) {
+                    val plan = plans.optJSONObject(i) ?: continue
+                    GameCard {
+                        Text(plan.optString("title"), color = gameWhite, fontWeight = FontWeight.Bold)
+                        Text("${plan.optString("day")} · ${plan.optString("start_time")} · ${plan.optString("place")}", color = gameMuted)
+                        Text("Διοργανωτής: ${plan.optString("organizer")}", color = gameMuted, fontSize = 12.sp)
+                        Button(enabled = !busy && plan.optString("organizer") != member.name, onClick = { act("rsvp", JSONObject().put("target", plan.optString("id")), "Η συμμετοχή δηλώθηκε.") }) { Text("Συμμετοχή") }
+                        if (plan.optString("organizer") == member.name) TextButton(onClick = { act("cancel_plan", JSONObject().put("target", plan.optString("id")), "Η δραστηριότητα ακυρώθηκε.") }) { Text("Ακύρωση", color = Color(0xFFFF7777)) }
+                    }
+                }
+            }
+            "awards" -> {
+                GameCard {
+                    Text("Επίπεδο & επιτεύγματα", color = gameWhite, fontWeight = FontWeight.Bold)
+                    Text("XP: ${current.optInt("xp")} · Νομίσματα: ${current.optInt("coins")} 🪙", color = gameAccent)
+                    Text("Τα XP αυξάνονται από τις εγκεκριμένες δραστηριότητες. Τα αποκτήματα παραμένουν στο προφίλ σου.", color = gameMuted)
+                }
+                val owned = current.optJSONArray("owned") ?: JSONArray()
+                GameCard {
+                    Text("Τα αποκτήματά μου (${owned.length()})", color = gameWhite, fontWeight = FontWeight.Bold)
+                    for (i in 0 until owned.length()) Text("• ${owned.optString(i)}", color = gameMuted)
+                }
+            }
+            "members" -> {
+                val members = current.optJSONArray("members") ?: JSONArray()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    items((0 until members.length()).mapNotNull { members.optJSONObject(it) }) { m ->
+                        GameCard {
+                            Text(m.optString("name"), color = gameWhite, fontWeight = FontWeight.Bold)
+                            Text("XP ${m.optInt("xp")} · ${m.optInt("coins")} 🪙", color = gameAccent)
+                            val totals = m.optJSONObject("totals") ?: JSONObject()
+                            Text("🚴 ${totals.optString("bike","0")} km · 🏃 ${totals.optString("run","0")} km · 🚶 ${totals.optString("walk","0")} km · 🏋️ ${totals.optString("gym","0")} λεπτά", color = gameMuted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            "chat" -> {
+                GameCard {
+                    Text("Ομαδική συνομιλία", color = gameWhite, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = messageText, onValueChange = { messageText = it.take(500) }, label = { Text("Μήνυμα") })
+                    Button(enabled = !busy && messageText.isNotBlank(), onClick = { act("message", JSONObject().put("body", messageText), "Το μήνυμα στάλθηκε."); messageText = "" }) { Text("Αποστολή") }
+                }
+                val messages = current.optJSONArray("messages") ?: JSONArray()
+                for (i in 0 until messages.length()) {
+                    val m = messages.optJSONObject(i) ?: continue
+                    GameCard { Text(m.optString("name"), color = gameAccent, fontWeight = FontWeight.Bold); Text(m.optString("body"), color = gameWhite); Text(m.optString("created_at"), color = gameMuted, fontSize = 10.sp) }
+                }
+            }
+        }
+    }
+}
+
+private fun isOwned(data: JSONObject, id: String): Boolean {
+    val owned = data.optJSONArray("owned") ?: return false
+    return (0 until owned.length()).any { owned.optString(it) == id }
+}
+
+@Composable
+private fun GameCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = gamePanel), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
