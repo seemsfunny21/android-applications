@@ -121,26 +121,22 @@ private fun fetchWeather(): WeatherSnapshot {
 
 @Composable
 fun WeatherFeatureScreen(onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<WeatherSnapshot?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var refreshKey by remember { mutableStateOf(0) }
 
-    fun refresh() {
-        scope.launch {
-            loading = true
-            error = ""
-            try {
-                snapshot = withContext(Dispatchers.IO) { fetchWeather() }
-            } catch (e: Exception) {
-                error = e.message ?: "Δεν ήταν δυνατή η λήψη της πρόγνωσης."
-            } finally {
-                loading = false
-            }
+    LaunchedEffect(refreshKey) {
+        loading = true
+        error = ""
+        try {
+            snapshot = withContext(Dispatchers.IO) { fetchWeather() }
+        } catch (e: Exception) {
+            error = e.message ?: "Δεν ήταν δυνατή η λήψη της πρόγνωσης."
+        } finally {
+            loading = false
         }
     }
-
-    LaunchedEffect(Unit) { refresh() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -157,7 +153,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = weatherPanel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(error, color = Color(0xFFFFC078))
-                    Button(onClick = { refresh() }) { Text("Νέα προσπάθεια") }
+                    Button(onClick = { refreshKey++ }) { Text("Νέα προσπάθεια") }
                 }
             }
         }
@@ -202,7 +198,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             }
             item {
                 Text("Ενημέρωση: ${data.updated}", color = weatherMuted, fontSize = 11.sp)
-                Button(onClick = { refresh() }, enabled = !loading) { Text(if (loading) "Ανανέωση…" else "Ανανέωση") }
+                Button(onClick = { refreshKey++ }, enabled = !loading) { Text(if (loading) "Ανανέωση…" else "Ανανέωση") }
             }
         }
     }
