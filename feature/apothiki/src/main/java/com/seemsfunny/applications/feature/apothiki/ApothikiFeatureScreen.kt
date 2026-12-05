@@ -22,6 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Calendar
 import java.util.Locale
+import java.text.Normalizer
 import java.util.TimeZone
 import java.time.LocalDate
 
@@ -43,6 +44,9 @@ private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone
 private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
 private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(if(task.area)route else "@job")?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
 private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
+private fun normalizedStaffName(value:String)=Normalizer.normalize(value,Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"),"").lowercase(Locale.ROOT).replace('ς','σ')
+private fun fixedStaff(data:WorkSnapshot?,firstName:String,day:String):WorkStaff?=
+ staffAvailable(data,day).firstOrNull{normalizedStaffName(it.name).substringBefore(' ')==normalizedStaffName(firstName)}
 private fun plannedRoutes(snapshot:JSONObject?,day:String):List<String>{
  if(snapshot==null)return emptyList()
  val record=snapshot.optJSONObject("days")?.optJSONObject(day)
@@ -98,11 +102,28 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
  val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
  val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
+ val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+ val putawayDefault=if(task.key=="putaway")fixedStaff(data,"Θωμάς",day)else null
+ val canSave=selectedIds.isNotEmpty()||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
  val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
- fun selectTask(key:String){taskKey=key;selectedIds=selected(snapshot,day,tasks.first{it.key==key},route)}
+ fun selectTask(key:String){
+  taskKey=key
+  val nextTask=tasks.first{it.key==key}
+  val saved=selected(snapshot,day,nextTask,route)
+  val fixed=if(day==today())when(key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
  fun selectRoute(value:String){route=value;selectedIds=selected(snapshot,day,task,value)}
- fun selectDay(value:String){day=value;val options=plannedRoutes(snapshot,value);if(route !in options&&options.isNotEmpty())route=options.first();selectedIds=selected(snapshot,value,task,route)}
+ fun selectDay(value:String){
+  day=value
+  val options=plannedRoutes(snapshot,value)
+  if(route !in options&&options.isNotEmpty())route=options.first()
+  val nextTask=tasks.first{it.key==taskKey}
+  val saved=selected(snapshot,value,nextTask,route)
+  val fixed=if(value==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",value);"creta"->fixedStaff(data,"Νίκος",value);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
  fun skipTask(){
   if(saving||loading||!canEdit)return
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
@@ -132,15 +153,23 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  }
  fun persist(){
   if(saving||loading)return
+  val idsToSave=selectedIds.toMutableSet()
+  if(task.key=="putaway"&&idsToSave.isEmpty()&&existing.isEmpty()){
+   val fallback=putawayDefault
+   if(fallback==null){message="Ο Θωμάς δεν είναι διαθέσιμος. Επίλεξε αντικαταστάτη.";return}
+   idsToSave.add(fallback.id)
+  }
+  if(requiredFixed!=null&&requiredFixed.id !in idsToSave){message="Το σταθερό πόστο πρέπει να περιλαμβάνει "+requiredFixed.name+".";return}
+  if(idsToSave.size>maxSelection){message="Επιτρέπονται έως "+maxSelection+" άτομα.";return}
   val updated=JSONObject((snapshot?:blankSnapshot()).toString())
   val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
   val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
   val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
   val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
-  if(selectedIds.isEmpty()){
+  if(idsToSave.isEmpty()){
    category.remove(entryKey)
    if(category.length()==0)entries.remove(task.key)
-  }else category.put(entryKey,JSONArray(selectedIds.toList()))
+  }else category.put(entryKey,JSONArray(idsToSave.toList()))
   record.optJSONObject("skipped")?.let{skipped->skipped.optJSONObject(task.key)?.let{group->group.remove(entryKey);if(group.length()==0)skipped.remove(task.key)}}
   val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
   data.staff.forEach{names.put(it.id,it.name)}
@@ -152,7 +181,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    try{
     if(revision==0L&&!data.isAdmin)error("Μόνο ο Admin μπορεί να δημιουργήσει το αρχικό κοινό ιστορικό.")
     val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
-    revision=result.optLong("revision",revision+1);snapshot=updated
+    revision=result.optLong("revision",revision+1);snapshot=updated;selectedIds=idsToSave.toSet()
     context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
     message="✓ Αποθηκεύτηκε · έκδοση "+revision
    }catch(e:Exception){message=e.message?:"Αποτυχία αποθήκευσης. Η αλλαγή δεν συγχρονίστηκε."}
@@ -170,8 +199,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
-   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
-   Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&(selectedIds.isNotEmpty()||existing.isNotEmpty()),modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
+   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->if(!v&&requiredFixed?.id==person.id)message="Σταθερό πόστο: "+person.name+"." else if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
+   Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&canSave,modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
    if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
    if(isSkipped)Text("✓ Δεν χρειάστηκε",color=accent,fontSize=11.sp)
    if((existing.isNotEmpty()||isSkipped)&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
