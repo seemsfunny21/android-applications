@@ -27,6 +27,27 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+private data class AdminRepo(val name:String,val pushedAt:String,val url:String)
+private fun adminGitHubRepos():List<AdminRepo>{
+ val connection=(URL("https://api.github.com/users/seemsfunny21/repos?per_page=100&sort=pushed").openConnection() as HttpURLConnection).apply{
+  requestMethod="GET";connectTimeout=10000;readTimeout=15000
+  setRequestProperty("Accept","application/vnd.github+json")
+  setRequestProperty("User-Agent","SeemsFunny-Android")
+ }
+ try{
+  val code=connection.responseCode
+  val raw=(if(code in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}.orEmpty()
+  if(code !in 200..299)throw IllegalStateException("GitHub HTTP "+code)
+  val array=JSONArray(raw)
+  return (0 until array.length()).mapNotNull{index->
+   val item=array.optJSONObject(index)?:return@mapNotNull null
+   if(item.optBoolean("archived"))return@mapNotNull null
+   val name=item.optString("name")
+   if(name.isBlank())null else AdminRepo(name,item.optString("pushed_at"),item.optString("html_url"))
+  }
+ }finally{connection.disconnect()}
+}
+
 private val adminPanel=Color(0xFF102844)
 private val adminAccent=Color(0xFF75B7FF)
 private val adminMuted=Color(0xFFB8C7D9)
@@ -86,6 +107,9 @@ fun AdminFeatureScreen(onBack:()->Unit){
  var backupConfirmed by remember{mutableStateOf(false)}
  var backupChecked by remember{mutableStateOf(setOf<String>())}
  var backupBusy by remember{mutableStateOf(false)}
+ var githubRepos by remember{mutableStateOf(emptyList<AdminRepo>())}
+ var githubMessage by remember{mutableStateOf("Δεν έχουν ελεγχθεί.")}
+ var githubLoading by remember{mutableStateOf(false)}
 
  fun run(action:String){
   if(token.isBlank()||loading)return
@@ -102,6 +126,17 @@ fun AdminFeatureScreen(onBack:()->Unit){
    states=newStates.toList();errors=newErrors.toList()
    message=if(newErrors.all{it.isBlank()})when(action){"check"->"Ο πλήρης έλεγχος ολοκληρώθηκε.";"repair"->"Η ασφαλής συντήρηση ολοκληρώθηκε." ;else->"Η κατάσταση ενημερώθηκε."}else "Υπάρχουν βάσεις που δεν απάντησαν. Δες τις λεπτομέρειες."
    loading=false
+  }
+ }
+ fun loadGitHubRepos(){
+  if(githubLoading)return
+  githubLoading=true;githubMessage="Ανάκτηση δημόσιων αποθετηρίων…"
+  scope.launch{
+   try{
+    githubRepos=withContext(Dispatchers.IO){adminGitHubRepos()}
+    githubMessage="Ανακτήθηκαν "+githubRepos.size+" δημόσια αποθετήρια. Η ημερομηνία δείχνει τελευταία ενημέρωση GitHub, όχι επιβεβαιωμένο deployment."
+   }catch(e:Exception){githubMessage="Δεν επαληθεύτηκαν οι εκδόσεις: "+(e.message?:"Αποτυχία επικοινωνίας.");githubRepos=emptyList()}
+   githubLoading=false
   }
  }
  fun backupStatus(confirm:Boolean=false){
@@ -203,6 +238,19 @@ fun AdminFeatureScreen(onBack:()->Unit){
          }
         }
        }
+      }
+     }
+    }
+   }
+   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Text("Εφαρμογές και εκδόσεις GitHub",color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+     Button(onClick={loadGitHubRepos()},enabled=!githubLoading,modifier=Modifier.fillMaxWidth()){Text(if(githubLoading)"Ανάκτηση…" else "Εκδόσεις GitHub")}
+     Text(githubMessage,color=adminMuted,fontSize=10.sp)
+     githubRepos.forEach{repo->
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+       TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(repo.url)))}){Text(repo.name)}
+       Text(adminDate(repo.pushedAt),color=adminMuted,fontSize=10.sp)
       }
      }
     }
