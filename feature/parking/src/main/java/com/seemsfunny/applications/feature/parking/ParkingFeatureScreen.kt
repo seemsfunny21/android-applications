@@ -1,0 +1,273 @@
+package com.seemsfunny.applications.feature.parking
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.coroutines.resume
+
+private val parkingPanel = Color(0xFF102844)
+private val parkingAccent = Color(0xFF75B7FF)
+private val parkingMuted = Color(0xFFB8C7D9)
+private const val PARKING_PREFS = "seemsfunny.parking.native"
+private const val PARKING_HISTORY = "history"
+private const val HISTORY_LIMIT = 5
+
+private data class ParkingRecord(
+    val lat: Double,
+    val lon: Double,
+    val accuracy: Float,
+    val timestamp: Long,
+    val address: String
+) {
+    fun same(other: ParkingRecord) = timestamp == other.timestamp && lat == other.lat && lon == other.lon
+}
+
+private fun readParkingHistory(context: Context): List<ParkingRecord> {
+    val raw = context.getSharedPreferences(PARKING_PREFS, Context.MODE_PRIVATE).getString(PARKING_HISTORY, "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i) ?: return@mapNotNull null
+            val lat = item.optDouble("lat", Double.NaN)
+            val lon = item.optDouble("lon", Double.NaN)
+            val timestamp = item.optLong("timestamp", 0L)
+            if (!lat.isFinite() || !lon.isFinite() || kotlin.math.abs(lat) > 90 || kotlin.math.abs(lon) > 180 || timestamp <= 0) null
+            else ParkingRecord(lat, lon, item.optDouble("accuracy", 0.0).toFloat(), timestamp, item.optString("address"))
+        }.distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
+    } catch (_: Exception) { emptyList() }
+}
+
+private fun writeParkingHistory(context: Context, records: List<ParkingRecord>) {
+    val array = JSONArray()
+    records.take(HISTORY_LIMIT).forEach { record ->
+        array.put(JSONObject().apply {
+            put("lat", record.lat)
+            put("lon", record.lon)
+            put("accuracy", record.accuracy.toDouble())
+            put("timestamp", record.timestamp)
+            put("address", record.address)
+        })
+    }
+    context.getSharedPreferences(PARKING_PREFS, Context.MODE_PRIVATE).edit().putString(PARKING_HISTORY, array.toString()).apply()
+}
+
+private suspend fun captureParkingLocation(context: Context): Location? = suspendCancellableCoroutine { continuation ->
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    var best: Location? = null
+    var finished = false
+    val handler = Handler(Looper.getMainLooper())
+    lateinit var listener: LocationListener
+    fun finish() {
+        if (finished) return
+        finished = true
+        try { manager.removeUpdates(listener) } catch (_: Exception) { }
+        handler.removeCallbacksAndMessages(null)
+        if (continuation.isActive) continuation.resume(best)
+    }
+    listener = LocationListener { location ->
+        val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
+        if (best == null || accuracy < (if (best!!.hasAccuracy()) best!!.accuracy else Float.MAX_VALUE)) best = Location(location)
+        if (accuracy <= 35f) finish()
+    }
+    continuation.invokeOnCancellation {
+        handler.post {
+            try { manager.removeUpdates(listener) } catch (_: Exception) { }
+            handler.removeCallbacksAndMessages(null)
+        }
+    }
+    try {
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) { finish(); return@suspendCancellableCoroutine }
+        providers.forEach { provider ->
+            try { manager.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper()) } catch (_: SecurityException) { }
+        }
+        handler.postDelayed({ finish() }, 5000L)
+    } catch (_: Exception) { finish() }
+}
+
+private suspend fun resolveParkingAddress(context: Context, lat: Double, lon: Double): String = withContext(Dispatchers.IO) {
+    if (!Geocoder.isPresent()) return@withContext ""
+    try {
+        @Suppress("DEPRECATION")
+        Geocoder(context, Locale.forLanguageTag("el-GR")).getFromLocation(lat, lon, 1)
+            ?.firstOrNull()?.let { address ->
+                listOfNotNull(address.thoroughfare, address.subThoroughfare, address.locality ?: address.subAdminArea)
+                    .filter { it.isNotBlank() }.joinToString(" ")
+            }.orEmpty()
+    } catch (_: Exception) { "" }
+}
+
+private fun openParkingMap(context: Context, record: ParkingRecord) {
+    val uri = Uri.parse("https://www.openstreetmap.org/?mlat=${record.lat}&mlon=${record.lon}#map=18/${record.lat}/${record.lon}")
+    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+}
+
+private fun navigateToParking(context: Context, record: ParkingRecord) {
+    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${record.lat},${record.lon}")
+    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+}
+
+@Composable
+fun ParkingFeatureScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val history = remember { mutableStateListOf<ParkingRecord>() }
+    var capturing by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var permissionRequested by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true || result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            scope.launch {
+                capturing = true
+                message = "Εντοπισμός θέσης για 5 δευτερόλεπτα…"
+                val location = captureParkingLocation(context)
+                if (location == null) {
+                    message = "Δεν βρέθηκε θέση. Η προηγούμενη αποθηκευμένη θέση παραμένει."
+                } else {
+                    val address = resolveParkingAddress(context, location.latitude, location.longitude)
+                    val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address)
+                    val updated = (listOf(record) + history).distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
+                    writeParkingHistory(context, updated)
+                    history.clear(); history.addAll(updated)
+                    message = if (address.isBlank()) "Η θέση αποθηκεύτηκε. Δεν βρέθηκε οδός." else "✓ Η θέση αποθηκεύτηκε."
+                }
+                capturing = false
+            }
+        } else {
+            message = "Δεν δόθηκε άδεια τοποθεσίας. Μπορείς να την ενεργοποιήσεις από τις ρυθμίσεις."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        history.clear()
+        history.addAll(readParkingHistory(context))
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("‹  Όλες οι εφαρμογές", color = parkingAccent)
+            Button(onClick = onBack) { Text("Επιστροφή") }
+            Text("Πάρκινγκ", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Αποθήκευσε τη θέση του αυτοκινήτου σου και βρες την ξανά εύκολα.", color = parkingMuted)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (history.isEmpty()) "Δεν υπάρχει αποθηκευμένη θέση" else "Τελευταία αποθηκευμένη θέση", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    val current = history.firstOrNull()
+                    if (current != null) {
+                        Text(current.address.ifBlank { "Η θέση έχει αποθηκευτεί" }, color = parkingAccent, style = MaterialTheme.typography.titleMedium)
+                        Text(SimpleDateFormat("EEE d MMM yyyy · HH:mm", Locale.forLanguageTag("el-GR")).format(Date(current.timestamp)), color = parkingMuted)
+                        Text("${"%.5f".format(Locale.US, current.lat)}, ${"%.5f".format(Locale.US, current.lon)} · ακρίβεια ${current.accuracy.toInt()} m", color = parkingMuted, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { openParkingMap(context, current) }) { Text("Χάρτης") }
+                            Button(onClick = { navigateToParking(context, current) }) { Text("Πλοήγηση") }
+                        }
+                    } else {
+                        Text("Πάτησε «Αποθήκευση θέσης» όταν σταθμεύσεις.", color = parkingMuted)
+                    }
+                    Button(
+                        enabled = !capturing,
+                        onClick = {
+                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (fine || coarse) {
+                                scope.launch {
+                                    capturing = true
+                                    message = "Εντοπισμός θέσης για 5 δευτερόλεπτα…"
+                                    val location = captureParkingLocation(context)
+                                    if (location == null) message = "Δεν βρέθηκε θέση. Η προηγούμενη αποθηκευμένη θέση παραμένει."
+                                    else {
+                                        val address = resolveParkingAddress(context, location.latitude, location.longitude)
+                                        val record = ParkingRecord(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else 0f, System.currentTimeMillis(), address)
+                                        val updated = (listOf(record) + history).distinctBy { "${it.timestamp}:${it.lat}:${it.lon}" }.take(HISTORY_LIMIT)
+                                        writeParkingHistory(context, updated)
+                                        history.clear(); history.addAll(updated)
+                                        message = if (address.isBlank()) "Η θέση αποθηκεύτηκε. Δεν βρέθηκε οδός." else "✓ Η θέση αποθηκεύτηκε."
+                                    }
+                                    capturing = false
+                                }
+                            } else {
+                                permissionRequested = true
+                                permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (capturing) CircularProgressIndicator() else Text("⌖  Αποθήκευση θέσης")
+                    }
+                    if (capturing) Text("Καταγραφή GPS σε εξέλιξη…", color = parkingAccent)
+                    if (message.isNotBlank()) Text(message, color = parkingMuted)
+                }
+            }
+        }
+        if (history.isNotEmpty()) {
+            item { Text("Οι 5 τελευταίες θέσεις", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+            items(history.drop(1), key = { it.timestamp }) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(record.address.ifBlank { "Αποθηκευμένη θέση" }, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text(SimpleDateFormat("d/M/yyyy · HH:mm", Locale.forLanguageTag("el-GR")).format(Date(record.timestamp)), color = parkingMuted, fontSize = 12.sp)
+                        Text("${"%.5f".format(Locale.US, record.lat)}, ${"%.5f".format(Locale.US, record.lon)}", color = parkingMuted, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { openParkingMap(context, record) }) { Text("Χάρτης") }
+                            Button(onClick = { navigateToParking(context, record) }) { Text("Πλοήγηση") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
