@@ -38,12 +38,14 @@ private val tasks=listOf(
  Task("putaway","Τακτοποίηση","📦",false),Task("ioniki","Ιονική","📦",false),Task("creta","Creta Farm","📦",false)
 )
 private val routes=listOf("Α","Β","Γ","Δ")
+private val putawayDefaults=listOf("Ιονική","Ιονική παρακαταθήκη","Creta Farm","Βιοσαλ","Βικρε","Θύρα","Μέγα γύρος","Magma Carta")
+private const val PUTAWAY_PREFIX="@put:"
 private const val LOCAL="seemsfunny.apothiki.native"
 private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
 private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("EEE d MMM yyyy",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){v}
 private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));c.time=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();c.add(Calendar.DAY_OF_MONTH,n);return SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(c.time)}
 private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
-private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(if(task.area)route else "@job")?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
+private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val key=if(task.area||task.key=="putaway")route else "@job";val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(key)?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
 private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
 private fun normalizedStaffName(value:String)=Normalizer.normalize(value,Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"),"").lowercase(Locale.ROOT).replace('ς','σ')
 private fun fixedStaff(data:WorkSnapshot?,firstName:String,day:String):WorkStaff?=
@@ -73,6 +75,8 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  var revision by remember{mutableStateOf(0L)}
  var day by remember{mutableStateOf(today())}
  var route by remember{mutableStateOf("Α")}
+ var putawayKey by remember{mutableStateOf(PUTAWAY_PREFIX+"Ιονική")}
+ var newPutawayTask by remember{mutableStateOf("")}
  var taskKey by remember{mutableStateOf("freezer")}
  var selectedIds by remember{mutableStateOf(setOf<String>())}
  var loading by remember{mutableStateOf(false)}
@@ -97,25 +101,27 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
  val data=staff
  if(data==null){WorkDirectoryLoginScreen(onBack=onBack){refresh++};return}
  val task=tasks.first{it.key==taskKey}
- val existing=selected(snapshot,day,task,route)
- val entryKey=if(task.area)route else "@job"
+ val selectionKey=if(task.key=="putaway")putawayKey else route
+ val existing=selected(snapshot,day,task,selectionKey)
+ val entryKey=if(task.area)route else if(task.key=="putaway")putawayKey else "@job"
  val routeOptions=plannedRoutes(snapshot,day)
  val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
  val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
  val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
  val minSelection=if(task.key=="creta")maxSelection else 1
  val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
- val putawayDefault=if(task.key=="putaway")fixedStaff(data,"Θωμάς",day)else null
+ val putawayDefault=if(task.key=="putaway"&&putawayKey.startsWith(PUTAWAY_PREFIX))fixedStaff(data,"Θωμάς",day)else null
  val canSave=selectedIds.size>=minSelection||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
  val canEdit=data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped)
  val people=staffAvailable(data,day)
  fun selectTask(key:String){
   taskKey=key
   val nextTask=tasks.first{it.key==key}
-  val saved=selected(snapshot,day,nextTask,route)
+  val saved=selected(snapshot,day,nextTask,if(key=="putaway")putawayKey else route)
   val fixed=if(day==today())when(key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
   selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
  }
+ fun selectPutaway(value:String){putawayKey=value;selectedIds=selected(snapshot,day,task,value);newPutawayTask=""}
  fun selectRoute(value:String){
   route=value
   val saved=selected(snapshot,day,task,value)
@@ -127,7 +133,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   val options=plannedRoutes(snapshot,value)
   if(route !in options&&options.isNotEmpty())route=options.first()
   val nextTask=tasks.first{it.key==taskKey}
-  val saved=selected(snapshot,value,nextTask,route)
+  val saved=selected(snapshot,value,nextTask,if(taskKey=="putaway")putawayKey else route)
   val fixed=if(value==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",value);"creta"->fixedStaff(data,"Νίκος",value);else->null}else null
   selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
  }
@@ -204,7 +210,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
   item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-   Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
+   Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else if(task.key=="putaway")"Ποιοι τακτοποίησαν: "+putawayKey.removePrefix(PUTAWAY_PREFIX) else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+people.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
    if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
    people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit,onCheckedChange={v->if(!v&&requiredFixed?.id==person.id)message="Σταθερό πόστο: "+person.name+"." else if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
