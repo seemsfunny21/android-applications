@@ -106,6 +106,17 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         dialog = "finish"
     }
 
+    fun openPlanned(ride: VoltesRide) {
+        selectedRide = ride
+        title = ride.title
+        date = ride.date
+        time = ride.time
+        timePeriod = ride.timePeriod.ifBlank { "morning" }
+        place = ride.place
+        estimate = if (ride.estimateKm > 0) ride.estimateKm.toString() else ""
+        routeType = "flat"
+        dialog = "editPlanned"
+    }
     fun openCompleted(ride: VoltesRide) {
         selectedRide = ride
         editCompletedTitle = ride.title
@@ -176,6 +187,7 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                             Text("Δηλώσεις: ${ride.participants} · Εκτίμηση: ${ride.estimateKm} km", color = adminMuted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(enabled = !busy, onClick = { startFinish(ride) }) { Text("Ολοκλήρωση") }
+                                OutlinedButton(enabled = !busy, onClick = { openPlanned(ride) }) { Text("Επεξεργασία") }
                                 OutlinedButton(enabled = !busy, onClick = { selectedRide = ride; dialog = "deleteRide" }) { Text("Διαγραφή") }
                             }
                         }
@@ -335,6 +347,29 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         }
     }
 
+    if (dialog == "editPlanned" && selectedRide != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Επεξεργασία προγραμματισμένης βόλτας") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                AdminField("Τίτλος", title) { title = it }
+                AdminField("Ημερομηνία (YYYY-MM-DD)", date) { date = it }
+                AdminField("Ώρα (HH:MM)", time) { time = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("morning" to "Πρωί", "noon" to "Μεσημέρι", "afternoon" to "Απόγευμα").forEach { (v, label) -> FilterChip(selected = timePeriod == v, onClick = { timePeriod = v }, label = { Text(label) }) }
+                }
+                AdminField("Σημείο συνάντησης", place) { place = it }
+                AdminField("Εκτιμώμενα χιλιόμετρα", estimate) { estimate = it }
+                Text("Η υπάρχουσα αποθηκευμένη διαδρομή διατηρείται.", color = adminMuted, fontSize = 11.sp)
+            }
+        }, confirmButton = {
+            TextButton(enabled = !busy && date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && place.isNotBlank() && (time.matches(Regex("([01]\\d|2[0-3]):[0-5]\\d")) || timePeriod.isNotBlank()), onClick = {
+                val fields = JSONObject().put("id", selectedRide!!.id).put("title", title.trim()).put("date", date).put("time", time)
+                    .put("timePeriod", timePeriod).put("place", place.trim()).put("estimate", estimate.toDoubleOrNull())
+                    .put("routeType", "flat").put("keepRoute", true)
+                run("editPlannedRide", fields, "Η προγραμματισμένη βόλτα ενημερώθηκε.")
+                dialog = ""
+            }) { Text("Αποθήκευση") }
+        }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
     if (dialog == "finish" && selectedRide != null) {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Ολοκλήρωση βόλτας") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
