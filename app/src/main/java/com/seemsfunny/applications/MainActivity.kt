@@ -27,6 +27,7 @@ import com.seemsfunny.applications.feature.voltes.NativePushClient
 import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
 import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.dromologia.DromologiaFeatureScreen
+import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -208,6 +209,8 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
   RemindersFeatureScreen(onBack={selected=null})
  } else if(selected=="dromologia") {
   DromologiaFeatureScreen(onBack={selected=null})
+ } else if(selected=="parking") {
+  ParkingFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
