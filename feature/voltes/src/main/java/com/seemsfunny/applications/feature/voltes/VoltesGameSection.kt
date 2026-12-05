@@ -73,8 +73,10 @@ fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLog
     }
     fun adminRefresh() {
         scope.launch {
-            try { adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) } }
-            catch (e: Exception) { notice = e.message ?: "Δεν φορτώθηκε η διαχείριση." }
+            try {
+                adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) }
+                seasonState = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "season_state", admin = true) }
+            } catch (e: Exception) { notice = e.message ?: "Δεν φορτώθηκε η διαχείριση." }
         }
     }
     fun adminChange(action: String, fields: JSONObject, success: String) {
