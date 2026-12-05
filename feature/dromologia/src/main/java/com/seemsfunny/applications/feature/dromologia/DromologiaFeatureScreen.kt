@@ -124,22 +124,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
-
-    LaunchedEffect(reload) {
-        loading = true
-        error = ""
-        try { state = withContext(Dispatchers.IO) { fetchState() } }
-        catch (e: Exception) { error = e.message ?: "Δεν ήταν δυνατή η σύνδεση." }
-        finally { loading = false }
-    }
-
-    fun action(block: suspend () -> Unit) {
-        if (working) return
-        // UI callbacks only launch through a state-keyed effect below.
-        message = ""
-        working = true
-        reload++
-    }
+    var pendingAction by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -199,7 +184,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                                         error = ""
                                         // State update is performed on IO; refresh happens after it completes.
                                         reload++
-                                        pendingAction = { postAction("start", JSONObject().put("p_route", route.code).put("p_driver", driver.id)) }
+                                        pendingAction = "start" to JSONObject().put("p_route", route.code).put("p_driver", driver.id)
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Αναχώρηση · ${driver.name}") }
@@ -210,7 +195,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                             if (run.arrival == null) {
                                 Button(enabled = !working, onClick = {
                                     working = true; error = ""; message = ""
-                                    pendingAction = { postAction("arrive", JSONObject().put("p_run", run.id)) }
+                                    pendingAction = "arrive" to JSONObject().put("p_run", run.id)
                                     reload++
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση άφιξης") }
                             } else {
@@ -238,22 +223,20 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(reload, tab) {
-        val task = pendingAction
-        if (task != null) {
-            try {
-                withContext(Dispatchers.IO) { task() }
-                message = "Η καταχώριση συγχρονίστηκε."
-                pendingAction = null
-                state = withContext(Dispatchers.IO) { fetchState() }
-            } catch (e: Exception) {
-                error = e.message ?: "Η ενέργεια απέτυχε."
-                pendingAction = null
-            } finally { working = false }
-        } else if (tab == "history") {
-            try { history = withContext(Dispatchers.IO) { fetchHistory() } }
-            catch (e: Exception) { error = e.message ?: "Δεν φορτώθηκε το ιστορικό." }
+        loading = true
+        error = ""
+        val action = pendingAction
+        try {
+            if (action != null) withContext(Dispatchers.IO) { postAction(action.first, action.second) }
+            state = withContext(Dispatchers.IO) { fetchState() }
+            if (tab == "history") history = withContext(Dispatchers.IO) { fetchHistory() }
+            if (action != null) message = "Η καταχώριση συγχρονίστηκε."
+        } catch (e: Exception) {
+            error = e.message ?: "Η ενέργεια απέτυχε."
+        } finally {
+            pendingAction = null
+            loading = false
+            working = false
         }
     }
-}
 
-private var pendingAction: (() -> Unit)? = null
