@@ -32,8 +32,8 @@ import java.time.YearMonth
 private val panel=Color(0xFF102844)
 private val accent=Color(0xFF75B7FF)
 private val muted=Color(0xFFB8C7D9)
-private data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
-private val tasks=listOf(
+internal data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
+internal val tasks=listOf(
  Task("freezer","Κατάψυξη","🧊",true),Task("other","Άλλοι χώροι","📦",true),
  Task("dry","Ξηρό","🏬",true),Task("chill","Συντήρηση","❄️",true),
  Task("orders","Παραγγελίες","📋",false),Task("receiving","Παραλαβή","🚚",false),
@@ -41,7 +41,7 @@ private val tasks=listOf(
 )
 private val routes=listOf("Α","Β","Γ","Δ")
 private val putawayDefaults=listOf("Ιονική","Ιονική παρακαταθήκη","Creta Farm","Βιοσαλ","Βικρε","Θύρα","Μέγα γύρος","Magma Carta")
-private const val PUTAWAY_PREFIX="@put:"
+internal const val PUTAWAY_PREFIX="@put:"
 private fun putawayNames(snapshot:JSONObject?):List<String>{
  val names=linkedSetOf<String>().apply{addAll(putawayDefaults)}
  val days=snapshot?.optJSONObject("days")?:return names.toList()
