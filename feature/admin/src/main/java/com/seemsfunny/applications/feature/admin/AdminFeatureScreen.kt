@@ -133,6 +133,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
     token=received;password="";message="Σύνδεση επιτυχής."
     loading=false
     run("status")
+    backupStatus()
    }catch(e:Exception){message=e.message?:"Αποτυχία σύνδεσης.";loading=false}
   }
  }
@@ -152,7 +153,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
    }
   }else{
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-    OutlinedButton(onClick={ { run("status"); backupStatus() } },enabled=!loading,modifier=Modifier.weight(1f)){Text("Ανανέωση")}
+    OutlinedButton(onClick={ run("status"); backupStatus() },enabled=!loading,modifier=Modifier.weight(1f)){Text("Ανανέωση")}
     Button(onClick={run("check")},enabled=!loading,modifier=Modifier.weight(1f)){Text("Πλήρης έλεγχος")}
    }
    Button(onClick={run("repair")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text(if(loading)"Εργασία σε εξέλιξη…" else "Ασφαλής συντήρηση")}
