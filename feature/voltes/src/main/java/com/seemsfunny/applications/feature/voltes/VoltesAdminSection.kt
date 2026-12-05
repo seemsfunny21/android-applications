@@ -2,6 +2,7 @@ package com.seemsfunny.applications.feature.voltes
 
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,10 +73,41 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
     var historySlowed by remember { mutableStateOf("") }
     var historyStrava by remember { mutableStateOf("") }
     var historyRouteId by remember { mutableStateOf("") }
+    var ocrTarget by remember { mutableStateOf("finish") }
+    var ocrStatus by remember { mutableStateOf("") }
+    var ocrBusy by remember { mutableStateOf(false) }
     var editCompletedTitle by remember { mutableStateOf("") }
     var editCompletedAttendees by remember { mutableStateOf("") }
     var editCompletedPoints by remember { mutableStateOf("") }
     var editCompletedType by remember { mutableStateOf("flat") }
+
+    val stravaImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                ocrBusy = true
+                ocrStatus = "Ανάγνωση screenshot Strava…"
+                try {
+                    val metrics = withContext(Dispatchers.IO) { readVoltesStravaMetrics(context, uri) }
+                    val found = mutableListOf<String>()
+                    if (ocrTarget == "finish") {
+                        metrics.distanceKm?.let { finishKm = "%.2f".format(java.util.Locale.US, it); found += "Απόσταση" }
+                        metrics.averageSpeed?.let { finishSpeed = "%.1f".format(java.util.Locale.US, it); found += "Μέση ταχύτητα" }
+                        metrics.movingMinutes?.let { finishMinutes = it.toString(); found += "Χρόνος κίνησης" }
+                        metrics.elevationGain?.let { finishElevation = it.toString(); found += "Υψομετρικά" }
+                    } else {
+                        metrics.distanceKm?.let { historyKm = "%.2f".format(java.util.Locale.US, it); found += "Απόσταση" }
+                        metrics.averageSpeed?.let { historySpeed = "%.1f".format(java.util.Locale.US, it); found += "Μέση ταχύτητα" }
+                        metrics.movingMinutes?.let { historyMinutes = it.toString(); found += "Χρόνος κίνησης" }
+                        metrics.elevationGain?.let { historyElevation = it.toString(); found += "Υψομετρικά" }
+                    }
+                    ocrStatus = if (found.isEmpty()) "Δεν αναγνωρίστηκαν με ασφάλεια οι μετρήσεις. Συμπλήρωσέ τες χειροκίνητα."
+                        else "Αναγνωρίστηκαν: " + found.joinToString(", ") + ". Έλεγξε όλες τις τιμές πριν αποθηκεύσεις."
+                } catch (e: Exception) {
+                    ocrStatus = e.message ?: "Η ανάγνωση απέτυχε. Συμπλήρωσε τις τιμές χειροκίνητα."
+                } finally { ocrBusy = false }
+            }
+        }
+    }
 
     val saveBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -227,6 +259,12 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                         AdminCard {
                             Text("Προσθήκη παλαιότερης βόλτας", color = adminText, fontWeight = FontWeight.Bold)
                             AdminField("Τίτλος", historyTitle) { historyTitle = it }
+                            Button(enabled = !busy && !ocrBusy, onClick = {
+                                ocrTarget = "history"; ocrStatus = ""
+                                stravaImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) { Text(if (ocrBusy && ocrTarget == "history") "Ανάγνωση…" else "📷 Ανάγνωση screenshot Strava") }
+                            if (ocrTarget == "history" && ocrStatus.isNotBlank()) Text(ocrStatus, color = adminMuted, fontSize = 11.sp)
+                            Text("Η εικόνα αναλύεται τοπικά στη συσκευή και δεν αποστέλλεται.", color = adminMuted, fontSize = 10.sp)
                             AdminField("Ημερομηνία (YYYY-MM-DD)", historyDate) { historyDate = it }
                             AdminField("Ώρα (HH:MM)", historyTime) { historyTime = it }
                             AdminField("Χιλιόμετρα", historyKm) { historyKm = it }
@@ -422,6 +460,12 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Ολοκλήρωση βόλτας") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(selectedRide!!.title)
+                Button(enabled = !busy && !ocrBusy, onClick = {
+                    ocrTarget = "finish"; ocrStatus = ""
+                    stravaImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text(if (ocrBusy && ocrTarget == "finish") "Ανάγνωση…" else "📷 Ανάγνωση screenshot Strava") }
+                if (ocrTarget == "finish" && ocrStatus.isNotBlank()) Text(ocrStatus, color = adminMuted, fontSize = 11.sp)
+                Text("Η εικόνα αναλύεται τοπικά στη συσκευή και δεν αποστέλλεται.", color = adminMuted, fontSize = 10.sp)
                 AdminField("Πραγματικά km", finishKm) { finishKm = it }
                 AdminField("Μέση ταχύτητα km/h", finishSpeed) { finishSpeed = it }
                 AdminField("Χρόνος κίνησης σε λεπτά", finishMinutes) { finishMinutes = it }
