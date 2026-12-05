@@ -137,8 +137,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          event.options.forEach{option->
           val chosen=picks[event.id]==option.key
           if(chosen)Button(onClick={picks=picks-optionKey(event.id)},modifier=Modifier.weight(1f),enabled=isOpen){Text(option.label+" · "+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
-          else OutlinedButton(onClick={picks=picks+(event.id to option.key)},modifier=Modifier.weight(1f),enabled=isOpen&&event.canBet&&(picks.containsKey(event.id)||picks.size<6)){Text(option.label+"
-"+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
+          else OutlinedButton(onClick={picks=picks+(event.id to option.key)},modifier=Modifier.weight(1f),enabled=isOpen&&event.canBet&&(picks.containsKey(event.id)||picks.size<6)){Text(option.label+" · "+String.format(Locale.US,"%.2f",option.odds),fontSize=10.sp)}
          }
         }
        }
