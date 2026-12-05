@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,6 +42,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val panel = Color(0xFF102844)
 private val accent = Color(0xFF75B7FF)
@@ -50,6 +56,9 @@ private val categories = listOf("general" to "Γενικά", "bike" to "Ποδή
 fun RemindersFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val records = remember { mutableStateListOf<ReminderRecord>() }
+    val scope = rememberCoroutineScope()
+    var backupMessage by remember { mutableStateOf("") }
+    var pendingImport by remember { mutableStateOf<List<ReminderRecord>?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
@@ -86,6 +95,49 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         editorOpen = false
     }
 
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val snapshot = records.toList()
+                withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(exportReminderBackup(snapshot)) }
+                }
+                backupMessage = "Το αντίγραφο εξήχθη επιτυχώς."
+            } catch (e: Exception) {
+                backupMessage = e.message ?: "Αποτυχία εξαγωγής."
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                    val output = java.io.ByteArrayOutputStream()
+                    input.use { stream ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 2_000_000) { "Το αρχείο είναι πολύ μεγάλο." }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    parseReminderBackup(String(output.toByteArray(), Charsets.UTF_8))
+                }
+                pendingImport = imported
+                backupMessage = ""
+            } catch (e: Exception) {
+                backupMessage = e.message ?: "Το αρχείο δεν είναι έγκυρο αντίγραφο."
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { reload() }
 
     LazyColumn(
@@ -98,6 +150,20 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             Text("Υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Αντίγραφο ασφαλείας", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            exportLauncher.launch("reminder-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) + ".json")
+                        }) { Text("Εξαγωγή") }
+                        TextButton(onClick = {
+                            importLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream"))
+                        }) { Text("Εισαγωγή") }
+                    }
+                    if (backupMessage.isNotBlank()) Text(backupMessage, color = muted, fontSize = 11.sp)
+                }
+            }
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 TextButton(onClick = {
                     try {
@@ -146,6 +212,25 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    pendingImport?.let { imported ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Εισαγωγή αντιγράφου") },
+            text = { Text("Θα αντικατασταθούν οι τοπικές υπενθυμίσεις με " + imported.size + " εγγραφές. Συνέχεια;") },
+            confirmButton = {
+                Button(onClick = {
+                    records.toList().forEach { ReminderScheduler.cancel(context, it.id) }
+                    ReminderStore.write(context, imported)
+                    imported.filter { it.enabled && !it.completed }.forEach { ReminderScheduler.schedule(context, it) }
+                    pendingImport = null
+                    reload()
+                    backupMessage = "Εισήχθησαν " + imported.size + " υπενθυμίσεις."
+                }) { Text("Αντικατάσταση") }
+            },
+            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Άκυρο") } }
+        )
     }
 
     if (editorOpen) {
