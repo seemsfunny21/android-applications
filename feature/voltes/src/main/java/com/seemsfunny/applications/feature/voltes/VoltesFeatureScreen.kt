@@ -1,5 +1,7 @@
 package com.seemsfunny.applications.feature.voltes
 
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
@@ -60,7 +62,13 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var profileNewPassword by remember { mutableStateOf("") }
     var profileConfirmPassword by remember { mutableStateOf("") }
     var adminPin by remember { mutableStateOf("") }
+    var activityConnected by remember { mutableStateOf(false) }
 
+    LaunchedEffect(member?.name) {
+        activityConnected = if (member == null) false else runCatching {
+            withContext(Dispatchers.IO) { VoltesRepository.activityLinkAction(context, "activityLinkStatus").optBoolean("connected") }
+        }.getOrDefault(false)
+    }
     suspend fun refresh() {
         state = withContext(Dispatchers.IO) { VoltesRepository.loadState(context) }
     }
@@ -197,6 +205,44 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55302D), contentColor = white)
                                             ) { Text("Αποσύνδεση") }
+                                        }
+                                    }
+                                }
+                                item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Text("⌚ Σύνδεση Activity", color = white, fontWeight = FontWeight.Bold)
+                                            Text(if (activityConnected) "Το Activity είναι συνδεδεμένο με το προφίλ ${member!!.name}." else "Σύνδεσε το Activity για να συγχρονίζονται τα βήματα από Health Connect και να υπολογίζονται οι ανταμοιβές.", color = muted, fontSize = 12.sp)
+                                            Button(enabled = !loading, onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        val code = withContext(Dispatchers.IO) {
+                                                            VoltesRepository.activityLinkAction(context, "createActivityPairCode").optString("pairCode")
+                                                        }
+                                                        require(code.matches(Regex("^[0-9a-f]{64}$"))) { "Δεν δημιουργήθηκε έγκυρος σύνδεσμος." }
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("seemsfunnyactivity://connect?code=$code")))
+                                                        message = "Άνοιξε το Activity για να ολοκληρωθεί η ασφαλής σύνδεση."
+                                                    } catch (e: Exception) {
+                                                        message = e.message ?: "Η σύνδεση Activity απέτυχε."
+                                                    } finally { loading = false }
+                                                }
+                                            }) { Text(if (activityConnected) "Επανασύνδεση Activity" else "Σύνδεση Activity") }
+                                            if (activityConnected) {
+                                                TextButton(enabled = !loading, onClick = {
+                                                    scope.launch {
+                                                        loading = true
+                                                        try {
+                                                            withContext(Dispatchers.IO) { VoltesRepository.activityLinkAction(context, "revokeActivityLink") }
+                                                            activityConnected = false
+                                                            message = "Το Activity αποσυνδέθηκε."
+                                                        } catch (e: Exception) {
+                                                            message = e.message ?: "Η αποσύνδεση απέτυχε."
+                                                        } finally { loading = false }
+                                                    }
+                                                }) { Text("Αποσύνδεση Activity", color = Color(0xFFFF7777)) }
+                                            }
+                                            Text("Ο σύνδεσμος είναι μίας χρήσης και λήγει σε 5 λεπτά.", color = muted, fontSize = 10.sp)
                                         }
                                     }
                                 }
