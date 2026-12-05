@@ -30,10 +30,11 @@ private val gameMuted = Color(0xFFB3BBB6)
 private val gameWhite = Color(0xFFF1F3F2)
 
 @Composable
-fun VoltesGameSection(member: VoltesMember?, onNeedLogin: () -> Unit) {
+fun VoltesGameSection(member: VoltesMember?, isAdmin: Boolean = false, onNeedLogin: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<JSONObject?>(null) }
+    var adminData by remember { mutableStateOf<JSONObject?>(null) }
     var tab by remember { mutableStateOf("activity") }
     var sport by remember { mutableStateOf("bike") }
     var amount by remember { mutableStateOf("") }
@@ -55,6 +56,24 @@ fun VoltesGameSection(member: VoltesMember?, onNeedLogin: () -> Unit) {
                 data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
                 notice = "Τα στοιχεία ενημερώθηκαν."
             } catch (e: Exception) { notice = e.message ?: "Αποτυχία φόρτωσης." }
+            finally { busy = false }
+        }
+    }
+    fun adminRefresh() {
+        scope.launch {
+            try { adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) } }
+            catch (e: Exception) { notice = e.message ?: "Δεν φορτώθηκε η διαχείριση." }
+        }
+    }
+    fun adminAct(action: String, id: String) {
+        scope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, action, JSONObject().put("target", id), admin = true) }
+                adminData = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "admin_state", admin = true) }
+                data = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+                notice = "Η διαχείριση ενημερώθηκε."
+            } catch (e: Exception) { notice = e.message ?: "Η ενέργεια απέτυχε." }
             finally { busy = false }
         }
     }
@@ -113,7 +132,7 @@ fun VoltesGameSection(member: VoltesMember?, onNeedLogin: () -> Unit) {
             return@Column
         }
 
-        val tabs = listOf("activity" to "Άθληση", "shop" to "Κατάστημα", "plans" to "Ομαδικά", "awards" to "Επιτεύγματα", "members" to "Κατάταξη", "chat" to "Chat")
+        val tabs = listOf("activity" to "Άθληση", "shop" to "Κατάστημα", "plans" to "Ομαδικά", "awards" to "Επιτεύγματα", "members" to "Κατάταξη", "chat" to "Chat") + if (isAdmin) listOf("admin" to "Admin") else emptyList()
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEach { (key, label) ->
                 Button(onClick = { tab = key }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -124,6 +143,32 @@ fun VoltesGameSection(member: VoltesMember?, onNeedLogin: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         when (tab) {
+            "admin" -> {
+                LaunchedEffect(tab, isAdmin) { if (isAdmin && adminData == null) adminRefresh() }
+                val a = adminData
+                if (a == null) { GameCard { Text("Φόρτωση διαχείρισης…", color = gameMuted); Button(onClick = { adminRefresh() }) { Text("Ανανέωση") } } }
+                else {
+                    GameCard { Text("Εκκρεμείς εγκρίσεις", color = gameWhite, fontWeight = FontWeight.Bold); Text("Έγκρινε μέλη και δραστηριότητες πριν πιστωθούν οι ανταμοιβές.", color = gameMuted, fontSize = 12.sp); Button(enabled = !busy, onClick = { adminRefresh() }) { Text("↻ Ανανέωση") } }
+                    val pendingMembers = a.optJSONArray("pendingMembers") ?: JSONArray()
+                    GameCard {
+                        Text("Νέα μέλη · ${pendingMembers.length()}", color = gameWhite, fontWeight = FontWeight.Bold)
+                        if (pendingMembers.length() == 0) Text("Δεν υπάρχουν αιτήσεις.", color = gameMuted)
+                        for (i in 0 until pendingMembers.length()) { val m = pendingMembers.optJSONObject(i) ?: continue; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(m.optString("name"), color = gameWhite); Button(enabled = !busy, onClick = { adminAct("approve_member", m.optString("id")) }) { Text("Έγκριση") } } }
+                    }
+                    val pendingActivities = a.optJSONArray("pendingActivities") ?: JSONArray()
+                    GameCard {
+                        Text("Δραστηριότητες · ${pendingActivities.length()}", color = gameWhite, fontWeight = FontWeight.Bold)
+                        if (pendingActivities.length() == 0) Text("Δεν υπάρχουν εκκρεμείς καταχωρίσεις.", color = gameMuted)
+                        for (i in 0 until pendingActivities.length()) { val v = pendingActivities.optJSONObject(i) ?: continue; Text("${v.optString("name")} · ${v.optString("sport")} · ${v.optString("amount")} · ${v.optString("day")}", color = gameMuted, fontSize = 12.sp); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !busy, onClick = { adminAct("approve_activity", v.optString("id")) }) { Text("Έγκριση") }; TextButton(enabled = !busy, onClick = { adminAct("reject_activity", v.optString("id")) }) { Text("Απόρριψη", color = Color(0xFFFF7777)) } } }
+                    }
+                    val pendingGroups = a.optJSONArray("pendingGroups") ?: JSONArray()
+                    GameCard {
+                        Text("Ομαδικές δραστηριότητες · ${pendingGroups.length()}", color = gameWhite, fontWeight = FontWeight.Bold)
+                        if (pendingGroups.length() == 0) Text("Δεν υπάρχουν εκκρεμείς ομαδικές δραστηριότητες.", color = gameMuted)
+                        for (i in 0 until pendingGroups.length()) { val g = pendingGroups.optJSONObject(i) ?: continue; Text("${g.optString("name")} · ${g.optString("sport")} · ${g.optString("amount")} · ${g.optString("day")} · ${g.optInt("people")} συμμετέχοντες · ${g.optInt("waiting")} αναμονή", color = gameMuted, fontSize = 12.sp); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !busy && g.optInt("waiting") == 0, onClick = { adminAct("approve_group", g.optString("id")) }) { Text("Έγκριση") }; TextButton(enabled = !busy, onClick = { adminAct("reject_group", g.optString("id")) }) { Text("Απόρριψη", color = Color(0xFFFF7777)) } } }
+                    }
+                }
+            }
             "activity" -> {
                 val sports = listOf("bike" to "🚴 Ποδηλασία", "run" to "🏃 Τρέξιμο", "walk" to "🚶 Περπάτημα", "gym" to "🏋️ Γυμναστήριο", "steps" to "👣 Βήματα")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
