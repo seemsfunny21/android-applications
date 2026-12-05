@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.seemsfunny.applications.feature.voltes.NativePushClient
 import java.util.concurrent.Executors
 
 class SeemsFunnyMessagingService : FirebaseMessagingService() {
