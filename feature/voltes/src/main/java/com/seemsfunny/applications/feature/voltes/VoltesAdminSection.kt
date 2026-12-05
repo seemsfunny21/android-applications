@@ -246,7 +246,10 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                             Text(route.name, color = adminText, fontWeight = FontWeight.Bold)
                             Text(route.points.joinToString(" → "), color = adminMuted, fontSize = 12.sp)
                             Text("${route.estimateKm ?: "—"} km · ${route.routeType}", color = adminMuted, fontSize = 11.sp)
-                            OutlinedButton(onClick = { openRoute(route) }, enabled = !busy) { Text("Επεξεργασία") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { openRoute(route) }, enabled = !busy) { Text("Επεξεργασία") }
+                                OutlinedButton(onClick = { selectedRoute = route; dialog = "deleteRoute" }, enabled = !busy) { Text("Διαγραφή") }
+                            }
                         }
                     }
                 }
@@ -431,6 +434,12 @@ fun VoltesAdminSection(state: VoltesState, onRefresh: () -> Unit) {
                 dialog = ""
             }) { Text("Αποθήκευση") }
         }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
+    }
+    if (dialog == "deleteRoute" && selectedRoute != null) {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Διαγραφή αποθηκευμένης διαδρομής") },
+            text = { Text("Να διαγραφεί η διαδρομή «${selectedRoute!!.name}»; Οι παλιές βόλτες διατηρούν τα σημεία τους.") },
+            confirmButton = { TextButton(enabled = !busy, onClick = { run("deleteRoute", JSONObject().put("id", selectedRoute!!.id), "Η διαδρομή διαγράφηκε."); dialog = "" }) { Text("Διαγραφή") } },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
     }
     if (dialog == "deleteRide" && selectedRide != null) {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("Διαγραφή βόλτας") }, text = { Text("Να διαγραφεί η βόλτα «${selectedRide!!.title}»;") }, confirmButton = { TextButton(onClick = { run("delete", JSONObject().put("id", selectedRide!!.id), "Η βόλτα διαγράφηκε."); dialog = "" }) { Text("Διαγραφή") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Άκυρο") } })
