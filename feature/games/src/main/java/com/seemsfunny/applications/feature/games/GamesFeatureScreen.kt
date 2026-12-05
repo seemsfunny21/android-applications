@@ -112,6 +112,35 @@ private fun load(context:Context):Game? {
 }
 private fun clock(s:Int)=String.format(Locale.ROOT,"%02d:%02d",s/60,s%60)
 
+
+@Composable
+fun GamesFeatureScreen(onBack:()->Unit){
+    var selected by remember { mutableStateOf("") }
+    when(selected){
+        "sudoku" -> SudokuFeatureScreen(onBack={ selected="" })
+        "reversi" -> ReversiFeatureScreen(onBack={ selected="" })
+        else -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("Παιχνίδια", color=Color.White, style=MaterialTheme.typography.headlineMedium)
+            Card(colors=CardDefaults.cardColors(containerColor=p)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text("🔢 SudokuFunny", color=Color.White, style=MaterialTheme.typography.titleLarge)
+                    Text("Τέσσερα επίπεδα δυσκολίας και αποθήκευση παρτίδας.", color=m, fontSize=11.sp)
+                    Button(onClick={ selected="sudoku" }, modifier=Modifier.fillMaxWidth()) { Text("Παίξε Sudoku") }
+                }
+            }
+            Card(colors=CardDefaults.cardColors(containerColor=p)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text("⚫ ReversiFunny", color=Color.White, style=MaterialTheme.typography.titleLarge)
+                    Text("Εναντίον υπολογιστή ή δύο παίκτες στην ίδια συσκευή.", color=m, fontSize=11.sp)
+                    Button(onClick={ selected="reversi" }, modifier=Modifier.fillMaxWidth()) { Text("Παίξε Reversi") }
+                }
+            }
+            OutlinedButton(onClick=onBack, modifier=Modifier.fillMaxWidth()) { Text("‹ Επιστροφή στις εφαρμογές") }
+            Text("© 2026 seemsfunny", color=m, fontSize=10.sp)
+        }
+    }
+}
+
 @Composable
 fun SudokuFeatureScreen(onBack:()->Unit){
     val context=LocalContext.current
