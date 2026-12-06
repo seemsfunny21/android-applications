@@ -259,13 +259,13 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (listOf("today" to "Σήμερα", "history" to "Ιστορικό", "stats" to "Στατιστικά", "drivers" to "Οδηγοί") + if (isAdmin) listOf("audit" to "Έλεγχος") else emptyList()).forEach { (key, label) ->
-                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, fontSize = 10.sp, color = if (tab == key) Color(0xFF8FC8FF) else Color(0xFFB5CDE6)) }
+                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, fontSize = 10.sp, color = if (tab == key) Color(0xFF80B8FF) else Color(0xFFD7E6FB)) }
             }
         }
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
             Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFF91AAC4), fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFD7E6FB), fontSize = 10.sp)
         NativeModulePushCard(
             title = "🔔 Native ειδοποιήσεις Δρομολογίων",
             enabled = pushEnabled,
@@ -276,12 +276,12 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             onTest = { testDromologiaPush() },
             onDisable = { disableDromologiaPush() }
         )
-        if (loading) Text("Φόρτωση…", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+        if (loading) Text("Φόρτωση…", color = Color(0xFF80B8FF), fontSize = 11.sp)
 
         when (tab) {
             "today" -> {
-                Text("${snapshot?.todayDate ?: "—"}", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                if (snapshot == null) Text("Δεν υπάρχουν δεδομένα.", color = Color(0xFFB5CDE6))
+                Text("${snapshot?.todayDate ?: "—"}", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (snapshot == null) Text("Δεν υπάρχουν δεδομένα.", color = Color(0xFFD7E6FB))
                 snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
                     val run = snapshot.today.firstOrNull { it.routeCode == route.code }
                     RouteRunCard(
@@ -303,7 +303,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 }
             }
             "history" -> {
-                Text("Ιστορικό δρομολογίων", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Ιστορικό δρομολογίων", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = {
                         val d = runCatching { LocalDate.parse(fromDate) }.getOrDefault(LocalDate.now().minusDays(30))
@@ -315,13 +315,13 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     }) { Text("Έως ${toDate}") }
                 }
                 Button(onClick = { loadHistory() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
-                Text("${history.size} εγγραφές", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                Text("${history.size} εγγραφές", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                 history.forEach { run ->
                     val routeName = snapshot?.routes?.firstOrNull { it.code == run.routeCode }?.name ?: run.routeCode
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("$routeName · ${driverNames[run.driverId] ?: run.driverId}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text("${run.serviceDate} · ${formatDromologiaTime(run.departureAt)} → ${run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη"}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text("${run.serviceDate} · ${formatDromologiaTime(run.departureAt)} → ${run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη"}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                             if (isAdmin) TextButton(onClick = { openCorrection(run) }) { Text("Διόρθωση") }
                         }
                     }
@@ -341,21 +341,21 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 TextButton(onClick = { exportLauncher.launch("dromologia-history.csv") }, enabled = history.isNotEmpty()) { Text("Εξαγωγή CSV") }
             }
             "stats" -> {
-                Text("Στατιστικά οδηγών", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Στατιστικά οδηγών", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 snapshot?.stats?.groupBy { it.driverId }?.forEach { (driverId, stats) ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(driverNames[driverId] ?: driverId, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             stats.forEach { stat ->
                                 Text("${stat.routeCode}: ${stat.trips} δρομολόγια · μ.ο. ${formatDuration(stat.averageSeconds)} · τελευταίο ${stat.lastSeconds?.let { formatDuration(it.toDouble()) } ?: "—"}",
-                                    color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                    color = Color(0xFFD7E6FB), fontSize = 10.sp)
                             }
                         }
                     }
                 }
-                Text("Στατιστικά διαδρομών", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Στατιστικά διαδρομών", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 snapshot?.routeStats?.forEach { stat ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B61))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF285B9A))) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(stat.routeCode, color = Color.White, fontWeight = FontWeight.Bold)
                             Text("${stat.trips} διαδρομές · μ.ο. ${formatDuration(stat.averageSeconds)}", color = Color(0xFFB5DFFF), fontSize = 10.sp)
@@ -364,34 +364,34 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 }
             }
             "audit" -> {
-                Text("Ιστορικό αλλαγών διαχειριστή", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Καταγράφονται διορθώσεις και αφαιρέσεις με αιτιολογία.", color = Color(0xFF91AAC4), fontSize = 10.sp)
-                if (auditBusy && auditRows.isEmpty()) Text("Φόρτωση…", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+                Text("Ιστορικό αλλαγών διαχειριστή", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Καταγράφονται διορθώσεις και αφαιρέσεις με αιτιολογία.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                if (auditBusy && auditRows.isEmpty()) Text("Φόρτωση…", color = Color(0xFF80B8FF), fontSize = 11.sp)
                 auditRows.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(item.action.uppercase() + " · " + item.runId.take(8), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(formatAuditTime(item.createdAt) + " · " + item.reason, color = Color(0xFFB5DFFF), fontSize = 10.sp)
-                            if (item.oldValue.isNotBlank()) Text("Πριν: " + item.oldValue.take(240), color = Color(0xFFB5CDE6), fontSize = 9.sp)
-                            if (item.newValue.isNotBlank()) Text("Μετά: " + item.newValue.take(240), color = Color(0xFFB5CDE6), fontSize = 9.sp)
+                            if (item.oldValue.isNotBlank()) Text("Πριν: " + item.oldValue.take(240), color = Color(0xFFD7E6FB), fontSize = 9.sp)
+                            if (item.newValue.isNotBlank()) Text("Μετά: " + item.newValue.take(240), color = Color(0xFFD7E6FB), fontSize = 9.sp)
                         }
                     }
                 }
-                if (auditRows.isEmpty() && !auditBusy) Text("Δεν υπάρχουν καταγεγραμμένες αλλαγές.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                if (auditRows.isEmpty() && !auditBusy) Text("Δεν υπάρχουν καταγεγραμμένες αλλαγές.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                 if (auditHasMore) Button(onClick = { loadAudit(reset = false) }, enabled = !auditBusy, modifier = Modifier.fillMaxWidth()) { Text(if (auditBusy) "Φόρτωση…" else "Παλαιότερες αλλαγές") }
                 TextButton(onClick = { loadAudit() }, enabled = !auditBusy) { Text("Ανανέωση") }
             }
             "drivers" -> {
-                Text("Οδηγοί", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Οδηγοί", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 snapshot?.drivers?.forEach { driver ->
-                    Card(colors = CardDefaults.cardColors(containerColor = if (driver.active) Color(0xFF173B61) else Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = if (driver.active) Color(0xFF285B9A) else Color(0xFF17365F))) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(driver.name, color = Color.White, fontSize = 12.sp)
-                            Text(if (driver.active) "Ενεργός" else "Ανενεργός", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text(if (driver.active) "Ενεργός" else "Ανενεργός", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                         }
                     }
                 }
-                Text("Η διαχείριση ονομάτων οδηγών γίνεται από το κοινό μητρώο Προσωπικού.", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                Text("Η διαχείριση ονομάτων οδηγών γίνεται από το κοινό μητρώο Προσωπικού.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
             }
         }
     }
@@ -405,7 +405,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     OutlinedTextField(value = editDeparture, onValueChange = { editDeparture = it }, label = { Text("Αναχώρηση YYYY-MM-DDTHH:mm") }, singleLine = true)
                     OutlinedTextField(value = editArrival, onValueChange = { editArrival = it }, label = { Text("Άφιξη YYYY-MM-DDTHH:mm") }, singleLine = true)
                     OutlinedTextField(value = editReason, onValueChange = { editReason = it.take(500) }, label = { Text("Αιτιολογία αλλαγής") })
-                    Text("Οδηγός: ${driverNames[editDriver] ?: editDriver}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    Text("Οδηγός: ${driverNames[editDriver] ?: editDriver}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                     TextButton(onClick = { editDriver = drivers.firstOrNull { it.id != editDriver }?.id ?: editDriver }) { Text("Επόμενος οδηγός") }
                 }
             },
@@ -462,13 +462,13 @@ private fun RouteRunCard(
     var selectedDriver by remember(route.code) { mutableStateOf(drivers.firstOrNull()?.id.orEmpty()) }
     var menuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(drivers) { if (selectedDriver !in drivers.map { it.id }) selectedDriver = drivers.firstOrNull()?.id.orEmpty() }
-    Card(colors = CardDefaults.cardColors(containerColor = if (run?.arrivalAt != null) Color(0xFF163A42) else Color(0xFF102743))) {
+    Card(colors = CardDefaults.cardColors(containerColor = if (run?.arrivalAt != null) Color(0xFF163A42) else Color(0xFF17365F))) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${route.code} · ${route.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
                     when { run == null -> "Σε αναμονή"; run.arrivalAt == null -> "Σε εξέλιξη"; else -> "Ολοκληρώθηκε" },
-                    color = if (run?.arrivalAt != null) Color(0xFF8FD9B6) else Color(0xFFB5CDE6), fontSize = 10.sp
+                    color = if (run?.arrivalAt != null) Color(0xFF70E1A3) else Color(0xFFD7E6FB), fontSize = 10.sp
                 )
             }
             if (run == null) {
@@ -481,12 +481,12 @@ private fun RouteRunCard(
                 Button(onClick = { onStart(selectedDriver) }, enabled = !busy && selectedDriver.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Έναρξη διαδρομής") }
             } else {
                 Text("Οδηγός: ${driverNames[run.driverId] ?: run.driverId}", color = Color(0xFFB5DFFF), fontSize = 11.sp)
-                Text("Αναχώρηση: ${formatDromologiaTime(run.departureAt)}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                Text("Αναχώρηση: ${formatDromologiaTime(run.departureAt)}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
                 if (run.arrivalAt == null) {
                     Button(onClick = { onArrive(run) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση άφιξης") }
-                    if (run.estimatedReturnAt != null) Text("Εκτιμώμενη επιστροφή: ${formatDromologiaTime(run.estimatedReturnAt)} · ${run.estimationSamples} δείγματα", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                    if (run.estimatedReturnAt != null) Text("Εκτιμώμενη επιστροφή: ${formatDromologiaTime(run.estimatedReturnAt)} · ${run.estimationSamples} δείγματα", color = Color(0xFF80B8FF), fontSize = 10.sp)
                 } else {
-                    Text("Άφιξη: ${formatDromologiaTime(run.arrivalAt)}", color = Color(0xFF8FD9B6), fontSize = 10.sp)
+                    Text("Άφιξη: ${formatDromologiaTime(run.arrivalAt)}", color = Color(0xFF70E1A3), fontSize = 10.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (isAdmin) TextButton(onClick = { onEdit(run) }) { Text("Διόρθωση") }
