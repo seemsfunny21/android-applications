@@ -97,10 +97,12 @@ fun TextButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 32.dp),
+        modifier = modifier.heightIn(min = 32.dp)
+            .background(Brush.linearGradient(listOf(NativeSecondaryTop, NativeSecondaryBottom)), RoundedCornerShape(NativeButtonRadius)),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
-        contentColor = if (enabled) NativeButtonAccent else NativeButtonAccent.copy(alpha = 0.5f)
+        contentColor = if (enabled) NativeButtonAccent else NativeButtonAccent.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, NativeSecondaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
             Row(Modifier.padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
