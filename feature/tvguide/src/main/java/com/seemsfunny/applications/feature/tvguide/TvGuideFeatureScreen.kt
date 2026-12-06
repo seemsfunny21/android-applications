@@ -359,8 +359,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("‹  Όλες οι εφαρμογές", color = tvAccent)
-            Button(onClick = onBack) { Text("Επιστροφή") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Πρόγραμμα TV", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Ελληνικά κανάλια · τώρα, επόμενο και ημερήσιο πρόγραμμα", color = tvMuted, fontSize = 12.sp)
         }
