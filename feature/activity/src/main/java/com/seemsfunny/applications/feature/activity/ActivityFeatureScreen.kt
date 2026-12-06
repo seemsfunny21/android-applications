@@ -293,7 +293,7 @@ fun ActivityFeatureScreen(
         modifier = Modifier.fillMaxSize().background(activityBackground).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+        NativeBackButton(onClick = onBack)
         Text(
             "Δραστηριότητα",
             style = MaterialTheme.typography.headlineMedium,
