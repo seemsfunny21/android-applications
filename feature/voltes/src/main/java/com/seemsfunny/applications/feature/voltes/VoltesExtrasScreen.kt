@@ -1,0 +1,263 @@
+package com.seemsfunny.applications.feature.voltes
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.UUID
+
+private val exPanel = Color(0xFF17365F)
+private val exText = Color(0xFFE1EDFF)
+private val exAccent = Color(0xFF307DDD)
+
+@Composable
+internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: String) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var game by remember { mutableStateOf<JSONObject?>(null) }
+    var bike by remember { mutableStateOf<JSONObject?>(null) }
+    var sport by remember { mutableStateOf("bike") }
+    var amount by remember { mutableStateOf("") }
+    var day by remember { mutableStateOf(LocalDate.now().toString()) }
+    var bikeName by remember { mutableStateOf("") }
+    var work by remember { mutableStateOf("Γενικό σέρβις") }
+    var serviceDay by remember { mutableStateOf(LocalDate.now().toString()) }
+    var km by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var taskName by remember { mutableStateOf("Λίπανση αλυσίδας") }
+    var taskKm by remember { mutableStateOf("200") }
+    var taskDays by remember { mutableStateOf("") }
+
+    suspend fun loadGame() {
+        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+    }
+    suspend fun loadBike() {
+        bike = withContext(Dispatchers.IO) {
+            VoltesRepository.bikeAction(context, "state", JSONObject().put("memberName", memberName))
+        }
+    }
+    LaunchedEffect(tab, memberName) {
+        busy = true
+        try { if (tab == "bike") loadBike() else loadGame() }
+        catch (e: Exception) { message = e.message ?: "Δεν ήταν δυνατή η φόρτωση." }
+        finally { busy = false }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(if (tab == "sport") "Άθληση" else if (tab == "shop") "Κατάστημα" else "Ποδήλατα και συντήρηση", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = exAccent)
+                    if (message.isNotBlank()) Text(message, color = exText)
+                    if (tab != "bike") {
+                        val status = game?.optString("status").orEmpty()
+                        when (status) {
+                            "pending" -> Text("Η αίτηση συμμετοχής περιμένει έγκριση Admin.", color = exText)
+                            "rejected" -> Text("Η αίτηση συμμετοχής απορρίφθηκε.", color = exText)
+                            "unregistered" -> {
+                                Text("Δεν έχεις ενεργοποιήσει τη συμμετοχή σου.", color = exText)
+                                Button(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "join") }; message = "Το αίτημα υποβλήθηκε." }
+                                        catch (e: Exception) { message = e.message ?: "Η αίτηση απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Υποβολή αίτησης") }
+                            }
+                            "approved" -> Text("Πορτοφόλι: " + game?.optLong("coins") + " 🪙 · XP: " + game?.optLong("xp"), color = exText)
+                            else -> Text("Σύνδεση με το σύστημα δραστηριοτήτων…", color = exText)
+                        }
+                    }
+                }
+            }
+        }
+        if (tab == "sport" && game?.optString("status") == "approved") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Καταχώριση δραστηριότητας", color = Color.White, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("bike" to "🚴", "run" to "🏃", "walk" to "🚶", "gym" to "🏋️").forEach { (key, icon) ->
+                                FilterChip(selected = sport == key, onClick = { sport = key }, label = { Text(icon) })
+                            }
+                        }
+                        OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text(if (sport == "gym") "Λεπτά" else "Χιλιόμετρα") }, singleLine = true)
+                        OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                        Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && runCatching { LocalDate.parse(day) }.isSuccess && day <= LocalDate.now().toString(), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val p = JSONObject().put("sport", sport).put("amount", amount.toDouble()).put("day", day).put("participants", JSONArray()).put("requestId", UUID.randomUUID().toString())
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "activity", p) }
+                                    message = "Η δραστηριότητα καταχωρίστηκε και περιμένει έγκριση."
+                                    amount = ""
+                                } catch (e: Exception) { message = e.message ?: "Η καταχώριση απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Καταχώριση") }
+                        Text("Τα βήματα συγχρονίζονται μέσω Health Connect. Η πίστωση γίνεται μετά από έγκριση.", color = exText)
+                    }
+                }
+            }
+            item {
+                val totals = game?.optJSONObject("totals") ?: JSONObject()
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Σύνολα δραστηριοτήτων", color = Color.White, fontWeight = FontWeight.Bold)
+                        listOf("bike" to "Ποδηλασία", "run" to "Τρέξιμο", "walk" to "Περπάτημα", "gym" to "Γυμναστήριο", "steps" to "Βήματα").forEach { (key, label) ->
+                            Text(label + ": " + totals.optDouble(key, 0.0), color = exText)
+                        }
+                    }
+                }
+            }
+        }
+        if (tab == "shop" && game?.optString("status") == "approved") {
+            val catalog = game?.optJSONArray("catalog") ?: JSONArray()
+            (0 until catalog.length()).forEach { i ->
+                val item = catalog.optJSONObject(i) ?: JSONObject()
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(item.optString("name"), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(item.optString("category") + " · " + item.optLong("price") + " 🪙", color = exText)
+                            val owned = game?.optJSONArray("owned") ?: JSONArray()
+                            val has = (0 until owned.length()).any { owned.optString(it) == item.optString("id") }
+                            Button(enabled = !busy && !has && (game?.optLong("coins") ?: 0L) >= item.optLong("price"), onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val p = JSONObject().put("item", item.optString("id")).put("requestId", UUID.randomUUID().toString()).put("expectedPrice", item.optLong("price"))
+                                        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "buy", p) }
+                                        message = "Η αγορά ολοκληρώθηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η αγορά απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text(if (has) "Αποκτήθηκε" else "Αγορά") }
+                        }
+                    }
+                }
+            }
+        }
+        if (tab == "bike") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Τα ποδήλατά μου", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = bikeName, onValueChange = { bikeName = it }, label = { Text("Νέο ποδήλατο / όνομα") }, singleLine = true)
+                        Button(enabled = !busy && bikeName.trim().length >= 2, onClick = {
+                            scope.launch {
+                                busy = true
+                                try { withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "createBike", JSONObject().put("name", bikeName.trim())) }; bikeName = ""; loadBike(); message = "Το ποδήλατο αποθηκεύτηκε." }
+                                catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Αποθήκευση ποδηλάτου") }
+                        val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
+                        (0 until bikes.length()).forEach { i ->
+                            val b = bikes.optJSONObject(i) ?: JSONObject()
+                            Text(b.optString("name") + " · " + (b.opt("odometer_km") ?: "—") + " km", color = exText)
+                            if (!b.optBoolean("is_default")) TextButton(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try { withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "setDefault", JSONObject().put("bikeId", b.optString("id"))) }; loadBike() }
+                                    catch (e: Exception) { message = e.message ?: "Η αλλαγή απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Ορισμός προεπιλογής") }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Καταχώριση σέρβις", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = work, onValueChange = { work = it }, label = { Text("Εργασία") }, singleLine = true)
+                        OutlinedTextField(value = serviceDay, onValueChange = { serviceDay = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                        OutlinedTextField(value = km, onValueChange = { km = it }, label = { Text("Χιλιόμετρα (προαιρετικά)") }, singleLine = true)
+                        OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Παρατηρήσεις") }, minLines = 2)
+                        Button(enabled = !busy && work.trim().length >= 2 && runCatching { LocalDate.parse(serviceDay) }.isSuccess && serviceDay <= LocalDate.now().toString() && (km.isBlank() || km.toIntOrNull()?.let { it >= 0 } == true), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
+                                    val b = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull() ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
+                                    val p = JSONObject().put("bikeId", b.optString("id")).put("date", serviceDay).put("work", work.trim()).put("notes", notes.trim()).put("km", if (km.isBlank()) JSONObject.NULL else km.toInt())
+                                    withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "addService", p) }
+                                    loadBike(); notes = ""; km = ""; message = "Το σέρβις αποθηκεύτηκε."
+                                } catch (e: Exception) { message = e.message ?: "Η καταχώριση απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Αποθήκευση σέρβις") }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Ιστορικό σέρβις", color = Color.White, fontWeight = FontWeight.Bold)
+                        val services = bike?.optJSONArray("services") ?: JSONArray()
+                        if (services.length() == 0) Text("Δεν υπάρχουν καταχωρίσεις.", color = exText)
+                        (0 until services.length()).forEach { i ->
+                            val x = services.optJSONObject(i) ?: JSONObject()
+                            Text(x.optString("service_date") + " · " + x.optString("work") + " · " + (x.opt("km") ?: "—") + " km", color = exText)
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Προγραμματισμένη συντήρηση", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = taskName, onValueChange = { taskName = it }, label = { Text("Εργασία ελέγχου") }, singleLine = true)
+                        OutlinedTextField(value = taskKm, onValueChange = { taskKm = it }, label = { Text("Κάθε Χ χιλιόμετρα") }, singleLine = true)
+                        OutlinedTextField(value = taskDays, onValueChange = { taskDays = it }, label = { Text("Κάθε Χ ημέρες (προαιρετικά)") }, singleLine = true)
+                        Button(enabled = !busy && taskName.trim().length >= 2 && (taskKm.toIntOrNull()?.let { it > 0 } == true || taskDays.toIntOrNull()?.let { it > 0 } == true), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
+                                    val b = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull() ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
+                                    val p = JSONObject().put("bikeId", b.optString("id")).put("label", taskName.trim()).put("intervalKm", taskKm.toIntOrNull() ?: JSONObject.NULL).put("intervalDays", taskDays.toIntOrNull() ?: JSONObject.NULL).put("notes", "")
+                                    withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "saveMaintenance", p) }
+                                    loadBike(); message = "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε."
+                                } catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Προσθήκη ελέγχου") }
+                        val tasks = bike?.optJSONArray("maintenance") ?: JSONArray()
+                        (0 until tasks.length()).forEach { i ->
+                            val t = tasks.optJSONObject(i) ?: JSONObject()
+                            Text(t.optString("label") + " · " + (t.opt("interval_km") ?: "—") + " km / " + (t.opt("interval_days") ?: "—") + " ημέρες", color = exText)
+                            Button(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val allBikes = bike?.optJSONArray("bikes") ?: JSONArray()
+                                        val b = (0 until allBikes.length()).mapNotNull { allBikes.optJSONObject(it) }.firstOrNull { it.optString("id") == t.optString("bike_id") } ?: throw IllegalStateException("Δεν βρέθηκε το ποδήλατο.")
+                                        withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "completeMaintenance", JSONObject().put("bikeId", b.optString("id")).put("id", t.optString("id"))) }
+                                        loadBike(); message = "Ο έλεγχος καταχωρίστηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η ενέργεια απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Έγινε · Μηδενισμός") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
