@@ -151,7 +151,14 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 }
                             }
                         }
-                        Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && runCatching { LocalDate.parse(day) }.isSuccess && day <= LocalDate.now().toString(), onClick = {
+                        val rates = game?.optJSONArray("rates") ?: JSONArray()
+                        val currentRate = (0 until rates.length()).mapNotNull { rates.optJSONObject(it) }.firstOrNull { it.optString("sport") == sport }
+                        val amountValue = amount.toDoubleOrNull()
+                        val activityDate = runCatching { LocalDate.parse(day) }.getOrNull()
+                        val validAmount = amountValue != null && amountValue > 0 && amountValue <= (currentRate?.optDouble("daily_cap") ?: 0.0) &&
+                            amount.substringAfter('.', "").length <= 2 && (sport != "gym" || amountValue % 1.0 == 0.0)
+                        Text("Αμοιβή: " + (currentRate?.optInt("rate") ?: 0) + " μάρκες ανά μονάδα · ημερήσιο όριο: " + (currentRate?.optDouble("daily_cap") ?: 0.0), color = exText, fontSize = 11.sp)
+                        Button(enabled = !busy && validAmount && activityDate != null && activityDate >= LocalDate.now().minusDays(7) && activityDate <= LocalDate.now(), onClick = {
                             scope.launch {
                                 busy = true
                                 try {
