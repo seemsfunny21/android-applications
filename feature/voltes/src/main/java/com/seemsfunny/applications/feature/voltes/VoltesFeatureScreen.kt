@@ -252,7 +252,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xF7122B50), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                    Modifier.fillMaxWidth().background(navColor, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                         .border(1.dp, if (theme == "white") Color(0xFFB9CADB) else Color(0xFF4B7DBF), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                         .padding(horizontal = 6.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -261,14 +261,14 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     listOf("rides" to ("⌂" to "Βόλτες"), "history" to ("◷" to "Ιστορικό"), "sport" to ("🏃" to "Άθληση"), "shop" to ("🛒" to "Κατάστημα"), "bike" to ("🔧" to "Ποδήλατο"), "profile" to ("●" to "Προφίλ")).forEach { (key, item) ->
                         Column(
                             Modifier.weight(1f).heightIn(min = 54.dp)
-                                .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
+                                .background(if (tab == key) activeColor else Color.Transparent, RoundedCornerShape(12.dp))
                                 .clickable { tab = key }
                                 .padding(vertical = 5.dp),
                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(item.first, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 22.sp, lineHeight = 24.sp)
-                            Text(item.second, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 11.sp, maxLines = 1)
+                            Text(item.first, color = if (tab == key) foreground else muted, fontSize = 22.sp, lineHeight = 24.sp)
+                            Text(item.second, color = if (tab == key) foreground else muted, fontSize = 11.sp, maxLines = 1)
                         }
                     }
                 }
