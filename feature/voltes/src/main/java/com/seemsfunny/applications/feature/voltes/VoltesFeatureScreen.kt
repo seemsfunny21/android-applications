@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val bg = Color(0xFF0B1220)
 private val panel = Color(0xFF17365F)
@@ -58,11 +60,29 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var tab by remember { mutableStateOf("rides") }
     var directoryMode by rememberSaveable { mutableStateOf("members") }
     var selectedDirectoryMember by rememberSaveable { mutableStateOf<String?>(null) }
+    var gameDirectoryState by remember { mutableStateOf<JSONObject?>(null) }
+    var directoryBusy by remember { mutableStateOf(false) }
+    var rankingSport by rememberSaveable { mutableStateOf("xp") }
+    var rankingPeriod by rememberSaveable { mutableStateOf("all") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Φόρτωση δεδομένων…") }
     var pushEnabled by remember { mutableStateOf(false) }
     var pushBusy by remember { mutableStateOf(false) }
     var pushMessage by remember { mutableStateOf("") }
+
+    fun loadGameDirectoryRanking() {
+        if (member == null || directoryBusy) return
+        directoryBusy = true
+        scope.launch {
+            try {
+                gameDirectoryState = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
+            } catch (e: Exception) {
+                message = e.message ?: "Δεν φορτώθηκε η αθλητική κατάταξη."
+            } finally {
+                directoryBusy = false
+            }
+        }
+    }
 
     fun registerVoltesPush() {
         if (FirebaseApp.getApps(context).isEmpty()) {
