@@ -185,7 +185,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+            runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), notification) }
         }
         val updated = ReminderStore.read(context).map {
             if (it.id != id) it
