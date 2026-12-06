@@ -64,6 +64,10 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var multiplierValue by remember { mutableStateOf("1.0") }
     var priceItemId by remember { mutableStateOf("") }
     var priceValue by remember { mutableStateOf("") }
+    var rewardFactor by remember { mutableStateOf("1.00") }
+    var paceFactor by remember { mutableStateOf("1.00") }
+    var economyPreview by remember { mutableStateOf<JSONObject?>(null) }
+    var seasonState by remember { mutableStateOf<JSONObject?>(null) }
 
     suspend fun refresh() {
         val result = withContext(Dispatchers.IO) {
@@ -604,6 +608,84 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                 finally { busy = false }
                             }
                         }) { Text("Επαναφορά") }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Οικονομία · προεπισκόπηση αλλαγών", color = Color.White, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = rewardFactor, onValueChange = { rewardFactor = it }, label = { Text("Συντελεστής ανταμοιβών 0.50–3.00") }, singleLine = true)
+                    OutlinedTextField(value = paceFactor, onValueChange = { paceFactor = it }, label = { Text("Συντελεστής τιμών 1.00–3.00") }, singleLine = true)
+                    Button(enabled = !busy && rewardFactor.toDoubleOrNull()?.let { it in 0.5..3.0 } == true && rewardFactor.substringAfter('.', "").length <= 2 && paceFactor.toDoubleOrNull()?.let { it in 1.0..3.0 } == true && paceFactor.substringAfter('.', "").length <= 2, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                economyPreview = withContext(Dispatchers.IO) {
+                                    VoltesRepository.adminGameAction(context, "economy_plan", JSONObject().put("reward", rewardFactor.toDouble()).put("pace", paceFactor.toDouble()))
+                                }
+                                message = "Η προεπισκόπηση δημιουργήθηκε. Δεν άλλαξαν ακόμη οι τιμές."
+                            } catch (e: Exception) { message = e.message ?: "Η προεπισκόπηση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Προεπισκόπηση οικονομίας") }
+                    economyPreview?.let { preview ->
+                        Text("Αντικείμενα: " + preview.optInt("item_count") + " · Σύνολο τιμών: " + preview.optLong("old_total") + " → " + preview.optLong("new_total"), color = Color(0xFFE1EDFF))
+                        Text("Μέλη με δραστηριότητα 28 ημερών: " + preview.optInt("sample_members") + " · Διάμεση εβδομαδιαία ανταμοιβή: " + preview.optDouble("median_weekly_earned"), color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
+                        val previewRates = preview.optJSONArray("rates") ?: JSONArray()
+                        (0 until previewRates.length()).forEach { index ->
+                            val row = previewRates.optJSONObject(index) ?: JSONObject()
+                            Text(row.optString("sport") + " · " + row.optInt("old_rate") + " → " + row.optInt("new_rate") + " · όριο " + row.optInt("daily_cap"), color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(enabled = !busy && preview.optString("fingerprint").isNotBlank(), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val p = JSONObject().put("reward", rewardFactor.toDouble()).put("pace", paceFactor.toDouble()).put("expected", preview.optString("fingerprint"))
+                                    withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "economy_apply", p) }
+                                    economyPreview = null; refresh(); message = "Οι αλλαγές οικονομίας εφαρμόστηκαν."
+                                } catch (e: Exception) { message = e.message ?: "Η εφαρμογή απέτυχε. Δημιούργησε νέα προεπισκόπηση." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Εφαρμογή αλλαγών") }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Σεζόν", color = Color.White, fontWeight = FontWeight.Bold)
+                    Button(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                seasonState = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "season_state") }
+                                message = "Η κατάσταση της σεζόν ενημερώθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Δεν φορτώθηκε η σεζόν." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Προβολή κατάστασης σεζόν") }
+                    seasonState?.let { data ->
+                        val current = data.optJSONObject("current") ?: JSONObject()
+                        Text("Σεζόν " + current.optInt("season_no") + " · έναρξη " + current.optString("started_on"), color = Color(0xFFE1EDFF))
+                        Text("Εκκρεμείς παλιές δραστηριότητες: " + data.optInt("pending_old"), color = Color(0xFFE1EDFF))
+                        Button(enabled = !busy && data.optInt("pending_old") == 0, onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val p = JSONObject().put("expected", current.optInt("season_no"))
+                                    seasonState = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "season_start", p) }
+                                    message = "Η νέα σεζόν ξεκίνησε."
+                                    refresh()
+                                } catch (e: Exception) { message = e.message ?: "Η αλλαγή σεζόν δεν ολοκληρώθηκε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Έναρξη νέας σεζόν") }
+                    }
+                    val archives = seasonState?.optJSONArray("archives") ?: JSONArray()
+                    (0 until archives.length()).forEach { index ->
+                        val archive = archives.optJSONObject(index) ?: JSONObject()
+                        Text("Αρχείο σεζόν " + archive.optInt("season_no") + " · " + archive.optString("started_on") + "–" + archive.optString("ended_on"), color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
