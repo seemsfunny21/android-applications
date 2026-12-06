@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -108,7 +109,14 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
             }, modifier = Modifier.fillMaxWidth(),
             label = { Text(if (credentialType == "pin") "PIN (4–8 ψηφία)" else "Κωδικός (5–15 χαρακτήρες)") },
             singleLine = true, visualTransformation = PasswordVisualTransformation()
-        )
+        ,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
+                    focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
+                    focusedBorderColor = Color(0xFF76AEF0), unfocusedBorderColor = Color(0xFF5278A3),
+                    focusedLabelColor = Color(0xFF76AEF0), unfocusedLabelColor = Color(0xFF76AEF0),
+                    cursorColor = Color(0xFF76AEF0)
+                ))
         Button(
             enabled = !loading && selected.isNotBlank() && (if (credentialType == "pin") pin.length in 4..8 else pin.length in 5..15),
             onClick = {
@@ -163,7 +171,14 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             Text("Προσωπικό", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
-            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true)
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
+                    focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
+                    focusedBorderColor = Color(0xFF76AEF0), unfocusedBorderColor = Color(0xFF5278A3),
+                    focusedLabelColor = Color(0xFF76AEF0), unfocusedLabelColor = Color(0xFF76AEF0),
+                    cursorColor = Color(0xFF76AEF0)
+                ))
             if (data.isAdmin) Button(onClick = {
                 editingId = null; editName = ""; editRole = "other"; editActive = true; editorOpen = true
             }, modifier = Modifier.fillMaxWidth()) { Text("+ Νέος εργαζόμενος") }
@@ -218,7 +233,14 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             title = { Text(if (editingId == null) "Νέος εργαζόμενος" else "Επεξεργασία προσωπικού") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = editName, onValueChange = { editName = it.take(70) }, label = { Text("Ονοματεπώνυμο") }, singleLine = true)
+                    OutlinedTextField(value = editName, onValueChange = { editName = it.take(70) }, label = { Text("Ονοματεπώνυμο") }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
+                    focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
+                    focusedBorderColor = Color(0xFF76AEF0), unfocusedBorderColor = Color(0xFF5278A3),
+                    focusedLabelColor = Color(0xFF76AEF0), unfocusedLabelColor = Color(0xFF76AEF0),
+                    cursorColor = Color(0xFF76AEF0)
+                ))
                     workRoles.forEach { (role, title) ->
                         OutlinedButton(onClick = { editRole = role }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (editRole == role) "✓ " + title else title)
