@@ -421,10 +421,11 @@ fun ActivityFeatureScreen(
                         onClick = { syncHistory(7) }
                     ) { Text("Αποθήκευση τοπικού ιστορικού 7 ημερών") }
                 }
-                Button(
-                    enabled = allPermissionsGranted && !loading,
-                    onClick = { syncHistory(30) }
-                ) { Text("Αποθήκευση ιστορικού 30 ημερών") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(1) }) { Text("1 ημέρα") }
+                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(30) }) { Text("30 ημέρες") }
+                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(365) }) { Text("365 ημέρες") }
+                }
                 Text(
                     if (backgroundEnabled) "Αυτόματος συγχρονισμός: ενεργός"
                     else "Αυτόματος συγχρονισμός: ανενεργός",
@@ -480,7 +481,7 @@ fun ActivityFeatureScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActivityMetric("Βήματα σήμερα", sumToday("steps"), Modifier.weight(1f))
+                    ActivityMetric("Βήματα σήμερα", if (steps > 0) steps.toString() else sumToday("steps"), Modifier.weight(1f))
                     ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
