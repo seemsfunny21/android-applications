@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Xml
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +53,8 @@ private val EPG_SOURCES = listOf(
     "https://iptv-epg.org/files/epg-gr.xml",
     "https://www.open-epg.com/files/greece.xml"
 )
-private val tvPanel = Color(0xFF17365F)
+private val tvPanel = Color(0xFF132F50)
+private val tvBackground=Brush.radialGradient(listOf(Color(0xFF0A1D35),Color(0xFF071426)))
 private val tvAccent = Color(0xFF80B8FF)
 private val tvMuted = Color(0xFFE1EDFF)
 private val tvZone: TimeZone get() = TimeZone.getTimeZone("Europe/Athens")
@@ -350,7 +353,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
     val filmRows = dayRows.filter(::isTvMovieCandidate).sortedByDescending { movies[it.title + "|" + it.year]?.rating ?: 0.0 }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxSize().background(tvBackground).padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
