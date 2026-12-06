@@ -41,6 +41,8 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var routePoints by remember { mutableStateOf("") }
     var routeType by remember { mutableStateOf("flat") }
     var routeKm by remember { mutableStateOf("") }
+    var riderName by remember { mutableStateOf("") }
+    var riderIsMember by remember { mutableStateOf(true) }
     var selectedSport by remember { mutableStateOf("bike") }
     var rateValue by remember { mutableStateOf("") }
     var capValue by remember { mutableStateOf("") }
@@ -314,6 +316,55 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             finally { busy = false }
                         }
                     }) { Text("Αποθήκευση τιμής") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Κατάλογος ποδηλατών", color = Color.White, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = riderName, onValueChange = { riderName = it }, label = { Text("Νέος ποδηλάτης") }, singleLine = true)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = riderIsMember, onCheckedChange = { riderIsMember = it })
+                        Text("Μέλος ομάδας", color = Color(0xFFE1EDFF))
+                    }
+                    Button(enabled = !busy && riderName.trim().length >= 2, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "addRider", JSONObject().put("name", riderName.trim()).put("member", riderIsMember)) }
+                                riderName = ""; refresh(); message = "Ο ποδηλάτης προστέθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η προσθήκη απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Προσθήκη ποδηλάτη") }
+                    val riders = rideState?.optJSONArray("riders") ?: JSONArray()
+                    (0 until riders.length()).forEach { index ->
+                        val rider = riders.optJSONObject(index) ?: JSONObject()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text(rider.optString("name"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(if (rider.optBoolean("member")) "Μέλος" else "Επισκέπτης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                TextButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "toggleMember", JSONObject().put("id", rider.optString("id"))) }; refresh(); message = "Η ιδιότητα μέλους ενημερώθηκε." }
+                                        catch (e: Exception) { message = e.message ?: "Η αλλαγή απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Μέλος") }
+                                TextButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "deleteRider", JSONObject().put("id", rider.optString("id"))) }; refresh(); message = "Ο ποδηλάτης διαγράφηκε." }
+                                        catch (e: Exception) { message = e.message ?: "Η διαγραφή απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Διαγραφή", color = Color(0xFFFFB4B4)) }
+                            }
+                        }
+                    }
                 }
             }
 
