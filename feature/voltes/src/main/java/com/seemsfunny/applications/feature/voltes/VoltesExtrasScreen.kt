@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,7 +33,6 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var game by remember { mutableStateOf<JSONObject?>(null) }
     var bike by remember { mutableStateOf<JSONObject?>(null) }
     var sport by remember { mutableStateOf("bike") }
-    val selectedParticipants = remember { mutableStateListOf<String>() }
     val selectedParticipants = remember { mutableStateListOf<String>() }
     var amount by remember { mutableStateOf("") }
     var planTitle by remember { mutableStateOf("") }
