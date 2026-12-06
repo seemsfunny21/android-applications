@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.predictions
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -8,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 private val predPanel=Color(0xFF142439)
+private val predictionsBackground=Color(0xFF0A1220)
 private val predAccent=Color(0xFF70B8FF)
 private val predMuted=Color(0xFFA0B3CB)
 private data class PredOption(val key:String,val label:String,val odds:Double)
@@ -79,7 +82,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  }
  val player=root.optJSONObject("player")?:JSONObject()
  if(player.optString("status")=="pending"){
-  Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Column(Modifier.fillMaxSize().background(predictionsBackground).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium)
    Text("Η αίτηση συμμετοχής περιμένει έγκριση από τον Admin.",color=predMuted)
    Button(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Αποσύνδεση")}
@@ -110,7 +113,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    busy=false
   }
  }
- Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxSize().background(predictionsBackground).padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
    TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
