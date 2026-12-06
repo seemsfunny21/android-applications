@@ -173,6 +173,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
             } catch (_: Exception) { pushEnabled = false }
         }
     }
+    LaunchedEffect(tab, directoryMode, member?.name) {
+        if (tab == "directory" && directoryMode == "ranking" && member != null) loadGameDirectoryRanking()
+    }
 
     LaunchedEffect(Unit) {
         loading = true
