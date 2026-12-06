@@ -48,9 +48,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val API_BASE = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/dromologia/"
-private val panel = Color(0xFF102844)
-private val accent = Color(0xFF75B7FF)
-private val muted = Color(0xFFB8C7D9)
+private val panel = Color(0xFF17365F)
+private val accent = Color(0xFF80B8FF)
+private val muted = Color(0xFFE1EDFF)
 
 private data class RouteDriver(val id: String, val name: String, val active: Boolean)
 private data class RouteLine(val code: String, val name: String)
