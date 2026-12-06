@@ -16,10 +16,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val bg = Color(0xFF071426)
-private val panel = Color(0xFF102844)
-private val accent = Color(0xFF65C7B5)
-private val muted = Color(0xFF9FB4CC)
+private val bg = Color(0xFF07111F)
+private val panel = Color(0xFF102541)
+private val accent = Color(0xFF59E6A5)
+private val muted = Color(0xFFA9BDD6)
 
 @Composable
 fun VoltesFeatureScreen(onBack: () -> Unit) {
