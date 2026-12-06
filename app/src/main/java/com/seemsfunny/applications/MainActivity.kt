@@ -7,6 +7,12 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -189,21 +195,69 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
  var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
  LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp!=null) selected=initialApp }
  if(selected==null) {
-  Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-   Column {
-    Text("SeemsFunny",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
-    Text("Εφαρμογές",color=Color(0xFF9FB4CC),fontSize=15.sp)
-   }
-   LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=20.dp),
-    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-    items(appEntries,key={it.id}) { entry ->
-     Card(Modifier.fillMaxWidth().clickable { selected=entry.id },colors=CardDefaults.cardColors(containerColor=Color(0xFF102844))) {
-      Column(Modifier.fillMaxWidth().padding(vertical=22.dp,horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)) {
-       Text(entry.icon,fontSize=29.sp)
-       Text(entry.title,color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+  Box(
+   Modifier.fillMaxSize().background(
+    Brush.radialGradient(
+     colors=listOf(Color(0xFF193D68),Color(0xFF071426)),
+     center=androidx.compose.ui.geometry.Offset(540f,0f),
+     radius=1150f
+    )
+   ),
+   contentAlignment=Alignment.Center
+  ) {
+   Column(
+    Modifier.fillMaxWidth().widthIn(max=680.dp).fillMaxHeight()
+     .padding(horizontal=14.dp,vertical=22.dp),
+    horizontalAlignment=Alignment.CenterHorizontally
+   ) {
+    Box(
+     Modifier.padding(bottom=13.dp).size(58.dp)
+      .shadow(8.dp,RoundedCornerShape(17.dp))
+      .clip(RoundedCornerShape(17.dp))
+      .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
+      .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(17.dp)),
+     contentAlignment=Alignment.Center
+    ) {
+     Text("SF",color=Color(0xFFA6DCFF),fontSize=22.sp,fontWeight=FontWeight.Black)
+    }
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,
+     fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+    Spacer(Modifier.height(23.dp))
+    LazyVerticalGrid(
+     columns=GridCells.Fixed(3),
+     modifier=Modifier.fillMaxWidth().weight(1f),
+     contentPadding=PaddingValues(bottom=12.dp),
+     horizontalArrangement=Arrangement.spacedBy(10.dp),
+     verticalArrangement=Arrangement.spacedBy(10.dp)
+    ) {
+     items(appEntries,key={it.id}) { entry ->
+      Column(
+       Modifier.fillMaxWidth().heightIn(min=112.dp)
+        .shadow(7.dp,RoundedCornerShape(17.dp))
+        .clip(RoundedCornerShape(17.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
+        .border(1.dp,Color(0x7A5DA8F2),RoundedCornerShape(17.dp))
+        .clickable { selected=entry.id }
+        .padding(horizontal=4.dp,vertical=13.dp),
+       horizontalAlignment=Alignment.CenterHorizontally,
+       verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
+      ) {
+       Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+         .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
+         .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
+        contentAlignment=Alignment.Center
+       ) {
+        Text(entry.icon,fontSize=26.sp)
+       }
+       Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,
+        fontSize=if(entry.title.length>15) 11.sp else 14.sp,
+        lineHeight=16.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
       }
      }
     }
+    Text("© 2026 seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,
+     modifier=Modifier.padding(top=10.dp))
    }
   }
  } else if(selected=="activity") {
