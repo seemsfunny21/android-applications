@@ -100,7 +100,7 @@ fun TextButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 32.dp),
+        modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
         contentColor = NativeButtonForeground,
