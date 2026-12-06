@@ -5,6 +5,7 @@ import android.util.Xml
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -105,6 +108,7 @@ fun ActivityFeatureScreen(
     var backupPassword by remember { mutableStateOf("") }
     var backupConfirm by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf("today") }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
     }
@@ -493,6 +497,7 @@ fun ActivityFeatureScreen(
                 )
             }
         }
+        if (selectedTab == "settings") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(19.dp),
@@ -565,6 +570,8 @@ fun ActivityFeatureScreen(
                 }
             }
         }
+        }
+        if (selectedTab == "today") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
@@ -586,6 +593,8 @@ fun ActivityFeatureScreen(
                 )
             }
         }
+        }
+        if (selectedTab == "history") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
@@ -640,6 +649,8 @@ fun ActivityFeatureScreen(
                 Text("Οι τιμές εμφανίζονται μόνο όταν η πηγή τις παρέχει μέσω Health Connect ή εισαγωγής αρχείου.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
             }
         }
+        }
+        if (selectedTab == "settings") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
@@ -687,6 +698,8 @@ fun ActivityFeatureScreen(
                 dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Άκυρο") } }
             )
         }
+        }
+        if (selectedTab == "history") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
@@ -721,6 +734,8 @@ fun ActivityFeatureScreen(
                 }
             }
         }
+        }
+        if (selectedTab == "stats") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
@@ -790,14 +805,38 @@ fun ActivityFeatureScreen(
                 }
             }
         }
+        }
         if (loading) CircularProgressIndicator(color = activityAccent)
         Text(message, color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodyMedium)
+        if (selectedTab == "settings") {
         Text(
             "Οι μετρήσεις αποθηκεύονται κρυπτογραφημένες στη συσκευή. Προς τον διακομιστή αποστέλλονται μόνο τα ημερήσια σύνολα βημάτων για την επιβράβευση. Δεν αποστέλλονται καρδιακοί παλμοί, ύπνος, οξυγόνο ή διαδρομές GPS.",
             color = Color(0xFF9FB4CC),
             style = MaterialTheme.typography.bodySmall
         )
+        }
     }
+        Row(
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Color(0xED101C2D))
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά"), "settings" to ("⚙" to "Ρυθμίσεις")).forEach { (key, item) ->
+                Column(
+                    Modifier.weight(1f).height(52.dp)
+                        .background(if (selectedTab == key) Color(0xFF22436A) else Color.Transparent, RoundedCornerShape(10.dp))
+                        .clickable { selectedTab = key }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(item.first, color = if (selectedTab == key) Color(0xFFA9D6FF) else Color(0xFFA6B8CF), fontSize = 20.sp, lineHeight = 22.sp)
+                    Text(item.second, color = if (selectedTab == key) Color(0xFFA9D6FF) else Color(0xFFA6B8CF), fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
     }
 }
 @androidx.compose.runtime.Composable
