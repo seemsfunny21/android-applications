@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -266,7 +267,13 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 }) { Text("Αντικατάσταση") }
             },
             dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF3B6190), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color(0xFF112B50),
+            titleContentColor = Color(0xFFF0F7FF),
+            textContentColor = Color(0xFF98B4D7),
+            tonalElevation = 0.dp)
     }
 
     if (editorOpen) {
@@ -324,6 +331,12 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             },
             confirmButton = { Button(onClick = { save() }) { Text("Αποθήκευση") } },
             dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF3B6190), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color(0xFF112B50),
+            titleContentColor = Color(0xFFF0F7FF),
+            textContentColor = Color(0xFF98B4D7),
+            tonalElevation = 0.dp)
     }
 }
