@@ -54,8 +54,8 @@ private fun adminGitHubRepos():List<AdminRepo>{
 
 private val adminPanel=Color(0xFF163C68)
 private val adminBackground=Brush.radialGradient(listOf(Color(0xFF193D68),Color(0xFF071426)))
-private val adminAccent=Color(0xFF80B8FF)
-private val adminMuted=Color(0xFFE1EDFF)
+private val adminAccent=Color(0xFF70E1A3)
+private val adminMuted=Color(0xFFA9C5DF)
 private val adminBases=listOf("https://zrbmsziipzabnniqcpav.supabase.co","https://oikcdjnxkmgrpyedxera.supabase.co")
 private val adminLabels=listOf("Κεντρική βάση","Δρομολόγια / Αποθήκη")
 private val adminJobs=listOf("project-maintenance-cron-retention","project-maintenance-daily-health","project-maintenance-daily-integrity","project-maintenance-safe-nightly")
