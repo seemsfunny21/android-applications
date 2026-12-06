@@ -148,7 +148,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         TextButton(onClick = onBack) { Text("← Προφίλ", color = Color(0xFFE1EDFF)) }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+        Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Διαχείριση Ποδηλασίας", color = adminForeground, fontWeight = FontWeight.Bold)
                 if (!loggedIn) {
@@ -190,14 +190,14 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
 
         if (loggedIn) {
             val members = state?.optJSONArray("pendingMembers") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Αιτήσεις μελών · " + members.length(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Αιτήσεις μελών · " + members.length(), color = adminForeground, fontWeight = FontWeight.Bold)
                     if (members.length() == 0) Text("Δεν υπάρχουν εκκρεμείς αιτήσεις.", color = Color(0xFFE1EDFF))
                     (0 until members.length()).forEach { index ->
                         val row = members.optJSONObject(index) ?: JSONObject()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(row.optString("name"), color = Color.White)
+                            Text(row.optString("name"), color = adminForeground)
                             Button(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
@@ -212,9 +212,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
             }
 
             val activities = state?.optJSONArray("pendingActivities") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Εκκρεμείς δραστηριότητες · " + activities.length(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Εκκρεμείς δραστηριότητες · " + activities.length(), color = adminForeground, fontWeight = FontWeight.Bold)
                     (0 until activities.length()).forEach { index ->
                         val row = activities.optJSONObject(index) ?: JSONObject()
                         Text(row.optString("name") + " · " + row.optString("sport") + " · " + row.optDouble("amount") + " · " + row.optString("day"), color = Color(0xFFE1EDFF))
@@ -242,9 +242,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
             }
 
             val groups = state?.optJSONArray("pendingGroups") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Ομαδικές δραστηριότητες · " + groups.length(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Ομαδικές δραστηριότητες · " + groups.length(), color = adminForeground, fontWeight = FontWeight.Bold)
                     (0 until groups.length()).forEach { index ->
                         val row = groups.optJSONObject(index) ?: JSONObject()
                         Text(row.optString("name") + " · " + row.optString("sport") + " · " + row.optDouble("amount") + " · " + row.optString("day"), color = Color(0xFFE1EDFF))
@@ -273,9 +273,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
             }
 
             val rates = state?.optJSONArray("rates") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Ρυθμίσεις ανταμοιβών", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Ρυθμίσεις ανταμοιβών", color = adminForeground, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("bike", "run", "walk", "gym", "steps").forEach { sport ->
                             FilterChip(selected = selectedSport == sport, onClick = {
@@ -305,9 +305,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
             }
 
             val multipliers = state?.optJSONArray("multipliers") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Πολλαπλασιαστές ομάδας", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Πολλαπλασιαστές ομάδας", color = adminForeground, fontWeight = FontWeight.Bold)
                     (0 until multipliers.length()).forEach { index ->
                         val row = multipliers.optJSONObject(index) ?: JSONObject()
                         Text(row.optInt("people").toString() + " άτομα · x" + row.optDouble("multiplier"), color = Color(0xFFE1EDFF))
@@ -329,9 +329,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
             }
 
             val catalog = state?.optJSONArray("catalog") ?: JSONArray()
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Τιμές καταστήματος", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Τιμές καταστήματος", color = adminForeground, fontWeight = FontWeight.Bold)
                     (0 until catalog.length()).forEach { index ->
                         val item = catalog.optJSONObject(index) ?: JSONObject()
                         Text(item.optString("name") + " · " + item.optInt("price") + " 🪙 · id: " + item.optString("id"), color = Color(0xFFE1EDFF), fontSize = MaterialTheme.typography.bodySmall.fontSize)
@@ -351,9 +351,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Κατάλογος ποδηλατών", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Κατάλογος ποδηλατών", color = adminForeground, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = riderName, onValueChange = { riderName = it }, label = { Text("Νέος ποδηλάτης") }, singleLine = true)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = riderIsMember, onCheckedChange = { riderIsMember = it })
@@ -374,7 +374,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                         val rider = riders.optJSONObject(index) ?: JSONObject()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(rider.optString("name"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(rider.optString("name"), color = adminForeground, fontWeight = FontWeight.SemiBold)
                                 Text(if (rider.optBoolean("member")) "Μέλος" else "Επισκέπτης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -400,9 +400,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Προγραμματισμένες βόλτες · " + (rideState?.optJSONArray("rides")?.length() ?: 0), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Προγραμματισμένες βόλτες · " + (rideState?.optJSONArray("rides")?.length() ?: 0), color = adminForeground, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = rideTitle, onValueChange = { rideTitle = it }, label = { Text("Τίτλος") }, singleLine = true)
                     OutlinedTextField(value = rideDate, onValueChange = { rideDate = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
                     OutlinedTextField(value = rideTime, onValueChange = { rideTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
@@ -440,7 +440,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                     if (finishRideId.isNotBlank()) {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102B4C))) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("Ολοκλήρωση βόλτας", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Ολοκλήρωση βόλτας", color = adminForeground, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = finishKm, onValueChange = { finishKm = it }, label = { Text("Πραγματική απόσταση (km)") }, singleLine = true)
                                 OutlinedTextField(value = finishSpeed, onValueChange = { finishSpeed = it }, label = { Text("Κοινή μέση ταχύτητα (km/h)") }, singleLine = true)
                                 OutlinedTextField(value = finishElevation, onValueChange = { finishElevation = it }, label = { Text("Υψομετρική ανάβαση (m)") }, singleLine = true)
@@ -557,9 +557,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Προσθήκη ιστορικής βόλτας", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Προσθήκη ιστορικής βόλτας", color = adminForeground, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = historicalTitle, onValueChange = { historicalTitle = it }, label = { Text("Τίτλος διαδρομής") }, singleLine = true)
                     OutlinedTextField(value = historicalDate, onValueChange = { historicalDate = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
                     OutlinedTextField(value = historicalTime, onValueChange = { historicalTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
@@ -618,9 +618,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Ολοκληρωμένες βόλτες", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Ολοκληρωμένες βόλτες", color = adminForeground, fontWeight = FontWeight.Bold)
                     val completedRides = rideState?.optJSONArray("rides") ?: JSONArray()
                     (0 until completedRides.length()).forEach { index ->
                         val ride = completedRides.optJSONObject(index) ?: JSONObject()
@@ -650,9 +650,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Στατιστικά ποδηλατών", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Στατιστικά ποδηλατών", color = adminForeground, fontWeight = FontWeight.Bold)
                     val completed = (0 until (rideState?.optJSONArray("rides")?.length() ?: 0))
                         .mapNotNull { rideState?.optJSONArray("rides")?.optJSONObject(it) }
                         .filter { it.optBoolean("done") }
@@ -673,15 +673,15 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                     rows.forEachIndexed { index, row ->
                         val (name, count, km) = row.first
                         val (elevation, moving) = row.second
-                        Text("${index + 1}. $name", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("${index + 1}. $name", color = adminForeground, fontWeight = FontWeight.SemiBold)
                         Text("$count βόλτες · ${"%.1f".format(java.util.Locale.US, km)} km · ${elevation.toInt()} m ανάβαση · ${moving / 60}:${(moving % 60).toString().padStart(2, '0')} χρόνος κίνησης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Αποθηκευμένες διαδρομές", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Αποθηκευμένες διαδρομές", color = adminForeground, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = routeName, onValueChange = { routeName = it }, label = { Text("Όνομα διαδρομής") }, singleLine = true)
                     OutlinedTextField(value = routePoints, onValueChange = { routePoints = it }, label = { Text("Σημεία · χωρισμένα με κόμμα") }, minLines = 2)
                     OutlinedTextField(value = routeKm, onValueChange = { routeKm = it }, label = { Text("Εκτιμώμενα χιλιόμετρα") }, singleLine = true)
@@ -729,9 +729,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Κάδος διαγραφών · " + trashItems.length(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Κάδος διαγραφών · " + trashItems.length(), color = adminForeground, fontWeight = FontWeight.Bold)
                     Button(enabled = !busy, onClick = {
                         scope.launch {
                             busy = true
@@ -757,9 +757,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Οικονομία · προεπισκόπηση αλλαγών", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Οικονομία · προεπισκόπηση αλλαγών", color = adminForeground, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = rewardFactor, onValueChange = { rewardFactor = it }, label = { Text("Συντελεστής ανταμοιβών 0.50–3.00") }, singleLine = true)
                     OutlinedTextField(value = paceFactor, onValueChange = { paceFactor = it }, label = { Text("Συντελεστής τιμών 1.00–3.00") }, singleLine = true)
                     Button(enabled = !busy && rewardFactor.toDoubleOrNull()?.let { it in 0.5..3.0 } == true && rewardFactor.substringAfter('.', "").length <= 2 && paceFactor.toDoubleOrNull()?.let { it in 1.0..3.0 } == true && paceFactor.substringAfter('.', "").length <= 2, onClick = {
@@ -797,9 +797,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Σεζόν", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Σεζόν", color = adminForeground, fontWeight = FontWeight.Bold)
                     Button(enabled = !busy, onClick = {
                         scope.launch {
                             busy = true
@@ -835,9 +835,9 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: Stri
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+            Card(colors = CardDefaults.cardColors(containerColor = adminPanel)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Αντίγραφο ασφαλείας", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Αντίγραφο ασφαλείας", color = adminForeground, fontWeight = FontWeight.Bold)
                     Button(enabled = !busy, onClick = { backupExportLauncher.launch("voltes-backup.json") }) { Text("Εξαγωγή πλήρους backup") }
                     Button(enabled = !busy, onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/json")) }) { Text("Επαναφορά backup JSON") }
                     Text("Η επαναφορά είναι ατομική και ελέγχεται από τον server πριν αποθηκευτούν δεδομένα.", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
