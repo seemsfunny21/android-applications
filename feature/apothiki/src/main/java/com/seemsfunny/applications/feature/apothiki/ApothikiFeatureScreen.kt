@@ -41,8 +41,8 @@ import java.time.YearMonth
 
 private val panel=Color(0xFF123A64)
 private val apothikiBackground=Brush.linearGradient(listOf(Color(0xFF040E1B),Color(0xFF08182D),Color(0xFF061327)))
-private val accent=Color(0xFF80B8FF)
-private val muted=Color(0xFFE1EDFF)
+private val accent=Color(0xFF8DEAFF)
+private val muted=Color(0xFFC2DEF9)
 internal data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
 internal val tasks=listOf(
  Task("freezer","Κατάψυξη","🧊",true),Task("other","Άλλοι χώροι","📦",true),
