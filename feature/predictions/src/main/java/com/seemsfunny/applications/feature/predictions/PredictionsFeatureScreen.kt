@@ -1287,7 +1287,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
     }
     Row(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(Color(0xF7122B50))
+            .background(Color(0xED101C2D))
             .padding(horizontal = 3.dp, vertical = 4.dp)
             .height(62.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1303,14 +1303,14 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
         ).forEach { (key, item) ->
             Column(
                 Modifier.weight(1f).fillMaxHeight()
-                    .background(if (tab == key || (key == "more" && tab == "bank")) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(10.dp))
+                    .background(if (tab == key || (key == "more" && tab == "bank")) Color(0xFF22436A) else Color.Transparent, RoundedCornerShape(10.dp))
                     .clickable { tab = key; if (key == "more") moreTab = "menu" }
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(item.first, fontSize = 19.sp, lineHeight = 21.sp)
-                Text(item.second, color = if (tab == key || (key == "more" && tab == "bank")) Color.White else Color(0xFFCEDDF7), fontSize = 9.sp, maxLines = 1, softWrap = false)
+                Text(item.second, color = if (tab == key || (key == "more" && tab == "bank")) Color(0xFFA9D6FF) else Color(0xFFA6B8CF), fontSize = 9.sp, maxLines = 1, softWrap = false)
             }
         }
     }
