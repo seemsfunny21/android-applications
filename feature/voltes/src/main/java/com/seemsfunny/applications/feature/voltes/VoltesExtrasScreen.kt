@@ -506,7 +506,10 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 busy = true
                                 try {
                                     val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
-                                    val b = defaultBike(bikes) ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
+                                    val b = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }
+                                        .firstOrNull { editingServiceId.isNotBlank() && it.optString("id") == editingServiceBikeId }
+                                        ?: defaultBike(bikes)
+                                        ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
                                     val p = JSONObject().put("bikeId", b.optString("id")).put("date", serviceDay).put("work", work.trim()).put("notes", notes.trim()).put("km", if (km.isBlank()) JSONObject.NULL else km.toInt())
                                     val action = if (editingServiceId.isBlank()) "addService" else "updateService"
                                     if (editingServiceId.isNotBlank()) p.put("id", editingServiceId)
