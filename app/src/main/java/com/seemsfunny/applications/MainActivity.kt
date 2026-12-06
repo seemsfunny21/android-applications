@@ -346,12 +346,11 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
   val bg = Color(0xFF071426)
   val cardShape = RoundedCornerShape(17.dp)
   Box(
-   Modifier.fillMaxSize(),
+   Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF193D68), Color(0xFF0D2542), bg))),
    contentAlignment = Alignment.Center
   ) {
   Column(
    Modifier.widthIn(max = 680.dp).fillMaxSize()
-    .background(Brush.verticalGradient(listOf(Color(0xFF193D68), Color(0xFF0D2542), bg)))
     .padding(horizontal=if (configuration.screenWidthDp <= 360) 10.dp else 14.dp, vertical=if (compactLandscape) 10.dp else 22.dp),
    horizontalAlignment=Alignment.CenterHorizontally
   ) {
