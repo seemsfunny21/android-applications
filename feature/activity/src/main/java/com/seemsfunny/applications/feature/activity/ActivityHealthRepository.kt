@@ -411,10 +411,10 @@ class ActivitySyncWorker(
                 return Result.success()
             }
             val generation = PrivateStore.generation(applicationContext)
-            val records = HealthReader.collect(client, 7)
+            val records = HealthReader.collect(client, 30)
             PrivateStore.merge(applicationContext, records, generation, background = true)
             if (ActivityCloud.hasToken(applicationContext)) {
-                ActivityCloud.syncDailySteps(applicationContext, client, 7)
+                ActivityCloud.syncDailySteps(applicationContext, client, 30)
             }
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
