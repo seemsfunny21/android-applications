@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
   checkForUpdate()
   setContent {
    MaterialTheme(colorScheme = darkColorScheme(
-    primary = Color(0xFF8B5CF6),
+    primary = Color(0xFF286BB2),
     onPrimary = Color.White,
     secondary = Color(0xFF65C7B5),
     onSecondary = Color(0xFF071426),
