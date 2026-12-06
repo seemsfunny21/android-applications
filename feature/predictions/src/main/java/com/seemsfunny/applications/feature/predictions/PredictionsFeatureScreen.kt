@@ -81,11 +81,6 @@ import kotlin.math.ceil
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 
-private val predictionTabs = listOf(
-    "events" to "Γεγονότα", "ticket" to "Δελτίο", "casino" to "Καζίνο",
-    "ranking" to "Κατάταξη", "bank" to "Τράπεζα", "profile" to "Προφίλ", "more" to "Περισσότερα"
-)
-
 private val predictionsPushKinds = listOf(
     "round" to "Άνοιγμα νέου γύρου",
     "event" to "Νέα γεγονότα και ερωτήσεις",
@@ -478,8 +473,9 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
     val isAdmin = player.optBoolean("is_admin")
     val currentProfile = players.firstOrNull { it.optString("id") == profileTarget } ?: player
 
+    Box(Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0A1220)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF0A1220)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp).padding(bottom = 72.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -488,13 +484,6 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
             Row {
                 TextButton(onClick = { refresh() }, enabled = !loading) { Text("↻") }
                 TextButton(onClick = { logoutAndDisablePush() }) { Text("Έξοδος") }
-            }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            predictionTabs.forEach { (key, label) ->
-                TextButton(onClick = { tab = key }) {
-                    Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF70B8FF) else Color(0xFFA0B3CB), fontSize = 11.sp, maxLines = 1, softWrap = false)
-                }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
@@ -866,6 +855,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         listOf("chat" to "Μηνύματα", "departures" to "Μακροχρόνιες προβλέψεις", "members" to "Μέλη", "shop" to "Κατάστημα", "settings" to "Ρυθμίσεις").forEach { (key, label) ->
                             Button(onClick = { moreTab = key }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                         }
+                        Button(onClick = { tab = "bank" }, modifier = Modifier.fillMaxWidth()) { Text("Τράπεζα") }
                         if (isAdmin) Button(onClick = { moreTab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("Διαχείριση Admin") }
                     }
                     "members" -> {
@@ -1293,6 +1283,36 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                 }
             }
         }
+    }
+    Row(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Color(0xF7122B50))
+            .padding(horizontal = 3.dp, vertical = 4.dp)
+            .height(62.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(
+            "events" to ("🎯" to "Γεγονότα"),
+            "ticket" to ("🎫" to "Δελτίο"),
+            "casino" to ("🎰" to "Καζίνο"),
+            "ranking" to ("🏅" to "Κατάταξη"),
+            "profile" to ("👤" to "Προφίλ"),
+            "more" to ("☰" to "Περισσότερα")
+        ).forEach { (key, item) ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(10.dp))
+                    .clickable { tab = key; if (key == "more") moreTab = "menu" }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(item.first, fontSize = 19.sp, lineHeight = 21.sp)
+                Text(item.second, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 9.sp, maxLines = 1, softWrap = false)
+            }
+        }
+    }
     }
 
     if (showConfirm) {
