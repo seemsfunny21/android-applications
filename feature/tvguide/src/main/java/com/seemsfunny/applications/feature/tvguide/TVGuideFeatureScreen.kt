@@ -5,11 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,12 +113,27 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
         )
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF071426)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF04101D), Color(0xFF081629), Color(0xFF071426)))
+        ).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().height(150.dp)
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF08182D), Color(0xFF174A7F))),
+                    RoundedCornerShape(12.dp)
+                )
+                .border(1.dp, Color(0xFF5AA0FF7A), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-            Text("Πρόγραμμα TV", color = Color(0xFFF2F8FF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Πρόγραμμα τηλεόρασης", color = Color(0xFFF6FBFF), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Τώρα · μετά · ταινίες και προτάσεις", color = Color(0xFFB9DCFF), fontSize = 12.sp)
+            }
             TextButton(onClick = { refresh(true) }, enabled = !loading) { Text(if (loading) "…" else "↻") }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122743))) {
