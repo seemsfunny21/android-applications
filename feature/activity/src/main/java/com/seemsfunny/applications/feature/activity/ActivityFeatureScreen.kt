@@ -627,6 +627,14 @@ fun ActivityFeatureScreen(
                     ActivityMetric("Συνολικές kcal", sumToday("total_calories"), Modifier.weight(1f))
                     ActivityMetric("Υψομετρικά · m", sumToday("elevation_gained"), Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("HRV · ms", latestValue("heart_rate_variability"), Modifier.weight(1f))
+                    ActivityMetric("Ποδηλατικό cadence · rpm", latestValue("cycling_cadence"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Ποδηλατική ισχύς · W", latestValue("cycling_power"), Modifier.weight(1f))
+                    ActivityMetric("Ύψος · m", latestValue("height"), Modifier.weight(1f))
+                }
                 Button(onClick = { selectedTab = "settings" }, modifier = Modifier.fillMaxWidth()) { Text("Σύνδεση και συγχρονισμός") }
             }
         }
@@ -776,6 +784,12 @@ fun ActivityFeatureScreen(
                         "body_fat" -> "Σωματικό λίπος"
                         "floors_climbed" -> "Όροφοι"
                         "elevation_gained" -> "Υψομετρική"
+                        "heart_rate_variability" -> "Μεταβλητότητα παλμών HRV"
+                        "height" -> "Ύψος"
+                        "cycling_cadence" -> "Ποδηλατικός ρυθμός · rpm"
+                        "cycling_power" -> "Ισχύς ποδηλασίας · W"
+                        "activity_speed" -> "Ταχύτητα · m/s"
+                        "steps_cadence" -> "Ρυθμός βημάτων"
                         else -> row.optString("type")
                     }
                     Text(label + " · " + row.optDouble("value") + " · " + row.optString("source"), color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
@@ -918,7 +932,13 @@ private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
         "basal_metabolic_rate" to (0.0..10000.0),
         "body_fat" to (0.0..100.0),
         "floors_climbed" to (0.0..1000000.0),
-        "elevation_gained" to (-1000000.0..1000000.0)
+        "elevation_gained" to (-1000000.0..1000000.0),
+        "heart_rate_variability" to (0.0..200.0),
+        "height" to (0.0..3.0),
+        "cycling_cadence" to (0.0..10000.0),
+        "cycling_power" to (0.0..5000.0),
+        "activity_speed" to (0.0..200.0),
+        "steps_cadence" to (0.0..1000.0)
     )
     val totals = setOf("steps", "sleep", "active_calories", "cycling_distance", "total_calories", "floors_climbed", "elevation_gained")
     val rows = JSONArray()
