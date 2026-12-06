@@ -485,7 +485,7 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Αποθήκη", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Row {
                 TextButton(onClick = { refreshRoster(); refreshCloud() }, enabled = !rosterBusy && !cloudBusy) { Text("↻") }
