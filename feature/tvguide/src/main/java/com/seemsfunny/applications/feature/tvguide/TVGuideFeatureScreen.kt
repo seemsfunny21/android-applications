@@ -124,7 +124,7 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
                     Brush.linearGradient(listOf(Color(0xFF08182D), Color(0xFF174A7F))),
                     RoundedCornerShape(12.dp)
                 )
-                .border(1.dp, Color(0xFF5AA0FF7A), RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0x7A5AA0FF), RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
