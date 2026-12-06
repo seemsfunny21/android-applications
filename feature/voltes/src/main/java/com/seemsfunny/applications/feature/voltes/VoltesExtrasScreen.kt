@@ -22,7 +22,7 @@ private val exText = Color(0xFFE1EDFF)
 private val exAccent = Color(0xFF307DDD)
 
 @Composable
-internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: String) {
+internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -54,7 +54,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
         catch (e: Exception) { message = e.message ?: "Δεν ήταν δυνατή η φόρτωση." }
         finally { busy = false }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
