@@ -44,6 +44,13 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
         }
     }
 
+    LaunchedEffect(state, selectedSport) {
+        val rates = state?.optJSONArray("rates") ?: JSONArray()
+        val rate = (0 until rates.length()).mapNotNull { rates.optJSONObject(it) }.firstOrNull { it.optString("sport") == selectedSport }
+        rateValue = rate?.optInt("rate")?.toString().orEmpty()
+        capValue = rate?.optInt("daily_cap")?.toString().orEmpty()
+    }
+
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         TextButton(onClick = onBack) { Text("← Προφίλ", color = Color(0xFFE1EDFF)) }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
@@ -185,8 +192,6 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                         }
                     }
                     val selectedRate = (0 until rates.length()).mapNotNull { rates.optJSONObject(it) }.firstOrNull { it.optString("sport") == selectedSport }
-                    if (rateValue.isBlank()) rateValue = selectedRate?.optInt("rate")?.toString().orEmpty()
-                    if (capValue.isBlank()) capValue = selectedRate?.optInt("daily_cap")?.toString().orEmpty()
                     Text("Τρέχουσα τιμή: " + (selectedRate?.optInt("rate") ?: 0) + " · όριο: " + (selectedRate?.optInt("daily_cap") ?: 0), color = Color(0xFFE1EDFF))
                     OutlinedTextField(value = rateValue, onValueChange = { rateValue = it }, label = { Text("Μάρκες ανά μονάδα") }, singleLine = true)
                     OutlinedTextField(value = capValue, onValueChange = { capValue = it }, label = { Text("Ημερήσιο όριο") }, singleLine = true)
