@@ -37,6 +37,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +90,10 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var fromDate by rememberSaveable { mutableStateOf(LocalDate.now().minusDays(30).toString()) }
     var toDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var historyRouteFilter by rememberSaveable { mutableStateOf("") }
+    var historyDriverFilter by rememberSaveable { mutableStateOf("") }
+    var historyRouteMenuOpen by remember { mutableStateOf(false) }
+    var historyDriverMenuOpen by remember { mutableStateOf(false) }
     var correctRun by remember { mutableStateOf<DromologiaRun?>(null) }
     var removeRun by remember { mutableStateOf<DromologiaRun?>(null) }
     var editDriver by remember { mutableStateOf("") }
@@ -390,14 +396,36 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         DatePickerDialog(context, { _, y, m, day -> toDate = LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
                     }) { Text("Έως ${toDate}") }
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        TextButton(onClick = { historyRouteMenuOpen = true }) { Text("Δρομολόγιο: " + (snapshot?.routes?.firstOrNull { it.code == historyRouteFilter }?.name ?: "Όλα")) }
+                        DropdownMenu(expanded = historyRouteMenuOpen, onDismissRequest = { historyRouteMenuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Όλα") }, onClick = { historyRouteFilter = ""; historyRouteMenuOpen = false })
+                            snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
+                                DropdownMenuItem(text = { Text(route.name) }, onClick = { historyRouteFilter = route.code; historyRouteMenuOpen = false })
+                            }
+                        }
+                    }
+                    Box {
+                        TextButton(onClick = { historyDriverMenuOpen = true }) { Text("Οδηγός: " + (driverNames[historyDriverFilter] ?: "Όλοι")) }
+                        DropdownMenu(expanded = historyDriverMenuOpen, onDismissRequest = { historyDriverMenuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Όλοι") }, onClick = { historyDriverFilter = ""; historyDriverMenuOpen = false })
+                            allDrivers.sortedBy { it.name }.forEach { driver ->
+                                DropdownMenuItem(text = { Text(driver.name) }, onClick = { historyDriverFilter = driver.id; historyDriverMenuOpen = false })
+                            }
+                        }
+                    }
+                }
                 Button(onClick = { loadHistory() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
-                Text("${history.size} εγγραφές", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                history.forEach { run ->
+                val filteredHistory = history.filter { (historyRouteFilter.isBlank() || it.routeCode == historyRouteFilter) && (historyDriverFilter.isBlank() || it.driverId == historyDriverFilter) }
+                Text(filteredHistory.size.toString() + " εγγραφές", color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                filteredHistory.forEach { run ->
                     val routeName = snapshot?.routes?.firstOrNull { it.code == run.routeCode }?.name ?: run.routeCode
+                    val durationSeconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toDouble() }.getOrNull() }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("$routeName · ${driverNames[run.driverId] ?: run.driverId}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text("${run.serviceDate} · ${formatDromologiaTime(run.departureAt)} → ${run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη"}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                            Text(routeName + " · " + (driverNames[run.driverId] ?: run.driverId), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + " → " + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη") + " · " + (durationSeconds?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
                             if (isAdmin) TextButton(onClick = { openCorrection(run) }) { Text("Διόρθωση") }
                         }
                     }
@@ -405,9 +433,9 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
                     if (uri != null) {
                         val csv = "\uFEFF" + buildString {
-                            appendLine("Ημερομηνία;Δρομολόγιο;Οδηγός;Αναχώρηση;Άφιξη")
-                            history.forEach { row ->
-                                appendLine(listOf(row.serviceDate, row.routeCode, driverNames[row.driverId] ?: row.driverId, row.departureAt, row.arrivalAt.orEmpty())
+                            appendLine("Ημερομηνία;Δρομολόγιο;Οδηγός;Αναχώρηση;Άφιξη;Διάρκεια")
+                            filteredHistory.forEach { row ->
+                            appendLine(listOf(row.serviceDate, row.routeCode, driverNames[row.driverId] ?: row.driverId, row.departureAt, row.arrivalAt.orEmpty())
                                     .joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" })
                             }
                         }
