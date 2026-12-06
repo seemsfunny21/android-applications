@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -212,7 +213,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Δρομολόγια", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Δρομολόγια", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Καταχωρίσεις αναχώρησης και άφιξης · συγχρονισμός σε πραγματικό χρόνο", color = muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("today" to "Σήμερα", "history" to "Ιστορικό", "stats" to "Στατιστικά").forEach { (key, label) ->
