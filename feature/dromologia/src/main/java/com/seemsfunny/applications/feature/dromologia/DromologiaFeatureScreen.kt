@@ -419,9 +419,9 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             "stats" -> {
                 val month = runCatching { YearMonth.parse(statsMonth) }.getOrDefault(YearMonth.now())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { statsMonth = month.minusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }) { Text("‹") }
+                    TextButton(onClick = { statsMonth = month.minusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }, enabled = !statsLoading) { Text("‹") }
                     Text(month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("el"))), color = Color.White, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { statsMonth = month.plusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }) { Text("›") }
+                    TextButton(onClick = { statsMonth = month.plusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }, enabled = !statsLoading) { Text("›") }
                 }
                 if (statsLoading) Text("Φόρτωση στατιστικών…", color = Color(0xFF80B8FF), fontSize = 11.sp)
                 if (!statsLoading && statsRows.isEmpty()) Text("Χωρίς ολοκληρωμένες διαδρομές αυτόν τον μήνα.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
