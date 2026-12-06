@@ -47,6 +47,12 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var editingRouteId by remember { mutableStateOf("") }
     var riderName by remember { mutableStateOf("") }
     var riderIsMember by remember { mutableStateOf(true) }
+    var historicalDate by remember { mutableStateOf(LocalDate.now().minusDays(1).toString()) }
+    var historicalTime by remember { mutableStateOf("09:00") }
+    var historicalTitle by remember { mutableStateOf("Ιστορική βόλτα") }
+    var historicalKm by remember { mutableStateOf("") }
+    var historicalMinutes by remember { mutableStateOf("") }
+    val historicalAttendees = remember { mutableStateListOf<String>() }
     var selectedSport by remember { mutableStateOf("bike") }
     var rateValue by remember { mutableStateOf("") }
     var capValue by remember { mutableStateOf("") }
@@ -427,6 +433,49 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             }) { Text("Επεξεργασία βόλτας") }
                         }
                     }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Προσθήκη ιστορικής βόλτας", color = Color.White, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = historicalTitle, onValueChange = { historicalTitle = it }, label = { Text("Τίτλος διαδρομής") }, singleLine = true)
+                    OutlinedTextField(value = historicalDate, onValueChange = { historicalDate = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                    OutlinedTextField(value = historicalTime, onValueChange = { historicalTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
+                    OutlinedTextField(value = historicalKm, onValueChange = { historicalKm = it }, label = { Text("Χιλιόμετρα") }, singleLine = true)
+                    OutlinedTextField(value = historicalMinutes, onValueChange = { historicalMinutes = it }, label = { Text("Χρόνος κίνησης σε λεπτά") }, singleLine = true)
+                    Text("Συμμετέχοντες", color = Color(0xFFE1EDFF), fontWeight = FontWeight.SemiBold)
+                    val historicalRiders = rideState?.optJSONArray("riders") ?: JSONArray()
+                    (0 until historicalRiders.length()).forEach { index ->
+                        val rider = historicalRiders.optJSONObject(index) ?: JSONObject()
+                        val name = rider.optString("name")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = historicalAttendees.contains(name), onCheckedChange = { checked ->
+                                if (checked && !historicalAttendees.contains(name)) historicalAttendees.add(name)
+                                if (!checked) historicalAttendees.remove(name)
+                            })
+                            Text(name, color = Color(0xFFE1EDFF))
+                        }
+                    }
+                    val kmValue = historicalKm.toDoubleOrNull()
+                    val minuteValue = historicalMinutes.toIntOrNull()
+                    val historicDay = runCatching { LocalDate.parse(historicalDate) }.getOrNull()
+                    Button(enabled = !busy && historicalTitle.trim().length >= 2 && historicDay != null && historicDay >= LocalDate.parse("2000-01-01") && historicDay <= LocalDate.now() && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(historicalTime) && kmValue != null && kmValue in 0.1..1000.0 && minuteValue != null && minuteValue in 1..59999 && historicalAttendees.isNotEmpty(), onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val speed = kmValue!! * 60.0 / minuteValue!!
+                                val attendees = JSONArray().apply { historicalAttendees.forEach { put(it) } }
+                                val p = JSONObject().put("date", historicalDate).put("time", historicalTime).put("title", historicalTitle.trim())
+                                    .put("km", kmValue).put("speed", speed).put("movingMinutes", minuteValue)
+                                    .put("attendees", attendees).put("slowed", JSONArray()).put("strava", false).put("elevationGain", 0).put("slowdownNotes", "")
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "addHistoricalRide", p) }
+                                historicalAttendees.clear(); historicalKm = ""; historicalMinutes = ""
+                                refresh(); message = "Η ιστορική βόλτα προστέθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η καταχώριση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Προσθήκη στο ιστορικό") }
                 }
             }
 
