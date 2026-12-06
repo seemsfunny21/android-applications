@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +77,7 @@ fun ActivityFeatureScreen(
     var historyRecords by remember { mutableLongStateOf(0L) }
     var steps by remember { mutableLongStateOf(0L) }
     var localRecords by remember { mutableStateOf(JSONArray()) }
+    var selectedSource by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
@@ -85,11 +88,14 @@ fun ActivityFeatureScreen(
             PrivateStore.snapshot(context).optJSONArray("records") ?: JSONArray()
         }
         historyRecords = localRecords.length().toLong()
+        val sources = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it)?.optString("source") }
+            .filter { it.isNotBlank() }.distinct().sorted()
+        if (selectedSource.isBlank() && sources.isNotEmpty()) selectedSource = sources.first()
     }
 
     fun latestValue(type: String): String {
         val rows = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
-            .filter { it.optString("type") == type }
+            .filter { it.optString("type") == type && (selectedSource.isBlank() || it.optString("source") == selectedSource) }
             .sortedByDescending { it.optString("end") }
         val value = rows.firstOrNull()?.optDouble("value")
         return if (value == null || !value.isFinite()) "—" else
@@ -99,7 +105,7 @@ fun ActivityFeatureScreen(
     fun sumToday(type: String): String {
         val today = LocalDate.now().toString()
         val total = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
-            .filter { it.optString("type") == type && it.optString("start").startsWith(today) }
+            .filter { it.optString("type") == type && it.optString("start").startsWith(today) && (selectedSource.isBlank() || it.optString("source") == selectedSource) }
             .sumOf { it.optDouble("value", 0.0) }
         return String.format(java.util.Locale("el", "GR"), "%.1f", total)
     }
@@ -463,6 +469,16 @@ fun ActivityFeatureScreen(
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("ΠΡΟΣΩΠΙΚΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                val sources = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it)?.optString("source") }
+                    .filter { it.isNotBlank() }.distinct().sorted()
+                if (sources.isNotEmpty()) {
+                    Text("Πηγή μετρήσεων · μία πηγή κάθε φορά", color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        sources.forEach { source ->
+                            FilterChip(selected = selectedSource == source, onClick = { selectedSource = source }, label = { Text(source) })
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActivityMetric("Βήματα σήμερα", sumToday("steps"), Modifier.weight(1f))
                     ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
@@ -489,6 +505,7 @@ fun ActivityFeatureScreen(
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ΠΡΟΣΦΑΤΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
                 val recent = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+                    .filter { selectedSource.isBlank() || it.optString("source") == selectedSource }
                     .sortedByDescending { it.optString("end") }.take(12)
                 if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
                 recent.forEach { row ->
