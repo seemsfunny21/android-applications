@@ -302,6 +302,31 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  val context = LocalContext.current
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
+ var editOrder by rememberSaveable { mutableStateOf(false) }
+ var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
+ var orderedEntries by remember {
+  val saved = context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
+   .getString("app_order", null)?.split(",").orEmpty()
+  val byId = appEntries.associateBy { it.id }
+  mutableStateOf((saved.mapNotNull { byId[it] } + appEntries.filter { entry -> saved.none { it == entry.id } }))
+ }
+ fun handleEntryTap(entry: AppEntry) {
+  if (!editOrder) { selected = entry.id; return }
+  val first = firstOrderPick
+  if (first == null) { firstOrderPick = entry.id; return }
+  if (first == entry.id) { firstOrderPick = null; return }
+  val from = orderedEntries.indexOfFirst { it.id == first }
+  val to = orderedEntries.indexOfFirst { it.id == entry.id }
+  if (from >= 0 && to >= 0) {
+   val next = orderedEntries.toMutableList()
+   val item = next.removeAt(from)
+   next.add(to, item)
+   orderedEntries = next
+   context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
+    .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
+  }
+  firstOrderPick = null
+ }
  LaunchedEffect(pairCode,module) {
   if(module!=null) selected=module else if(pairCode!=null) selected="activity"
   if(module!=null) onModuleHandled()
@@ -341,6 +366,32 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     Spacer(Modifier.height(13.dp))
     Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,fontWeight=FontWeight.Bold)
    }
+   Row(
+    Modifier.fillMaxWidth().padding(bottom=10.dp),
+    horizontalArrangement=Arrangement.Center,
+    verticalAlignment=Alignment.CenterVertically
+   ) {
+    TextButton(onClick = { editOrder = !editOrder; firstOrderPick = null }) {
+     Text(if (editOrder) "✓ Τέλος αλλαγής" else "↕ Αλλαγή σειράς", color = Color(0xFFD9ECFF), fontSize = 12.sp)
+    }
+    if (editOrder) {
+     TextButton(onClick = {
+      orderedEntries = appEntries
+      context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
+       .edit().remove("app_order").apply()
+      firstOrderPick = null
+     }) { Text("Επαναφορά", color = Color(0xFFD9ECFF), fontSize = 12.sp) }
+    }
+   }
+   if (editOrder) {
+    Text(
+     if (firstOrderPick == null) "Επίλεξε δύο εφαρμογές διαδοχικά για αλλαγή σειράς."
+     else "Επίλεξε τη θέση της εφαρμογής «" + (orderedEntries.firstOrNull { it.id == firstOrderPick }?.title.orEmpty()) + "».",
+     color = Color(0xFFC7E4FF), fontSize = 11.sp,
+     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+     textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+   }
    LazyVerticalGrid(
     columns=GridCells.Fixed(3),
     modifier=Modifier.fillMaxWidth().weight(1f),
@@ -348,14 +399,14 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     horizontalArrangement=Arrangement.spacedBy(10.dp),
     verticalArrangement=Arrangement.spacedBy(10.dp)
    ) {
-    items(appEntries,key={it.id}) { entry ->
+    items(orderedEntries,key={it.id}) { entry ->
      Column(
       Modifier.fillMaxWidth().heightIn(min=112.dp)
        .shadow(7.dp,cardShape)
        .clip(cardShape)
        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
        .border(1.dp,Color(0x7A5DA8F2),cardShape)
-       .clickable { selected=entry.id }
+       .clickable { handleEntryTap(entry) }
        .padding(horizontal=3.dp,vertical=13.dp),
       horizontalAlignment=Alignment.CenterHorizontally,
       verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
