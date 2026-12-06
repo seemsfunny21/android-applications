@@ -2,9 +2,11 @@ package com.seemsfunny.applications.feature.games
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -14,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,7 +32,8 @@ private const val RV_EMPTY=0
 private const val RV_BLACK=1
 private const val RV_WHITE=2
 private const val RV_PREF="seemsfunny.reversi.native"
-private val rvPanel=Color(0xFF102844)
+private val rvPanel=Color(0xFF0C233B)
+private val reversiBackground=Brush.radialGradient(listOf(Color(0xFF174678),Color(0xFF071426)))
 private val rvGreen=Color(0xFF176B4B)
 private val rvWeights=intArrayOf(
  120,-20,20,5,5,20,-20,120,-20,-40,-5,-5,-5,-5,-40,-20,
@@ -169,12 +173,12 @@ fun ReversiFeatureScreen(onBack:()->Unit){
  }
  val score=rvCount(game.board)
  val legal=if(!game.paused&&!game.over&&(game.mode=="local"||game.turn==RV_BLACK))rvLegal(game.board,game.turn).toSet()else emptySet()
- Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+ Column(Modifier.fillMaxSize().background(reversiBackground).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Text("ReversiFunny",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
    TextButton(onClick=onBack){Text("‹ Παιχνίδια")}
   }
-  Card(colors=CardDefaults.cardColors(containerColor=rvPanel)){
+  Card(shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=rvPanel),border=BorderStroke(1.dp,Color(0xFF274A6D)),elevation=CardDefaults.cardElevation(defaultElevation=10.dp)){
    Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceAround){
     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Μαύρα",color=Color(0xFFB8C7D9),fontSize=10.sp);Text(score.first.toString(),color=Color.White,fontWeight=FontWeight.Bold)}
     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Χρόνος",color=Color(0xFFB8C7D9),fontSize=10.sp);Text(rvClock(game.seconds),color=Color.White,fontWeight=FontWeight.Bold)}
