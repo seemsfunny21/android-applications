@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -130,9 +131,6 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Κρατημένες: "+money(reserve),color=predMuted,fontSize=11.sp);Text(when(phase){"open"->"● Ανοιχτά";"vote"->"Επιβεβαίωση";"locked"->"🔒 Κλειδωμένα";else->"Κλειστά"},color=predAccent,fontSize=11.sp)}
     if(target.isNotBlank())Text("Ημερομηνία προβλέψεων: "+predDateLabel(target),color=predMuted,fontSize=11.sp)
    }
-  }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-   listOf("Γεγονότα","Δελτία","Κατάταξη","Τράπεζα","Καζίνο").forEach{item->if(page==item)Button(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}else OutlinedButton(onClick={page=item},modifier=Modifier.weight(1f)){Text(item,fontSize=11.sp)}}
   }
   when(page){
    "Γεγονότα"->{
@@ -513,6 +511,25 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Text(message,color=if(message.startsWith("✓")||message.startsWith("Το δελτίο"))predAccent else predMuted,fontSize=10.sp)
    Row{TextButton(onClick={refresh++},enabled=!loading&&!busy){Text("Ανανέωση")};TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Έξοδος")}}
+  }
+  Row(
+   Modifier.fillMaxWidth().background(Color(0xED101C2D),RoundedCornerShape(10.dp))
+    .border(1.dp,Color(0xFF33516E),RoundedCornerShape(10.dp))
+    .navigationBarsPadding().padding(horizontal=5.dp,vertical=7.dp),
+   horizontalArrangement=Arrangement.spacedBy(2.dp)
+  ){
+   listOf(Triple("Γεγονότα","⚽","Γεγονότα"),Triple("Δελτία","🎟","Δελτία"),Triple("Κατάταξη","🏆","Κατάταξη"),Triple("Τράπεζα","🏦","Τράπεζα"),Triple("Καζίνο","🎰","Καζίνο")).forEach{(key,icon,label)->
+    val active=page==key
+    Column(
+     Modifier.weight(1f).background(if(active)Color(0xFF22436A) else Color.Transparent,RoundedCornerShape(10.dp))
+      .clickable{page=key}.padding(vertical=6.dp),
+     horizontalAlignment=Alignment.CenterHorizontally,
+     verticalArrangement=Arrangement.spacedBy(3.dp)
+    ){
+     Text(icon,fontSize=20.sp,color=if(active)Color(0xFFA9D6FF) else Color(0xFFA6B8CF))
+     Text(label,fontSize=10.sp,color=if(active)Color(0xFFA9D6FF) else Color(0xFFA6B8CF),maxLines=1)
+    }
+   }
   }
  }
  bankPending?.let{payload->
