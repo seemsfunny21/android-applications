@@ -205,7 +205,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     "settings" -> {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                             item {
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                NativeCard() {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("🔔 Ειδοποιήσεις", color = white, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                         Text("Push μέσω Firebase Cloud Messaging για νέες βόλτες και ειδοποιήσεις διαχείρισης.", color = muted, fontSize = 12.sp)
@@ -257,7 +257,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 }
                             }
                             item {
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                NativeCard() {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("⌚ Activity / Health Connect", color = white, fontWeight = FontWeight.Bold)
                                         Text(if (member == null) "Συνδέσου στο προφίλ της Ποδηλασίας για να συνδέσεις το Activity." else if (activityConnected) "Το Activity είναι συνδεδεμένο." else "Το Activity δεν είναι συνδεδεμένο ακόμη.", color = muted, fontSize = 12.sp)
@@ -266,7 +266,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 }
                             }
                             if (state.isAdmin) item {
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                NativeCard() {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("🛡️ Έλεγχος βάσης Supabase", color = white, fontWeight = FontWeight.Bold)
                                         Text(keepaliveMessage, color = muted, fontSize = 12.sp)
@@ -286,7 +286,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                             } else item {
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                NativeCard() {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Διαχείριση Admin", color = white, fontWeight = FontWeight.Bold)
                                         Text("Για τις ρυθμίσεις διαχείρισης απαιτείται σύνδεση Admin.", color = muted, fontSize = 12.sp)
@@ -304,7 +304,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 contentPadding = PaddingValues(bottom = 24.dp)
                             ) {
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Text("Το προφίλ μου", color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -335,7 +335,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Text("⌚ Σύνδεση Activity", color = white, fontWeight = FontWeight.Bold)
                                             Text(if (activityConnected) "Το Activity είναι συνδεδεμένο με το προφίλ ${member!!.name}." else "Σύνδεσε το Activity για να συγχρονίζονται τα βήματα από Health Connect και να υπολογίζονται οι ανταμοιβές.", color = muted, fontSize = 12.sp)
@@ -373,7 +373,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                             Text("Τα στοιχεία μου", color = white, fontWeight = FontWeight.Bold)
                                             Text("Συμμετοχές: ${state.publicMembers.find { it.name == member!!.name }?.activityCount ?: 0}", color = muted)
@@ -382,7 +382,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Text("Αλλαγή προσωπικού κωδικού", color = white, fontWeight = FontWeight.Bold)
                                             VoltesField("Τρέχων κωδικός", currentPassword, { currentPassword = it }, true)
@@ -408,7 +408,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         } else if (bootstrapName != null) {
                             LazyColumn {
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Text("Ορισμός προσωπικού κωδικού", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                             Text("Αρχικός λογαριασμός: $bootstrapName", color = muted)
@@ -445,7 +445,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         } else if (recovering) {
                             LazyColumn {
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Text("Επαναφορά προσωπικού κωδικού", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                             VoltesField("Όνομα ή ψευδώνυμο", name, { name = it })
@@ -478,7 +478,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    NativeCard() {
                                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Text(if (register) "Νέα εγγραφή μέλους" else "Σύνδεση μέλους", color = white, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                             Text("Χρησιμοποίησε το υπάρχον προφίλ της ομάδας. Δεν απαιτείται email.", color = muted, fontSize = 12.sp)
@@ -541,7 +541,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 EmptyCard("Δεν υπάρχουν ακόμη δημόσια στοιχεία μελών.")
                             }
                             items(ordered, key = { it.name }) { rider ->
-                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                NativeCard() {
                                     Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             VoltesAvatar(rider.avatarDataUrl, rider.name, 42)
@@ -633,7 +633,7 @@ private fun RideCard(
     val departure = ride.time.ifBlank {
         when (ride.timePeriod) { "morning" -> "Πρωί"; "noon" -> "Μεσημέρι"; "afternoon" -> "Απόγευμα"; else -> "Ώρα υπό συνεννόηση" }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+    NativeCard() {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(ride.title, color = white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("📅 ${ride.date} · $departure", color = accent, fontSize = 13.sp)
@@ -689,7 +689,7 @@ private fun RideCard(
 
 @Composable
 private fun EmptyCard(label: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+    NativeCard() {
         Text(label, color = muted, modifier = Modifier.fillMaxWidth().padding(18.dp))
     }
 }
@@ -710,7 +710,7 @@ private fun VoltesField(label: String, value: String, change: (String) -> Unit, 
 
 @Composable
 private fun RowScope.Metric(label: String, value: String) {
-    Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = panelAlt)) {
+    NativeCard(modifier = Modifier.weight(1f)) {
         Column(Modifier.fillMaxWidth().padding(9.dp)) {
             Text(value, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(label, color = muted, fontSize = 10.sp)
