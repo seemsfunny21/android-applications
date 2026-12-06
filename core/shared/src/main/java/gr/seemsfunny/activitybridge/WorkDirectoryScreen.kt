@@ -67,12 +67,15 @@ fun WorkDirectoryScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit
 ) {
-    var snapshot by remember { mutableStateOf(NativeWorkRepository.load(context)) }
+    val initialSnapshot = remember(context) { runCatching { NativeWorkRepository.load(context) } }
+    var snapshot by remember { mutableStateOf(initialSnapshot.getOrElse {
+        WorkDirectorySnapshot(emptyList(), emptyList(), LocalDate.now().toString(), false, true)
+    }) }
     var photos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(initialSnapshot.exceptionOrNull()?.message.orEmpty()) }
     var search by rememberSaveable { mutableStateOf("") }
     var selectedStaff by rememberSaveable { mutableStateOf("") }
     var leaveKind by rememberSaveable { mutableStateOf("week") }
