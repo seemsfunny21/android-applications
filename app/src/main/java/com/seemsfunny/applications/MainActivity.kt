@@ -34,6 +34,9 @@ import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
 import com.seemsfunny.applications.feature.games.GamesFeatureScreen
 import gr.seemsfunny.activitybridge.NativeAuthRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
@@ -192,10 +195,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
  val context = LocalContext.current
+ val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
  LaunchedEffect(pairCode,module) {
   if(module!=null) selected=module else if(pairCode!=null) selected="activity"
   if(module!=null) onModuleHandled()
+ }
+ fun logout() {
+  scope.launch(Dispatchers.IO) {
+   NativeAuthRepository.logout(context)
+   withContext(Dispatchers.Main) { selected=null }
+  }
  }
  if(selected==null) {
   Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -228,17 +238,17 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  } else if(selected=="weather") {
   WeatherFeatureScreen(onBack={selected=null})
  } else if(selected=="dromologia") {
-  DromologiaFeatureScreen(onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+  DromologiaFeatureScreen(onBack={selected=null},onLogout={logout()})
  } else if(selected=="apothiki") {
-  ApothikiFeatureScreen(onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+  ApothikiFeatureScreen(onBack={selected=null},onLogout={logout()})
  } else if(selected=="predictions") {
-  PredictionsFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+  PredictionsFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="admin") {
   AdminFeatureScreen(context=context,onBack={selected=null})
  } else if(selected=="staff") {
-  StaffFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+  StaffFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="adeies") {
-  AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+  AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="games") {
   GamesFeatureScreen(context=context,onBack={selected=null})
  } else {
