@@ -1,5 +1,7 @@
 package com.seemsfunny.applications.feature.dromologia
 
+import android.content.Context
+
 import gr.seemsfunny.activitybridge.*
 
 import org.json.JSONArray
