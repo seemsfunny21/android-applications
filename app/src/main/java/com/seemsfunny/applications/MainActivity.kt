@@ -248,6 +248,12 @@ private fun BrandMark() {
 
 @Composable
 private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
+ val configuration = LocalConfiguration.current
+ val landscape = configuration.screenHeightDp <= 500
+ val compact = configuration.screenWidthDp <= 360
+ val wide = configuration.screenWidthDp >= 761
+ val titleSize = (configuration.screenWidthDp * 0.06f).coerceIn(24f, 32f).sp
+ val tileFontSize = (configuration.screenWidthDp * 0.031f).coerceIn(11f, 15f).sp
  var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
  LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp!=null) selected=initialApp }
  if(selected==null) {
@@ -263,48 +269,48 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
   ) {
    Column(
     Modifier.fillMaxWidth().widthIn(max=680.dp).fillMaxHeight()
-     .padding(horizontal=14.dp,vertical=22.dp),
+     .padding(horizontal=if(compact)10.dp else 14.dp,vertical=if(landscape)10.dp else 22.dp),
     horizontalAlignment=Alignment.CenterHorizontally
    ) {
-    BrandMark()
-    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=24.sp,
+    if(!landscape) BrandMark()
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=titleSize,
      fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
-    Spacer(Modifier.height(23.dp))
+    Spacer(Modifier.height(if(landscape)12.dp else 23.dp))
     LazyVerticalGrid(
-     columns=GridCells.Fixed(3),
+     columns=GridCells.Fixed(if(landscape)4 else 3),
      modifier=Modifier.fillMaxWidth().weight(1f),
      contentPadding=PaddingValues(bottom=12.dp),
-     horizontalArrangement=Arrangement.spacedBy(10.dp),
-     verticalArrangement=Arrangement.spacedBy(10.dp)
+     horizontalArrangement=Arrangement.spacedBy(if(compact||landscape)7.dp else 10.dp),
+     verticalArrangement=Arrangement.spacedBy(if(compact||landscape)7.dp else 10.dp)
     ) {
      items(appEntries,key={it.id}) { entry ->
       Column(
-       Modifier.fillMaxWidth().heightIn(min=112.dp)
-        .shadow(7.dp,RoundedCornerShape(17.dp))
-        .clip(RoundedCornerShape(17.dp))
+       Modifier.fillMaxWidth().heightIn(min=if(landscape)100.dp else if(wide)150.dp else if(compact)101.dp else 112.dp)
+        .shadow(7.dp,RoundedCornerShape(if(compact)14.dp else 17.dp))
+        .clip(RoundedCornerShape(if(compact)14.dp else 17.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
-        .border(1.dp,Color(0x7A5DA8F2),RoundedCornerShape(17.dp))
+        .border(1.dp,Color(0x7A5DA8F2),RoundedCornerShape(if(compact)14.dp else 17.dp))
         .clickable { selected=entry.id }
         .padding(horizontal=4.dp,vertical=13.dp),
        horizontalAlignment=Alignment.CenterHorizontally,
        verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
       ) {
        Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.size(if(wide)58.dp else 48.dp).clip(RoundedCornerShape(14.dp))
          .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
          .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
         contentAlignment=Alignment.Center
        ) {
-        Text(entry.icon,fontSize=26.sp)
+        Text(entry.icon,fontSize=if(wide)32.sp else 27.sp)
        }
        Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,
-        fontSize=12.sp,
+        fontSize=tileFontSize,
         lineHeight=16.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
       }
      }
     }
     Text("© 2026 seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,
-     modifier=Modifier.padding(top=18.dp))
+     modifier=Modifier.padding(top=if(landscape)10.dp else 18.dp))
    }
   }
  } else if(selected=="activity") {
