@@ -234,9 +234,67 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 }
-                            } else if (directoryMode == "ranking" && member == null) {
-                                item { Text("Συνδέσου για να δεις την αθλητική κατάταξη.", color = muted, modifier = Modifier.padding(12.dp)) }
-                            } else if (orderedMembers.isEmpty()) {
+                            } else if (directoryMode == "ranking") {
+                                if (member == null) {
+                                    item { Text("Συνδέσου για να δεις την αθλητική κατάταξη.", color = muted, modifier = Modifier.padding(12.dp)) }
+                                } else if (directoryBusy) {
+                                    item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent) }
+                                } else if (gameDirectoryState?.optString("status") != "approved") {
+                                    item { Text("Η συμμετοχή σου περιμένει έγκριση ή δεν υπάρχουν διαθέσιμα στοιχεία κατάταξης.", color = muted, modifier = Modifier.padding(12.dp)) }
+                                } else {
+                                    val gameMembersJson = gameDirectoryState?.optJSONArray("members") ?: JSONArray()
+                                    val gameMembers = (0 until gameMembersJson.length()).mapNotNull { gameMembersJson.optJSONObject(it) }
+                                    fun rankingValue(person: JSONObject): Double {
+                                        if (rankingSport == "xp") return person.optDouble("xp")
+                                        val totals = if (rankingPeriod == "all") person.optJSONObject("totals") else person.optJSONObject("period_totals")?.optJSONObject(rankingPeriod)
+                                        return totals?.optDouble(rankingSport) ?: 0.0
+                                    }
+                                    val rankedMembers = gameMembers.sortedWith(compareByDescending<JSONObject> { rankingValue(it) }.thenBy { it.optString("name") })
+                                    val sportOptions = listOf("xp" to "XP", "bike" to "Ποδηλασία", "run" to "Τρέξιμο", "walk" to "Περπάτημα", "gym" to "Γυμναστήριο", "steps" to "Βήματα")
+                                    item {
+                                        Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                sportOptions.chunked(3).forEach { rowOptions ->
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        rowOptions.forEach { (key, label) -> FilterChip(selected = rankingSport == key, onClick = { rankingSport = key }, label = { Text(label, fontSize = 10.sp) }) }
+                                                    }
+                                                }
+                                                if (rankingSport != "xp") {
+                                                    listOf("day" to "Σήμερα", "week" to "Εβδομάδα", "month" to "Μήνας", "year" to "Έτος", "season" to "Σεζόν", "all" to "Σύνολο").chunked(3).forEach { rowOptions ->
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            rowOptions.forEach { (key, label) -> FilterChip(selected = rankingPeriod == key, onClick = { rankingPeriod = key }, label = { Text(label, fontSize = 10.sp) }) }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (rankedMembers.isEmpty()) item { Text("Δεν υπάρχουν ακόμη δεδομένα κατάταξης.", color = muted, modifier = Modifier.padding(12.dp)) }
+                                    items(rankedMembers, key = { it.optString("id").ifBlank { it.optString("name") } }) { person ->
+                                        val name = person.optString("name")
+                                        val xp = person.optInt("xp")
+                                        val value = rankingValue(person)
+                                        val unit = when (rankingSport) { "xp" -> "XP"; "bike", "run", "walk" -> "km"; "gym" -> "λεπτά"; else -> "χιλ. βήματα" }
+                                        val publicAvatar = state.publicMembers.firstOrNull { it.name == name }?.avatarDataUrl.orEmpty()
+                                        val avatar = remember(publicAvatar) {
+                                            publicAvatar.substringAfter(",", "").takeIf { it.isNotBlank() }?.let { encoded ->
+                                                runCatching { val bytes = Base64.decode(encoded, Base64.DEFAULT); BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+                                            }
+                                        }
+                                        Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Text(if (rankedMembers.indexOf(person) == 0) "🥇" else if (rankedMembers.indexOf(person) == 1) "🥈" else if (rankedMembers.indexOf(person) == 2) "🥉" else (rankedMembers.indexOf(person) + 1).toString(), color = foreground, fontWeight = FontWeight.Bold)
+                                                if (avatar != null) Image(bitmap = avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(38.dp).clip(CircleShape))
+                                                else Box(Modifier.size(38.dp).background(activeColor, CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(name.take(1), color = foreground, fontWeight = FontWeight.Bold) }
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(name, color = foreground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                    Text("Επίπεδο " + (1 + xp / 1000), color = muted, fontSize = 10.sp)
+                                                }
+                                                Text((if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale("el"), "%.1f", value)) + " " + unit, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }                            } else if (orderedMembers.isEmpty()) {
                                 item { Text("Δεν έχουν προστεθεί μέλη ακόμη.", color = muted, modifier = Modifier.padding(12.dp)) }
                             } else {
                                 items(orderedMembers, key = { it.name }) { person ->
