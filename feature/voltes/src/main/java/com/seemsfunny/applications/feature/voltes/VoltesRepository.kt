@@ -202,6 +202,8 @@ object VoltesRepository {
         saveSecret(context, "signup-$rideId", cancelToken)
     }
 
+    fun hasLocalSignup(context: Context, rideId: String): Boolean = readSecret(context, "signup-$rideId") != null
+
     fun cancelSignup(context: Context, rideId: String) {
         val cancelToken = readSecret(context, "signup-$rideId")
             ?: throw IllegalStateException("Δεν βρέθηκε τοπικό κλειδί ακύρωσης σε αυτή τη συσκευή.")
