@@ -231,10 +231,10 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
             }) { Text("Έξοδος") }
         }
         if (!authenticated) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF163C68))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Σύνδεση διαχειριστή", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("Χρησιμοποίησε το PIN του λογαριασμού Προβλέψεων του Admin.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
+                    Text("Χρησιμοποίησε το PIN του λογαριασμού Προβλέψεων του Admin.", color = Color(0xFFA9C5DF), fontSize = 11.sp)
                     OutlinedTextField(
                         value = pin,
                         onValueChange = { pin = it.filter(Char::isDigit).take(8) },
@@ -262,10 +262,10 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
                 }
             }
         } else {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B61))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A2442))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Συντήρηση συστήματος", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Οι εργασίες εκτελούνται από ασφαλή server-side διαδικασία. Η επισκευή μπορεί να αλλάξει δεδομένα.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    Text("Οι εργασίες εκτελούνται από ασφαλή server-side διαδικασία. Η επισκευή μπορεί να αλλάξει δεδομένα.", color = Color(0xFFA9C5DF), fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { runAction("status") }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Κατάσταση") }
                         Button(onClick = { runAction("check") }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Έλεγχος") }
@@ -273,7 +273,7 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
                     Button(onClick = { confirmRepair = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Επισκευή συστήματος") }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF163C68))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Αντίγραφα ασφαλείας", color = Color.White, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -282,22 +282,22 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
                     }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF163C68))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Native ειδοποιήσεις Admin", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(if (adminPushEnabled) "✓ Ενεργές ειδοποιήσεις αντιγράφων ασφαλείας" else "○ Ανενεργές ειδοποιήσεις αντιγράφων ασφαλείας", color = if (adminPushEnabled) Color(0xFF65D6A4) else Color(0xFFB5CDE6), fontSize = 11.sp)
+                    Text(if (adminPushEnabled) "✓ Ενεργές ειδοποιήσεις αντιγράφων ασφαλείας" else "○ Ανενεργές ειδοποιήσεις αντιγράφων ασφαλείας", color = if (adminPushEnabled) Color(0xFF70E1A3) else Color(0xFFA9C5DF), fontSize = 11.sp)
                     if (adminPushEnabled) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = !adminPushDisabledKinds.contains("backup"), onCheckedChange = { enabled ->
                                 if (enabled) adminPushDisabledKinds.remove("backup") else if (!adminPushDisabledKinds.contains("backup")) adminPushDisabledKinds.add("backup")
                             })
-                            Text("Εβδομαδιαία υπενθύμιση Backup", color = Color(0xFFB5DFFF), fontSize = 10.sp)
+                            Text("Εβδομαδιαία υπενθύμιση Backup", color = Color(0xFFC6E7FF), fontSize = 10.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = !adminPushDisabledKinds.contains("health"), onCheckedChange = { enabled ->
                                 if (enabled) adminPushDisabledKinds.remove("health") else if (!adminPushDisabledKinds.contains("health")) adminPushDisabledKinds.add("health")
                             })
-                            Text("Ειδοποιήσεις ελέγχου υγείας συστήματος", color = Color(0xFFB5DFFF), fontSize = 10.sp)
+                            Text("Ειδοποιήσεις ελέγχου υγείας συστήματος", color = Color(0xFFC6E7FF), fontSize = 10.sp)
                         }
                         Button(onClick = { saveAdminPushPreferences() }, enabled = !pushBusy, modifier = Modifier.fillMaxWidth()) { Text("Αποθήκευση προτιμήσεων") }
                     }
@@ -306,45 +306,45 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
                         Button(onClick = { testAdminPush() }, enabled = !pushBusy && adminPushEnabled, modifier = Modifier.weight(1f)) { Text("Δοκιμή") }
                         Button(onClick = { disableAdminPush() }, enabled = !pushBusy && adminPushEnabled, modifier = Modifier.weight(1f)) { Text("Κλείσιμο") }
                     }
-                    if (pushBusy) Text("Επεξεργασία ειδοποιήσεων…", color = Color(0xFF8FC8FF), fontSize = 10.sp)
-                    if (pushMessage.isNotBlank()) Text(pushMessage, color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                    Text("Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση Admin στις Προβλέψεις.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    if (pushBusy) Text("Επεξεργασία ειδοποιήσεων…", color = Color(0xFFA9DEFF), fontSize = 10.sp)
+                    if (pushMessage.isNotBlank()) Text(pushMessage, color = Color(0xFFA9C5DF), fontSize = 10.sp)
+                    Text("Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση Admin στις Προβλέψεις.", color = Color(0xFFA9C5DF), fontSize = 10.sp)
                 }
             }
-            if (busy) Text("Εκτέλεση: $action…", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+            if (busy) Text("Εκτέλεση: $action…", color = Color(0xFFA9DEFF), fontSize = 11.sp)
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF163C68))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Έλεγχος εφαρμογών", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("Έλεγχος διαθεσιμότητας των 12 δημοσιευμένων εφαρμογών και των δύο παιχνιδιών που διατηρούνται.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    Text("Έλεγχος διαθεσιμότητας των 12 δημοσιευμένων εφαρμογών και των δύο παιχνιδιών που διατηρούνται.", color = Color(0xFFA9C5DF), fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { checkApps() }, enabled = !auditBusy, modifier = Modifier.weight(1f)) { Text("Έλεγχος") }
                         Button(onClick = { loadVersions() }, enabled = !auditBusy, modifier = Modifier.weight(1f)) { Text("Ενημερώσεις GitHub") }
                     }
                     if (appHealth.isNotEmpty()) {
                         val good = appHealth.count { it.statusCode in 200..299 }
-                        Text("$good/${appHealth.size} εφαρμογές διαθέσιμες μέσω HTTP", color = if (good == appHealth.size) Color(0xFF65D6A4) else Color(0xFFFFC078), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("$good/${appHealth.size} εφαρμογές διαθέσιμες μέσω HTTP", color = if (good == appHealth.size) Color(0xFF70E1A3) else Color(0xFFFFC078), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         appHealth.forEach { item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.title, color = Color(0xFFE7F3FF), fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                Text(item.statusCode?.toString() ?: item.error ?: "—", color = if (item.statusCode in 200..299) Color(0xFF65D6A4) else Color(0xFFFFA8B5), fontSize = 11.sp)
+                                Text(item.title, color = Color(0xFFF4F9FF), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text(item.statusCode?.toString() ?: item.error ?: "—", color = if (item.statusCode in 200..299) Color(0xFF70E1A3) else Color(0xFFFFA8B5), fontSize = 11.sp)
                             }
                         }
                     }
                     if (versionsLoaded) {
                         Text("Τελευταίες ενημερώσεις (${versions.size})", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         versions.take(15).forEach { repo ->
-                            Text("${repo.name} · ενημέρωση ${repo.pushedAt.take(10)}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text("${repo.name} · ενημέρωση ${repo.pushedAt.take(10)}", color = Color(0xFFA9C5DF), fontSize = 10.sp)
                         }
                     }
-                    if (auditBusy) Text("Έλεγχος…", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                    if (auditBusy) Text("Έλεγχος…", color = Color(0xFFA9DEFF), fontSize = 10.sp)
                     if (auditError.isNotBlank()) Text(auditError, color = Color(0xFFFFA8B5), fontSize = 10.sp)
                 }
             }
             result?.let { json ->
-                Text("Αποτέλεσμα: $action", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0C223D))) {
-                    Text(json.toString(2), color = Color(0xFFD4E7F8), fontSize = 10.sp, modifier = Modifier.padding(10.dp))
+                Text("Αποτέλεσμα: $action", color = Color(0xFFF4F9FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A2442))) {
+                    Text(json.toString(2), color = Color(0xFFF4F9FF), fontSize = 10.sp, modifier = Modifier.padding(10.dp))
                 }
             }
         }
