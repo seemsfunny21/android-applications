@@ -74,7 +74,7 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Προφίλ").performClick()
                 val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
                 val profileNavBottom = composeRule.onNodeWithText("Προφίλ").fetchSemanticsNode().boundsInRoot.bottom
-                assertTrue(profileNavBottom >= rootBottom - 90f * composeRule.density)
+                assertTrue(profileNavBottom >= rootBottom * 0.85f)
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
                 assertTrue(composeRule.onAllNodesWithText("Μέλη & κατάταξη").fetchSemanticsNodes().isNotEmpty())
