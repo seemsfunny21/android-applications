@@ -96,6 +96,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
         mutableStateOf(context.getSharedPreferences("native-parking-v1", Context.MODE_PRIVATE).getBoolean("dark_map", true))
     }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
+    var followLocation by rememberSaveable { mutableStateOf(false) }
     var lastCenteredId by remember { mutableStateOf<Long?>(null) }
     var mapRef by remember { mutableStateOf<MapView?>(null) }
 
@@ -268,6 +269,9 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                     }
                     map.overlays.add(marker)
                 }
+                if (followLocation) currentLocation?.let { location ->
+                    map.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+                }
                 currentLocation?.let { location ->
                     if (location.hasAccuracy() && location.accuracy > 0) {
                         map.overlays.add(accuracyPolygon(location.latitude, location.longitude, location.accuracy.toDouble()))
@@ -303,6 +307,11 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                 }
             }, enabled = saved != null) { Text("➤ Πλοήγηση") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = { followLocation = !followLocation }) {
+                Text(if (followLocation) "⦿ Ακολούθηση ενεργή" else "◎ Ακολούθηση θέσης")
+            }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
