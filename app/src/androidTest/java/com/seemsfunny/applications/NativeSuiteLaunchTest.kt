@@ -70,6 +70,8 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Ιστορικό βόλτας").performClick()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("Ποδήλατα & συντήρηση").performClick()
+                composeRule.onNodeWithText("Περισσότερα").performClick()
+                composeRule.onNodeWithText("⌚ Προσωπικές μετρήσεις").performClick()
             }
             returnToLauncher()
         }
