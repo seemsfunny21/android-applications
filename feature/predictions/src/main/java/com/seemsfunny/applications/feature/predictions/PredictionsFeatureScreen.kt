@@ -211,7 +211,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
 
     fun enableNativeFcm() {
         if (FirebaseApp.getApps(context).isEmpty()) {
-            fcmMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications."
+            fcmMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications.native."
             return
         }
         fcmBusy = true
@@ -1074,7 +1074,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                 }
                                 if (fcmBusy) Text("Ενημέρωση ειδοποιήσεων…", color = Color(0xFF8FC8FF), fontSize = 10.sp)
                                 if (fcmMessage.isNotBlank()) Text(fcmMessage, color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                                Text("Απαιτείται Firebase Android configuration για το package gr.seemsfunny.applications.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                Text("Απαιτείται Firebase Android configuration για το package gr.seemsfunny.applications.native.", color = Color(0xFF91AAC4), fontSize = 9.sp)
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
