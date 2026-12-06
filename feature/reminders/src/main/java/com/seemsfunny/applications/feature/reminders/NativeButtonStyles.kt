@@ -78,8 +78,7 @@ fun OutlinedButton(
         shape = RoundedCornerShape(NativeButtonRadius),
         color = NativeButtonSecondaryBackground,
         contentColor = Color(0xFFE5F4FF),
-        border = BorderStroke(1.dp, NativeButtonSecondaryBorder),
-        border = BorderStroke(1.dp, if (enabled) NativeButtonBorder else NativeButtonBorder.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
