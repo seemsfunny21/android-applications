@@ -356,6 +356,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit, onOpenActivity: () -> Unit = {}) {
                         if (member == null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Text(when (tab) { "sport" -> "Άθληση"; "shop" -> "Κατάστημα"; "awards" -> "Επιτεύγματα"; else -> "Ποδήλατα & συντήρηση" }, color = foreground, fontWeight = FontWeight.Bold)
                                     Text("Συνδέσου από το Προφίλ για να συνεχίσεις.", color = muted)
                                     Button(onClick = { tab = "profile" }) { Text("Σύνδεση μέλους") }
                                 }
