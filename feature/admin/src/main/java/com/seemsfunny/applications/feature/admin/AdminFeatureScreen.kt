@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -222,12 +226,21 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF071426)).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF193D68), Color(0xFF071426)), radius = 1050f)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-            Text("Admin", color = Color(0xFFF2F8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(43.dp).background(Brush.linearGradient(listOf(Color(0xFF205A89), Color(0xFF10375D))), RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Text("🛡", fontSize = 23.sp) }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Διαχείριση συστήματος", color = Color(0xFFF4F9FF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Υγεία εφαρμογών · Συντήρηση", color = Color(0xFFA9C5DF), fontSize = 11.sp)
+                }
+            }
             if (authenticated) TextButton(onClick = {
                 scope.launch { runCatching { withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "adminBackupEnabled", enabled = false) } }; withContext(Dispatchers.IO) { NativeAuthRepository.adminLogout(context) }; authenticated = false; adminPushEnabled = false; result = null }
             }) { Text("Έξοδος") }
