@@ -86,7 +86,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  val player=root.optJSONObject("player")?:JSONObject()
  if(player.optString("status")=="pending"){
   Column(Modifier.fillMaxSize().background(predictionsBackground).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-   Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+   Text("Προβλέψεις",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
    Text("Η αίτηση συμμετοχής περιμένει έγκριση από τον Admin.",color=predMuted)
    Button(onClick={scope.launch{WorkDirectoryClient.logout(context);state=null}}){Text("Αποσύνδεση")}
    TextButton(onClick={refresh++}){Text("Έλεγχος ξανά")}
@@ -118,13 +118,13 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  }
  Column(Modifier.fillMaxSize().background(predictionsBackground).padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column{Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
+   Column{Text("Προβλέψεις",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
    NativeBackButton(onClick = onBack)
   }
   NativeCard(){
    Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-     Column{Text("Υπόλοιπο",color=predMuted,fontSize=11.sp);Text(money(chips)+" 🪙",color=Color.White,style=MaterialTheme.typography.headlineSmall)}
+     Column{Text("Υπόλοιπο",color=predMuted,fontSize=11.sp);Text(money(chips)+" 🪙",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)}
      Column(horizontalAlignment=Alignment.End){Text("Διαθέσιμες",color=predMuted,fontSize=11.sp);Text(money(available)+" 🪙",color=predAccent,fontWeight=FontWeight.Bold)}
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Κρατημένες: "+money(reserve),color=predMuted,fontSize=11.sp);Text(when(phase){"open"->"● Ανοιχτά";"vote"->"Επιβεβαίωση";"locked"->"🔒 Κλειδωμένα";else->"Κλειστά"},color=predAccent,fontSize=11.sp)}
@@ -354,11 +354,11 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          Text("Αποτέλεσμα · "+(modeNames[mode]?:mode),color=Color.White,fontWeight=FontWeight.Bold)
          when(mode){
           "blackjack"->Text("Ποντάρισμα: "+money(round.optInt("stake"))+" · Επιστροφή: "+money(round.optInt("paid"))+" 🪙",color=predAccent)
-          "slots"->Text((0 until reels.length()).joinToString("   "){reels.optString(it)},color=Color.White,style=MaterialTheme.typography.headlineMedium)
+          "slots"->Text((0 until reels.length()).joinToString("   "){reels.optString(it)},color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
           "roulette"->{val n=reels.optInt(0,-1);Text(if(n==0)"0 · Πράσινο" else if(n in 1..36)n.toString()+" · "+if(n in redNumbers)"Κόκκινο" else "Μαύρο" else "—",color=predAccent)}
           "dice"->Text("Ζάρια: "+reels.optInt(0)+" + "+reels.optInt(1)+" = "+(reels.optInt(0)+reels.optInt(1)),color=predAccent)
           "coin"->Text(if(reels.optInt(0)==1)"Κορώνα" else "Γράμματα",color=predAccent)
-          "scratch"->Text((0 until reels.length()).joinToString("   "){listOf("","★","◆","●","♣").getOrElse(reels.optInt(it)){"—"}},color=Color.White,style=MaterialTheme.typography.headlineMedium)
+          "scratch"->Text((0 until reels.length()).joinToString("   "){listOf("","★","◆","●","♣").getOrElse(reels.optInt(it)){"—"}},color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
           "hilo"->Text(casinoCardText(reels.optInt(0)),color=predAccent,style=MaterialTheme.typography.titleLarge)
           "wheel"->Text("Επιστροφή "+reels.optInt(1)+"×",color=predAccent)
          }
