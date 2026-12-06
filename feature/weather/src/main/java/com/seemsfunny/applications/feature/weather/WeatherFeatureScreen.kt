@@ -36,9 +36,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=39.667&longitude=20.850&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FAthens&forecast_days=5"
-private val weatherPanel = Color(0xFF102844)
-private val weatherAccent = Color(0xFF75B7FF)
-private val weatherMuted = Color(0xFFB8C7D9)
+private val weatherPanel = Color(0xFF17365F)
+private val weatherAccent = Color(0xFF80B8FF)
+private val weatherMuted = Color(0xFFE1EDFF)
 
 private data class HourForecast(val time: String, val temperature: Int, val rain: Int)
 private data class DayForecast(val date: String, val condition: String, val high: Int, val low: Int, val sunrise: String, val sunset: String)
