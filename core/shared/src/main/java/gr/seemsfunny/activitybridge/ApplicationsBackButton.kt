@@ -28,14 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 fun ApplicationsBackButton(onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.heightIn(min = 36.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, Color(0xFF4576A1)),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color(0xFF153652),
             contentColor = Color(0xFFE9F5FF)
         ),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
