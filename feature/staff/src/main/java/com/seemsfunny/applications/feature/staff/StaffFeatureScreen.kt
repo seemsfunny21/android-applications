@@ -43,9 +43,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 
-private val workPanel = Color(0xFF102844)
-private val workAccent = Color(0xFF75B7FF)
-private val workMuted = Color(0xFFB8C7D9)
+private val workPanel = Color(0xFF17365F)
+private val workAccent = Color(0xFF80B8FF)
+private val workMuted = Color(0xFFE1EDFF)
 private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
 
 @Composable
