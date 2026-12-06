@@ -260,7 +260,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 val newIds = imported.map { it.id }.toSet()
                 (oldIds - newIds).forEach { ReminderAlarms.cancel(context, it) }
                 imported.forEach { ReminderAlarms.schedule(context, it) }
-                refresh()
+                reminders = ReminderStore.read(context)
                 transferMessage = "Εισήχθησαν ${imported.size} υπενθυμίσεις."
             } catch (e: Exception) {
                 transferMessage = e.message ?: "Το αρχείο δεν είναι έγκυρο αντίγραφο."
