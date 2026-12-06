@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
 import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -455,7 +456,13 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 ) { Text("Αποθήκευση") }
             },
             dismissButton = { TextButton(onClick = { editingRow = null }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF74BCEC), RoundedCornerShape(19.dp)),
+            shape = RoundedCornerShape(19.dp),
+            containerColor = Color(0xFF143963),
+            titleContentColor = Color(0xFFFFFFFF),
+            textContentColor = Color(0xFFC9DFF5),
+            tonalElevation = 0.dp)
     }
     if (rowToEdit != null && deleteDialog) {
         AlertDialog(
@@ -485,7 +492,13 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 }) { Text("Διαγραφή") }
             },
             dismissButton = { TextButton(onClick = { editingRow = null; deleteDialog = false }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF74BCEC), RoundedCornerShape(19.dp)),
+            shape = RoundedCornerShape(19.dp),
+            containerColor = Color(0xFF143963),
+            titleContentColor = Color(0xFFFFFFFF),
+            textContentColor = Color(0xFFC9DFF5),
+            tonalElevation = 0.dp)
     }
 
     LaunchedEffect(reload, tab) {
