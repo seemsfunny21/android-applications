@@ -65,6 +65,8 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -98,6 +100,11 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     var pushMessage by remember { mutableStateOf("") }
     var driverPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var combo2ExpandedDay by rememberSaveable { mutableStateOf("") }
+    var statsMonth by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    var statsRows by remember { mutableStateOf<List<DromologiaRun>>(emptyList()) }
+    var statsLoading by remember { mutableStateOf(false) }
+    var expandedStatRoute by rememberSaveable { mutableStateOf("") }
+    var expandedStatDriver by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -131,6 +138,32 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         }
     }
 
+    fun loadStatsMonth() {
+        if (statsLoading) return
+        statsLoading = true
+        scope.launch {
+            try {
+                val month = YearMonth.parse(statsMonth)
+                val rows = withContext(Dispatchers.IO) {
+                    buildList {
+                        var offset = 0
+                        while (true) {
+                            val page = NativeDromologiaRepository.history(month.atDay(1).toString(), month.atEndOfMonth().toString(), offset, 500)
+                            addAll(page)
+                            offset += page.size
+                            if (page.size < 500) break
+                        }
+                    }
+                }
+                statsRows = rows.filter { it.arrivalAt != null }
+                error = ""
+            } catch (e: Exception) {
+                error = e.message ?: "Δεν ήταν δυνατή η φόρτωση μηνιαίων στατιστικών."
+            } finally {
+                statsLoading = false
+            }
+        }
+    }
     fun loadAudit(reset: Boolean = true) {
         if (!isAdmin || auditBusy) return
         auditBusy = true
@@ -254,6 +287,9 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     LaunchedEffect(tab, isAdmin) {
         if (tab == "history") loadHistory()
         if (tab == "audit" && isAdmin) loadAudit()
+    }
+    LaunchedEffect(tab, statsMonth) {
+        if (tab == "stats") loadStatsMonth()
     }
 
     val snapshot = state
@@ -381,24 +417,48 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 TextButton(onClick = { exportLauncher.launch("dromologia-history.csv") }, enabled = history.isNotEmpty()) { Text("Εξαγωγή CSV") }
             }
             "stats" -> {
-                Text("Στατιστικά οδηγών", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                snapshot?.stats?.groupBy { it.driverId }?.forEach { (driverId, stats) ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(driverNames[driverId] ?: driverId, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            stats.forEach { stat ->
-                                Text("${stat.routeCode}: ${stat.trips} δρομολόγια · μ.ο. ${formatDuration(stat.averageSeconds)} · τελευταίο ${stat.lastSeconds?.let { formatDuration(it.toDouble()) } ?: "—"}",
-                                    color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                            }
-                        }
-                    }
+                val month = runCatching { YearMonth.parse(statsMonth) }.getOrDefault(YearMonth.now())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { statsMonth = month.minusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }) { Text("‹") }
+                    Text(month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("el"))), color = Color.White, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { statsMonth = month.plusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }) { Text("›") }
                 }
-                Text("Στατιστικά διαδρομών", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                snapshot?.routeStats?.forEach { stat ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF285B9A))) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(stat.routeCode, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("${stat.trips} διαδρομές · μ.ο. ${formatDuration(stat.averageSeconds)}", color = Color(0xFFB5DFFF), fontSize = 10.sp)
+                if (statsLoading) Text("Φόρτωση στατιστικών…", color = Color(0xFF80B8FF), fontSize = 11.sp)
+                if (!statsLoading && statsRows.isEmpty()) Text("Χωρίς ολοκληρωμένες διαδρομές αυτόν τον μήνα.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
+                snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
+                    val routeRuns = statsRows.filter { it.routeCode == route.code }.sortedByDescending { it.departureAt }
+                    val routeSeconds = routeRuns.mapNotNull { run -> run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() } }
+                    val best = routeSeconds.minOrNull()
+                    val average = routeSeconds.takeIf { it.isNotEmpty() }?.average()
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { expandedStatRoute = if (expandedStatRoute == route.code) "" else route.code; expandedStatDriver = "" }) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(routeRuns.size.toString() + " διαδρομές · Μ.Ο. " + (average?.let { formatDuration(it) } ?: "—") + " · Ρεκόρ " + (best?.let { formatDuration(it.toDouble()) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                                }
+                            }
+                            if (expandedStatRoute == route.code) {
+                                routeRuns.groupBy { it.driverId }.toList().sortedBy { driverNames[it.first] ?: it.first }.forEach { (driverId, driverRuns) ->
+                                    val driverSeconds = driverRuns.mapNotNull { run -> run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() } }
+                                    val driverAverage = driverSeconds.takeIf { it.isNotEmpty() }?.average()
+                                    val key = route.code + "|" + driverId
+                                    TextButton(onClick = { expandedStatDriver = if (expandedStatDriver == key) "" else key }) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(driverNames[driverId] ?: driverId, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                                            Text(driverRuns.size.toString() + " διαδρομές · Μ.Ο. " + (driverAverage?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                                        }
+                                    }
+                                    if (expandedStatDriver == key) {
+                                        driverRuns.forEach { run ->
+                                            val seconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() }
+                                            val difference = if (seconds != null && best != null) seconds - best else null
+                                            val delta = when { difference == null -> "—"; difference == 0 -> "Ρεκόρ"; difference < 60 -> "+<1λ"; else -> "+" + kotlin.math.round(difference / 60.0).toInt() + "λ" }
+                                            Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + "–" + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "—") + " · " + (seconds?.let { formatDuration(it.toDouble()) } ?: "—") + " · " + delta, color = Color(0xFFD7E6FB), fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
