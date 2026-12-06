@@ -16,10 +16,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val bg = Color(0xFF07111F)
-private val panel = Color(0xFF102541)
-private val accent = Color(0xFF59E6A5)
-private val muted = Color(0xFFA9BDD6)
+private val bg = Color(0xFF0B1220)
+private val panel = Color(0xFF17365F)
+private val accent = Color(0xFF307DDD)
+private val muted = Color(0xFFE1EDFF)
 
 @Composable
 fun VoltesFeatureScreen(onBack: () -> Unit) {
@@ -53,7 +53,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = bg) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Column(Modifier.fillMaxSize().background(bg).padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = onBack) { Text("‹ Εφαρμογές", color = accent) }
                     TextButton(enabled = !loading, onClick = {
