@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 
-private val workPanel = Color(0xFF17365F)
+private val workPanel = Color(0xFF173350)
 private val workAccent = Color(0xFF80B8FF)
 private val workMuted = Color(0xFFE1EDFF)
 private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
@@ -83,7 +84,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
         loading = false
     }
 
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF0D203B)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(onClick = onBack) { Text("‹ Εφαρμογές") }
         Text("Σύνδεση προσωπικού", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("Επίλεξε το εγκεκριμένο προφίλ σου και πληκτρολόγησε το PIN ή τον κωδικό.", color = workMuted)
@@ -154,7 +155,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF0D203B)).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
