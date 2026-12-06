@@ -23,8 +23,12 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Composable
-internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, theme: String = "blue", modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    val adminPanel = when (theme) { "green" -> Color(0xFF204D32); "white" -> Color.White; "black" -> Color(0xFF191919); else -> adminPanel }
+    val adminText = when (theme) { "green" -> Color(0xFFE2F5E8); "white" -> Color(0xFF415970); "black" -> Color(0xFFDDDDDD); else -> adminText }
+    val adminAccent = when (theme) { "green" -> Color(0xFF267E45); "white" -> Color(0xFF1F64A9); "black" -> Color(0xFF424242); else -> Color(0xFF307DDD) }
+    val adminForeground = if (theme == "white") Color(0xFF17283B) else Color.White
     var pin by remember { mutableStateOf("") }
     var loggedIn by remember { mutableStateOf(VoltesRepository.adminToken(context) != null) }
     var busy by remember { mutableStateOf(false) }
@@ -146,7 +150,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
         TextButton(onClick = onBack) { Text("← Προφίλ", color = Color(0xFFE1EDFF)) }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Διαχείριση Ποδηλασίας", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Διαχείριση Ποδηλασίας", color = adminForeground, fontWeight = FontWeight.Bold)
                 if (!loggedIn) {
                     OutlinedTextField(value = pin, onValueChange = { if (it.length <= 256) pin = it }, label = { Text("PIN διαχειριστή") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                     Button(enabled = !busy && pin.length in 4..256, onClick = {
@@ -179,7 +183,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                         }) { Text("Έξοδος") }
                     }
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF9BCAFF))
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = adminAccent)
                 if (message.isNotBlank()) Text(message, color = Color(0xFFE1EDFF), fontSize = MaterialTheme.typography.bodySmall.fontSize)
             }
         }
