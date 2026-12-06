@@ -681,9 +681,9 @@ private fun RouteRunCard(
     Card(colors = CardDefaults.cardColors(containerColor = if (run?.arrivalAt != null) Color(0xFF163A42) else Color(0xFF17365F))) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${route.code} · ${route.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    when { run == null && route.code == "COMBO2" -> "Προαιρετικό"; run == null -> "Σε αναμονή"; run.arrivalAt == null -> "Σε εξέλιξη"; else -> "Ολοκληρώθηκε" },
+                    when { run == null && route.code == "COMBO2" -> "Προαιρετικό"; run == null -> "Αναμονή"; run.arrivalAt == null -> "Στον δρόμο"; else -> "Ολοκληρώθηκε" },
                     color = if (run?.arrivalAt != null) Color(0xFF70E1A3) else Color(0xFFD7E6FB), fontSize = 10.sp
                 )
             }
@@ -743,6 +743,8 @@ private fun RouteRunCard(
                     if (run.estimatedReturnAt != null) Text("Εκτιμώμενη επιστροφή: ${formatDromologiaTime(run.estimatedReturnAt)} · ${run.estimationSamples} δείγματα", color = Color(0xFF80B8FF), fontSize = 10.sp)
                 } else {
                     Text("Άφιξη: ${formatDromologiaTime(run.arrivalAt)}", color = Color(0xFF70E1A3), fontSize = 10.sp)
+                    val elapsed = runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(run.arrivalAt)).seconds.toDouble().coerceAtLeast(0.0) }.getOrNull()
+                    Text("Διάρκεια: " + (elapsed?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (isAdmin) TextButton(onClick = { onEdit(run) }) { Text("Διόρθωση") }
