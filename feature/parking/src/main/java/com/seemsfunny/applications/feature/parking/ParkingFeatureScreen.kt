@@ -169,19 +169,19 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
         }
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF173B61))
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF142743))
         ) {
             Column(Modifier.fillMaxWidth().padding(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (saved != null) "✓ Αποθηκευμένη θέση" else "○ Δεν υπάρχει αποθηκευμένη θέση", color = Color(0xFFB5DFFF), fontSize = 11.sp)
+                Text(if (saved != null) "✓ Αποθηκευμένη θέση" else "○ Δεν υπάρχει αποθηκευμένη θέση", color = Color(0xFF34A0FF), fontSize = 11.sp)
                 Text(
                     saved?.address?.takeIf { it.isNotBlank() } ?: if (saved?.addressLookedUp == true) "Άγνωστη οδός" else if (saved != null) "Η θέση έχει αποθηκευτεί" else "Πάτησε «Αποθήκευση θέσης»",
                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp
                 )
                 if (saved != null) {
-                    Text("${formatParkingDate(saved.savedAt)} · ${saved.latitude.formatCoordinate()}, ${saved.longitude.formatCoordinate()}", color = Color(0xFFD4E7F8), fontSize = 10.sp)
-                    Text("Ακρίβεια GPS: ${saved.accuracy.toInt()} m", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    Text("${formatParkingDate(saved.savedAt)} · ${saved.latitude.formatCoordinate()}, ${saved.longitude.formatCoordinate()}", color = Color(0xFFAEC6E6), fontSize = 10.sp)
+                    Text("Ακρίβεια GPS: ${saved.accuracy.toInt()} m", color = Color(0xFFAEC6E6), fontSize = 10.sp)
                 }
-                if (lookingUp) Text("Εύρεση οδού…", color = Color(0xFFB5DFFF), fontSize = 10.sp)
+                if (lookingUp) Text("Εύρεση οδού…", color = Color(0xFF34A0FF), fontSize = 10.sp)
             }
         }
 
@@ -222,11 +222,11 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
 
         if (capturing) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(progress = { progress }, color = Color(0xFF44C6FF))
-                Text("  ${(5 - (progress * 5).toInt()).coerceAtLeast(0)} δευτ.", color = Color(0xFFB5DFFF), fontSize = 12.sp)
+                CircularProgressIndicator(progress = { progress }, color = Color(0xFF34A0FF))
+                Text("  ${(5 - (progress * 5).toInt()).coerceAtLeast(0)} δευτ.", color = Color(0xFF34A0FF), fontSize = 12.sp)
             }
         }
-        if (message.isNotBlank()) Text(message, color = Color(0xFFB5CDE6), fontSize = 11.sp)
+        if (message.isNotBlank()) Text(message, color = Color(0xFFAEC6E6), fontSize = 11.sp)
         if (saved != null && saved.address.isBlank() && !lookingUp) {
             TextButton(onClick = {
                 lookingUp = true
@@ -281,7 +281,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
             }
         )
 
-        Text("© OpenStreetMap contributors · © CARTO", color = Color(0xFF91AAC4), fontSize = 9.sp)
+        Text("© OpenStreetMap contributors · © CARTO", color = Color(0xFFAEC6E6), fontSize = 9.sp)
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TextButton(onClick = {
@@ -304,18 +304,18 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Ιστορικό θέσεων ${history.size}/5", color = Color(0xFFE7F3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Ιστορικό θέσεων ${history.size}/5", color = Color(0xFFF6FBFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = { historyExpanded = !historyExpanded }, enabled = history.isNotEmpty()) {
                 Text(if (historyExpanded) "Απόκρυψη" else "Εμφάνιση")
             }
         }
         if (historyExpanded) {
             history.forEach { position ->
-                Card(colors = CardDefaults.cardColors(containerColor = if (position.id == saved?.id) Color(0xFF1D4B77) else Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = if (position.id == saved?.id) Color(0xFF142743) else Color(0xFF122743))) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (position.id == saved?.id) "✓ Τρέχουσα" else formatParkingDate(position.savedAt), color = Color(0xFFB5DFFF), fontSize = 10.sp)
+                        Text(if (position.id == saved?.id) "✓ Τρέχουσα" else formatParkingDate(position.savedAt), color = Color(0xFF34A0FF), fontSize = 10.sp)
                         Text(position.address.ifBlank { "Αποθηκευμένη θέση" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${position.latitude.formatCoordinate()}, ${position.longitude.formatCoordinate()}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                        Text("${position.latitude.formatCoordinate()}, ${position.longitude.formatCoordinate()}", color = Color(0xFFAEC6E6), fontSize = 10.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             TextButton(onClick = {
                                 mapRef?.controller?.animateTo(GeoPoint(position.latitude, position.longitude))
@@ -331,7 +331,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Street View", color = Color(0xFFE7F3FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("Street View", color = Color(0xFFF6FBFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = {
                 saved?.let {
                     val uri = Uri.parse("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${it.latitude},${it.longitude}")
@@ -339,7 +339,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                 }
             }, enabled = saved != null) { Text("Άνοιγμα") }
         }
-        Text("Το Street View ανοίγει στους Χάρτες Google. Δεν απαιτείται API key.", color = Color(0xFF91AAC4), fontSize = 10.sp)
+        Text("Το Street View ανοίγει στους Χάρτες Google. Δεν απαιτείται API key.", color = Color(0xFFAEC6E6), fontSize = 10.sp)
     }
 
 }
