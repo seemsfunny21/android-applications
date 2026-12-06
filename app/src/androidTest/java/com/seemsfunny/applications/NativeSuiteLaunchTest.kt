@@ -36,14 +36,14 @@ class NativeSuiteLaunchTest {
 
         composeRule.waitForIdle()
         entries.forEach { title ->
-            composeRule.onNodeWithText(title, useUnmergedTree = true).performClick()
+            composeRule.onNodeWithText(title).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.", useUnmergedTree = true)
+            composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.")
                 .assertDoesNotExist()
-            composeRule.onNodeWithText("Εφαρμογές", useUnmergedTree = true).performClick()
+            composeRule.onNodeWithText("Εφαρμογές").performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
         }
-        composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
     }
 }
