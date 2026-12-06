@@ -97,6 +97,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     var pushBusy by remember { mutableStateOf(false) }
     var pushMessage by remember { mutableStateOf("") }
     var driverPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var combo2ExpandedDay by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -283,28 +284,62 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
 
         when (tab) {
             "today" -> {
-                Text("${snapshot?.todayDate ?: "—"}", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                if (snapshot == null) Text("Δεν υπάρχουν δεδομένα.", color = Color(0xFFD7E6FB))
-                snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
-                    val run = snapshot.today.firstOrNull { it.routeCode == route.code }
-                    RouteRunCard(
-                        route = route,
-                        run = run,
-                        drivers = drivers,
-                        driverNames = driverNames,
-                        driverPhotos = driverPhotos,
-                        busyDriverIds = snapshot.today.filter { it.arrivalAt == null }.map { it.driverId }.toSet(),
-                        busy = busy,
-                        isAdmin = isAdmin,
-                        onStart = { driver ->
-                            doAction("start", JSONObject().put("p_route", route.code).put("p_driver", driver), "Η διαδρομή ${route.code} ξεκίνησε.")
-                        },
-                        onArrive = { selected ->
-                            doAction("arrive", JSONObject().put("p_run", selected.id), "Καταχωρίστηκε άφιξη.")
-                        },
-                        onEdit = { openCorrection(it) },
-                        onRemove = { removeRun = it; removeReason = "" }
-                    )
+                if (snapshot == null) {
+                    Text("Δεν υπάρχουν δεδομένα.", color = Color(0xFFD7E6FB))
+                } else {
+                    val day = snapshot.todayDate
+                    val workday = runCatching { LocalDate.parse(day).dayOfWeek.value in 1..5 }.getOrDefault(false)
+                    val completedCount = snapshot.today.count { it.arrivalAt != null }
+                    val openCount = snapshot.today.count { it.arrivalAt == null }
+                    val busyDriverIds = snapshot.today.filter { it.arrivalAt == null }.map { it.driverId }.toSet()
+                    Text("$day · $openCount στον δρόμο · $completedCount ολοκληρώθηκαν", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (!workday) Text("Σαββατοκύριακο — δεν υπάρχουν προγραμματισμένες αναχωρήσεις.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
+                    val visibleRoutes = snapshot.routes.filter { route ->
+                        val hasRun = snapshot.today.any { it.routeCode == route.code }
+                        hasRun || when (route.code) {
+                            "BG" -> day < "2026-11-30"
+                            "B", "G" -> day >= "2026-11-30"
+                            else -> true
+                        }
+                    }.sortedBy { it.sortOrder }
+                    visibleRoutes.forEach { route ->
+                        val run = snapshot.today.firstOrNull { it.routeCode == route.code }
+                        if (route.code == "COMBO2" && run == null && !workday) {
+                            // Optional second Combo is only offered on working days.
+                        } else if (route.code == "COMBO2" && run == null && combo2ExpandedDay != day) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text("Προαιρετικό", color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                                    }
+                                    Button(onClick = { combo2ExpandedDay = day }, modifier = Modifier.fillMaxWidth()) { Text("+ Προσθήκη 2ου Combo") }
+                                }
+                            }
+                        } else {
+                            RouteRunCard(
+                                route = route,
+                                run = run,
+                                drivers = drivers,
+                                driverNames = driverNames,
+                                driverPhotos = driverPhotos,
+                                busyDriverIds = busyDriverIds,
+                                canStart = workday,
+                                showOptionalCollapse = route.code == "COMBO2" && run == null,
+                                busy = busy,
+                                isAdmin = isAdmin,
+                                onStart = { driver ->
+                                    doAction("start", JSONObject().put("p_route", route.code).put("p_driver", driver), "Η διαδρομή ${route.code} ξεκίνησε.")
+                                },
+                                onCollapseOptional = { combo2ExpandedDay = "" },
+                                onArrive = { selected ->
+                                    doAction("arrive", JSONObject().put("p_run", selected.id), "Καταχωρίστηκε άφιξη.")
+                                },
+                                onEdit = { openCorrection(it) },
+                                onRemove = { removeRun = it; removeReason = "" }
+                            )
+                        }
+                    }
                 }
             }
             "history" -> {
@@ -495,9 +530,12 @@ private fun RouteRunCard(
     driverNames: Map<String, String>,
     driverPhotos: Map<String, String>,
     busyDriverIds: Set<String>,
+    canStart: Boolean,
+    showOptionalCollapse: Boolean,
     busy: Boolean,
     isAdmin: Boolean,
     onStart: (String) -> Unit,
+    onCollapseOptional: () -> Unit,
     onArrive: (DromologiaRun) -> Unit,
     onEdit: (DromologiaRun) -> Unit,
     onRemove: (DromologiaRun) -> Unit
@@ -507,17 +545,18 @@ private fun RouteRunCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${route.code} · ${route.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    when { run == null -> "Σε αναμονή"; run.arrivalAt == null -> "Σε εξέλιξη"; else -> "Ολοκληρώθηκε" },
+                    when { run == null && route.code == "COMBO2" -> "Προαιρετικό"; run == null -> "Σε αναμονή"; run.arrivalAt == null -> "Σε εξέλιξη"; else -> "Ολοκληρώθηκε" },
                     color = if (run?.arrivalAt != null) Color(0xFF70E1A3) else Color(0xFFD7E6FB), fontSize = 10.sp
                 )
             }
             if (run == null) {
+                if (showOptionalCollapse) TextButton(onClick = onCollapseOptional) { Text("Δεν θα γίνει") }
                 Text("Αναχώρηση · επίλεξε οδηγό", color = Color(0xFFD7E6FB), fontSize = 11.sp)
                 drivers.chunked(3).forEach { rowDrivers ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowDrivers.forEach { driver ->
                             Card(
-                                modifier = Modifier.weight(1f).clickable(enabled = !busy && driver.id !in busyDriverIds) { onStart(driver.id) },
+                                modifier = Modifier.weight(1f).clickable(enabled = !busy && canStart && driver.id !in busyDriverIds) { onStart(driver.id) },
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF245B90)),
                                 shape = RoundedCornerShape(11.dp)
                             ) {
