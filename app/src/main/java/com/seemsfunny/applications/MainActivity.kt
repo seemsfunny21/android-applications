@@ -231,7 +231,16 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
       .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(17.dp)),
      contentAlignment=Alignment.Center
     ) {
-     Text("SF",color=Color(0xFFA6DCFF),fontSize=22.sp,fontWeight=FontWeight.Black)
+     Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+      Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF164067)),contentAlignment=Alignment.Center){Text("🚴",fontSize=12.sp)}
+       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF123A69)),contentAlignment=Alignment.Center){Text("🚌",fontSize=12.sp)}
+      }
+      Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF4B3928)),contentAlignment=Alignment.Center){Text("🔔",fontSize=12.sp)}
+       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF362A62)),contentAlignment=Alignment.Center){Text("🎮",fontSize=12.sp)}
+      }
+     }
     }
     Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,
      fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
