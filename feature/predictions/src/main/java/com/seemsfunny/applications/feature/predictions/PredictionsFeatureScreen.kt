@@ -115,7 +115,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    Column{Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
    TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
   }
-  Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+  NativeCard(){
    Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
      Column{Text("Υπόλοιπο",color=predMuted,fontSize=11.sp);Text(money(chips)+" 🪙",color=Color.White,style=MaterialTheme.typography.headlineSmall)}
@@ -130,11 +130,11 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
   }
   when(page){
    "Γεγονότα"->{
-    if(root.optJSONObject("announcement")?.optString("body").orEmpty().isNotBlank())Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Text(root.getJSONObject("announcement").optString("body"),color=Color.White,modifier=Modifier.padding(10.dp))}
+    if(root.optJSONObject("announcement")?.optString("body").orEmpty().isNotBlank())NativeCard(){Text(root.getJSONObject("announcement").optString("body"),color=Color.White,modifier=Modifier.padding(10.dp))}
     val draws=root.optJSONObject("casino")?.optJSONArray("draws")?:JSONArray()
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item{
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Text("🎁 Ημερήσια κλήρωση · 500 μάρκες",color=Color.White,fontWeight=FontWeight.Bold)
         Text("Αυτόματα στις 12:00 · χωρίς ποντάρισμα",color=predMuted,fontSize=11.sp)
@@ -156,7 +156,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      item{Text("Προβλέψεις επόμενης εργάσιμης",color=Color.White,style=MaterialTheme.typography.titleMedium);if(!root.optBoolean("economy_enabled"))Text("Η οικονομία δεν έχει ενεργοποιηθεί.",color=predMuted)}
      if(current.isEmpty())item{Text(if(phase=="closed")"Δεν υπάρχουν ανοιχτές ερωτήσεις σήμερα." else "Οι νέες ερωτήσεις θα εμφανιστούν όταν ανοίξουν.",color=predMuted)}
      items(current,key={it.id}){event->
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text(event.name,color=Color.White,fontWeight=FontWeight.SemiBold)
         Text(predDateLabel(event.date),color=predMuted,fontSize=10.sp)
@@ -172,7 +172,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       }
      }
      if(selected.isNotEmpty()){
-      item{Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+      item{NativeCard(){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
        Text(selected.size.toString()+" επιλογές στο δελτίο",color=Color.White,fontWeight=FontWeight.Bold)
        OutlinedTextField(value=stakeText,onValueChange={stakeText=it.filter(Char::isDigit).take(4)},label={Text("Ποντάρισμα σε μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
        Text("Ελάχιστο 10 · μέγιστο 1.000 · διαθέσιμα "+money(available),color=predMuted,fontSize=11.sp)
@@ -185,7 +185,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      }
      item{Text("Τι έγινε σήμερα;",color=Color.White,style=MaterialTheme.typography.titleMedium)}
      items(prior,key={it.id}){event->
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      NativeCard(){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
        Text(event.name,color=Color.White,fontWeight=FontWeight.SemiBold)
        if(event.voted)Text("✓ Η ψήφος σου καταχωρίστηκε",color=predAccent,fontSize=11.sp)
        else event.options.forEach{option->OutlinedButton(onClick={transact("vote",JSONObject().put("event_id",event.id).put("side",option.key),"Η ψήφος καταχωρίστηκε.")},modifier=Modifier.fillMaxWidth(),enabled=!busy){Text(option.label)}}
@@ -199,7 +199,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      item{Text("Ιστορικό δελτίων",color=Color.White,style=MaterialTheme.typography.titleMedium)}
      if(tickets.length()==0)item{Text("Δεν υπάρχουν δελτία.",color=predMuted)}
      items((0 until tickets.length()).mapNotNull{tickets.optJSONObject(it)},key={it.optString("id")}){ticket->
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Column(Modifier.padding(10.dp)){
+      NativeCard(){Column(Modifier.padding(10.dp)){
        Text("Ποντάρισμα: "+money(ticket.optInt("stake"))+" 🪙",color=Color.White,fontWeight=FontWeight.Bold)
        Text(if(ticket.optBoolean("settled"))"Εκκαθαρίστηκε · επιστροφή "+money(ticket.optInt("paid")) else "Σε εκκρεμότητα",color=predMuted,fontSize=11.sp)
        Text(ticket.optString("created_at"),color=predMuted,fontSize=10.sp)
@@ -219,7 +219,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     val borrowMax=(300-borrowed).coerceAtLeast(0)
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item{
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Τράπεζα εικονικών μαρκών",color=Color.White,fontWeight=FontWeight.Bold)
         Text("Διαθέσιμες: "+money(availableNow)+" 🪙",color=predAccent)
@@ -232,14 +232,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      item{
       Text("Ζήτησε δάνειο",color=Color.White,style=MaterialTheme.typography.titleMedium)
       if(mine!=null){
-       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       NativeCard(){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          Text(money(mine.optInt("principal"))+" 🪙 · Αναμονή αποδοχής",color=Color.White,fontWeight=FontWeight.Bold)
          Button(onClick={bankPending=JSONObject().put("operation","cancel").put("id",mine.optString("id"));bankPendingMessage="Να ακυρωθεί το αίτημα δανείου;"},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Ακύρωση αιτήματος")}
         }
        }
       }else if(bank.optBoolean("borrow_available")&&borrowMax>=50){
-       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       NativeCard(){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(3)},label={Text("Ποσό 50–"+borrowMax+" μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
          Button(onClick={
@@ -254,7 +254,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      item{Text("Αιτήματα παικτών",color=Color.White,style=MaterialTheme.typography.titleMedium)}
      if(otherRequests.isEmpty())item{Text("Δεν υπάρχουν ανοιχτά αιτήματα.",color=predMuted)}
      items(otherRequests,key={it.optString("id")}){request->
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text(request.optString("name"),color=Color.White,fontWeight=FontWeight.SemiBold)
         Text(money(request.optInt("principal"))+" 🪙",color=predAccent)
@@ -268,7 +268,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       val isBorrower=loan.optString("borrower")==player.optString("id")
       val outstanding=loan.optInt("outstanding")
       val interest=(outstanding+9)/10
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text(if(isBorrower)"Οφείλεις στον/στην "+loan.optString("lender_name") else "Δάνεισες στον/στην "+loan.optString("borrower_name"),color=Color.White,fontWeight=FontWeight.SemiBold)
         if(loan.optString("status")=="paid")Text("Εξοφλήθηκε · τόκος "+money(loan.optInt("interest_paid"))+" 🪙",color=predAccent)
@@ -304,7 +304,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
     val reels=round?.optJSONArray("reels")?:JSONArray()
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item{
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+      NativeCard(){
        Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Καζίνο · μόνο εικονικές μάρκες",color=Color.White,fontWeight=FontWeight.Bold)
         Text("Διαθέσιμες: "+money(casinoAvailable)+" 🪙",color=predAccent)
@@ -327,7 +327,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      }
      if(round!=null&&round.optString("status")=="settled"&&round.optString("kind")==mode){
       item{
-       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       NativeCard(){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
          Text("Αποτέλεσμα · "+(modeNames[mode]?:mode),color=Color.White,fontWeight=FontWeight.Bold)
          when(mode){
@@ -355,7 +355,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        val bet=hand.optInt("bet")
        val actionAllowed=cards.length()==2&&round.optString("day")==casino.optString("day")
        item{
-        Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        NativeCard(){
          Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Τράπεζα",color=predMuted)
           Text((0 until dealer.length()).joinToString("  "){casinoCardText(dealer.optInt(it))},color=Color.White,style=MaterialTheme.typography.titleLarge)
@@ -384,7 +384,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        }
       }else if(!open){
        item{
-        Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+        NativeCard(){
          Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Νέα παρτίδα Blackjack",color=Color.White,fontWeight=FontWeight.Bold)
           OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -395,7 +395,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       }
      }else if(mode=="slots"){
       item{
-       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       NativeCard(){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
          Text("Φρουτάκια",color=Color.White,fontWeight=FontWeight.Bold)
          Text("Τρία ίδια σύμβολα: 8× · τρία 7: 16× · δύο ίδια: 2×",color=predMuted,fontSize=11.sp)
@@ -408,7 +408,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       val choices=extraOps[mode].orEmpty()
       val canChoose=choices.isNotEmpty()
       item{
-       Card(colors=CardDefaults.cardColors(containerColor=predPanel)){
+       NativeCard(){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
          Text(modeNames[mode]?:mode,color=Color.White,fontWeight=FontWeight.Bold)
          when(mode){
@@ -456,7 +456,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      }
      items(ranking,key={it.optString("id")}){p->
       val value=score(p)
-      Card(colors=CardDefaults.cardColors(containerColor=predPanel)){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+      NativeCard(){Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
        Column{Text(p.optString("nickname"),color=Color.White,fontWeight=FontWeight.SemiBold);Text(if(rankingPeriod=="wealth")"Υπόλοιπο" else "Καθαρό αποτέλεσμα",color=predMuted,fontSize=10.sp)}
        Text((if(value>0&&rankingPeriod!="wealth")"+" else "")+money(value)+" 🪙",color=if(value>=0)predAccent else Color(0xFFFF8585),fontWeight=FontWeight.Bold)
       }}
