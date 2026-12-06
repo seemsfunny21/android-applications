@@ -4,29 +4,29 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.runtime.CompositionLocalProvider
 
-private val NativeButtonBackground = Color.Transparent
-private val NativeButtonBorder = Color(0xFF5098FF)
-private val NativeButtonForeground = Color(0xFFE9F5FF)
-private val NativeButtonAccent = Color(0xFF93B7E5)
-private val NativeButtonSecondaryBackground = Color(0xFF1A3960)
-private val NativeButtonSecondaryBorder = Color(0xFF477BBB)
-private val NativeButtonSelectedBorder = Color(0xFF4576A1)
-private val NativeButtonRadius = 12.dp
-private val NativeButtonMinHeight = 40.dp
-private val NativeButtonPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
+private val NativePrimaryTop = Color(0xFF2D639C)
+private val NativePrimaryBottom = Color(0xFF1B4576)
+private val NativeSecondaryTop = Color(0xFF112B50)
+private val NativeSecondaryBottom = Color(0xFF0A1F39)
+private val NativeButtonBorder = Color(0xFF477BBB)
+private val NativeButtonForeground = Color(0xFFEFF7FF)
+private val NativeButtonAccent = Color(0xFF91D9FF)
+private val NativeButtonRadius = 11.dp
+private val NativeButtonMinHeight = 44.dp
+private val NativeButtonPadding = PaddingValues(horizontal = 11.dp, vertical = 13.dp)
 
 @Composable
 fun Button(
@@ -34,31 +34,29 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = NativeButtonPadding,
-    colors: ButtonColors? = null,
+    colors: androidx.compose.material3.ButtonColors? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val background = colors?.containerColor(enabled)?.value ?: NativeButtonBackground
-    val foreground = colors?.contentColor(enabled)?.value ?: NativeButtonForeground
-    val selectedBorder = if (colors != null) NativeButtonSelectedBorder else NativeButtonBorder
+    val shape = RoundedCornerShape(NativeButtonRadius)
+    val color = colors?.contentColor(enabled)?.value ?: NativeButtonForeground
+    val buttonModifier = modifier.heightIn(min = NativeButtonMinHeight)
+        .shadow(4.dp, shape)
+        .background(
+            if (colors == null) Brush.linearGradient(listOf(NativePrimaryTop, NativePrimaryBottom))
+            else Brush.linearGradient(listOf(colors.containerColor(enabled).value, colors.containerColor(enabled).value)),
+            shape
+        )
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = NativeButtonMinHeight),
-        shape = RoundedCornerShape(NativeButtonRadius),
+        modifier = buttonModifier,
+        shape = shape,
         color = Color.Transparent,
-        contentColor = if (enabled) foreground else foreground.copy(alpha = 0.68f),
-        border = BorderStroke(1.dp, if (enabled) selectedBorder else selectedBorder.copy(alpha = 0.45f)),
-        shadowElevation = if (false ) 1.dp else 0.dp
+        contentColor = if (enabled) color else color.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
-        CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF448CFF), Color(0xFF1B58DE))), RoundedCornerShape(NativeButtonRadius)).padding(contentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)) {
+            Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
         }
     }
 }
@@ -71,24 +69,18 @@ fun OutlinedButton(
     contentPadding: PaddingValues = NativeButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
+    val shape = RoundedCornerShape(NativeButtonRadius)
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = NativeButtonMinHeight),
-        shape = RoundedCornerShape(NativeButtonRadius),
-        color = NativeButtonSecondaryBackground,
-        contentColor = Color(0xFFE5F4FF),
-        border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
+        modifier = modifier.heightIn(min = NativeButtonMinHeight).background(Brush.linearGradient(listOf(NativeSecondaryTop, NativeSecondaryBottom)), shape),
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = if (enabled) NativeButtonForeground else NativeButtonForeground.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
-        CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(contentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
+            Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
         }
     }
 }
@@ -104,21 +96,13 @@ fun TextButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = NativeButtonMinHeight),
+        modifier = modifier.heightIn(min = 32.dp),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
-        contentColor = NativeButtonAccent,
-        border = null
+        contentColor = if (enabled) NativeButtonAccent else NativeButtonAccent.copy(alpha = 0.5f)
     ) {
-        CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(contentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
+            Row(Modifier.padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
         }
     }
 }
