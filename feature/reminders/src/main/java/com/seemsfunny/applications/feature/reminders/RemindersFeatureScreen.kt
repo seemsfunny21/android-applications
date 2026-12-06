@@ -257,6 +257,14 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val categoryLabel = when (item.category) {
+                                "bike" -> "🚴 Ποδήλατο"
+                                "work" -> "💼 Εργασία"
+                                "home" -> "🏠 Σπίτι"
+                                "health" -> "✨ Προσωπικά"
+                                else -> "🔔 Γενικά"
+                            }
+                            Text(categoryLabel, color = Color(0xFF75B7FF), fontSize = 11.sp)
                             Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                             Text(local.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm")), color = Color(0xFF75B7FF))
                             if (item.notes.isNotBlank()) Text(item.notes, color = Color(0xFFB8C7D9), fontSize = 12.sp)
@@ -300,9 +308,6 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                             time.hour, time.minute, true).show()
                     }) { Text("Ώρα: $time") }
                     Text("Επανάληψη")
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = false, onDismissRequest = {}
-                    ) { }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία").forEach { (key, label) ->
                             TextButton(onClick = { repeat = key }) { Text(if (repeat == key) "✓ $label" else label) }
@@ -329,7 +334,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         ReminderStore.read(context).asSequence()
-            .filter { it.enabled && it.atMillis > System.currentTimeMillis() }
+            .filter { it.enabled }
             .forEach { ReminderAlarms.schedule(context, it) }
     }
 }
