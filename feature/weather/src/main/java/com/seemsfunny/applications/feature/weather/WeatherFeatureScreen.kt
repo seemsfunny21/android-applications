@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.weather
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +35,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=39.667&longitude=20.850&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FAthens&forecast_days=5"
-private val weatherPanel = Color(0xFF17365F)
+private val weatherPanel = Color(0xFF0E2945)
+private val weatherBackground=Brush.radialGradient(listOf(Color(0xFF133B69),Color(0xFF061321)))
 private val weatherAccent = Color(0xFF80B8FF)
 private val weatherMuted = Color(0xFFE1EDFF)
 
@@ -136,7 +139,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+        modifier = Modifier.fillMaxSize().background(weatherBackground).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
