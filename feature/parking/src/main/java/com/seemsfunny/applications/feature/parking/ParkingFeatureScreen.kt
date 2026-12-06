@@ -461,7 +461,7 @@ private fun reverseParkingAddress(latitude: Double, longitude: Double, accuracy:
         .firstNotNullOfOrNull { key -> address.optString(key).takeIf { it.isNotBlank() } }.orEmpty()
     val house = address.optString("house_number")
     val city = listOf("city", "town", "village", "municipality").firstNotNullOfOrNull { key -> address.optString(key).takeIf { it.isNotBlank() } }.orEmpty()
-    if (road.isBlank()) "" else road + (if (accuracy <= 40f && house.isNotBlank()) " $house" else "") + if (city.isNotBlank()) ", $city" else ""
+    return if (road.isBlank()) "" else road + (if (accuracy <= 40f && house.isNotBlank()) " $house" else "") + if (city.isNotBlank()) ", $city" else ""
 }
 
 private fun formatParkingDate(timestamp: Long): String = runCatching {
