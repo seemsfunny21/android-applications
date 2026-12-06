@@ -55,9 +55,15 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var serviceDay by remember { mutableStateOf(LocalDate.now().toString()) }
     var km by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var editingServiceId by remember { mutableStateOf("") }
+    var editingServiceBikeId by remember { mutableStateOf("") }
     var taskName by remember { mutableStateOf("Λίπανση αλυσίδας") }
     var taskKm by remember { mutableStateOf("200") }
     var taskDays by remember { mutableStateOf("") }
+    var taskLastKm by remember { mutableStateOf("") }
+    var taskLastDate by remember { mutableStateOf("") }
+    var taskNotes by remember { mutableStateOf("") }
+    var editingTaskId by remember { mutableStateOf("") }
 
     suspend fun loadGame() {
         game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
@@ -502,12 +508,16 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                     val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
                                     val b = defaultBike(bikes) ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
                                     val p = JSONObject().put("bikeId", b.optString("id")).put("date", serviceDay).put("work", work.trim()).put("notes", notes.trim()).put("km", if (km.isBlank()) JSONObject.NULL else km.toInt())
-                                    withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "addService", p) }
-                                    loadBike(); notes = ""; km = ""; message = "Το σέρβις αποθηκεύτηκε."
+                                    val action = if (editingServiceId.isBlank()) "addService" else "updateService"
+                                    if (editingServiceId.isNotBlank()) p.put("id", editingServiceId)
+                                    withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, action, p) }
+                                    loadBike(); notes = ""; km = ""; editingServiceId = ""; editingServiceBikeId = ""
+                                    message = if (action == "addService") "Το σέρβις αποθηκεύτηκε." else "Το σέρβις ενημερώθηκε."
                                 } catch (e: Exception) { message = e.message ?: "Η καταχώριση απέτυχε." }
                                 finally { busy = false }
                             }
-                        }) { Text("Αποθήκευση σέρβις") }
+                        }) { Text(if (editingServiceId.isBlank()) "Αποθήκευση σέρβις" else "Ενημέρωση σέρβις") }
+                        if (editingServiceId.isNotBlank()) TextButton(onClick = { editingServiceId = ""; editingServiceBikeId = ""; work = "Γενικό σέρβις"; serviceDay = LocalDate.now().toString(); km = ""; notes = "" }) { Text("Ακύρωση επεξεργασίας") }
                     }
                 }
             }
@@ -520,6 +530,15 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         (0 until services.length()).forEach { i ->
                             val x = services.optJSONObject(i) ?: JSONObject()
                             Text(x.optString("service_date") + " · " + x.optString("work") + " · " + (x.opt("km") ?: "—") + " km", color = exText)
+                            TextButton(enabled = !busy, onClick = {
+                                editingServiceId = x.optString("id")
+                                editingServiceBikeId = x.optString("bike_id")
+                                work = x.optString("work")
+                                serviceDay = x.optString("service_date")
+                                km = if (x.isNull("km")) "" else x.optString("km")
+                                notes = x.optString("notes")
+                                message = "Επεξεργασία καταχώρισης σέρβις."
+                            }) { Text("Επεξεργασία σέρβις") }
                             TextButton(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
@@ -541,23 +560,49 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         OutlinedTextField(value = taskName, onValueChange = { taskName = it }, label = { Text("Εργασία ελέγχου") }, singleLine = true)
                         OutlinedTextField(value = taskKm, onValueChange = { taskKm = it }, label = { Text("Κάθε Χ χιλιόμετρα") }, singleLine = true)
                         OutlinedTextField(value = taskDays, onValueChange = { taskDays = it }, label = { Text("Κάθε Χ ημέρες (προαιρετικά)") }, singleLine = true)
-                        Button(enabled = !busy && taskName.trim().length >= 2 && (taskKm.toIntOrNull()?.let { it > 0 } == true || taskDays.toIntOrNull()?.let { it > 0 } == true), onClick = {
+                        OutlinedTextField(value = taskLastKm, onValueChange = { taskLastKm = it }, label = { Text("Χιλιόμετρα τελευταίας εργασίας") }, singleLine = true)
+                        OutlinedTextField(value = taskLastDate, onValueChange = { taskLastDate = it }, label = { Text("Ημερομηνία τελευταίας εργασίας YYYY-MM-DD") }, singleLine = true)
+                        OutlinedTextField(value = taskNotes, onValueChange = { if (it.length <= 400) taskNotes = it }, label = { Text("Σημειώσεις") }, minLines = 2)
+                        Button(enabled = !busy && taskName.trim().length >= 2 &&
+                            (taskKm.toIntOrNull()?.let { it in 1..100000 } == true || taskDays.toIntOrNull()?.let { it in 1..3650 } == true) &&
+                            (taskLastKm.isBlank() || taskLastKm.toDoubleOrNull()?.let { it in 0.0..1000000.0 } == true) &&
+                            (taskLastDate.isBlank() || runCatching { LocalDate.parse(taskLastDate) }.isSuccess && taskLastDate <= LocalDate.now().toString()),
+                            onClick = {
                             scope.launch {
                                 busy = true
                                 try {
                                     val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
                                     val b = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull() ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
-                                    val p = JSONObject().put("bikeId", b.optString("id")).put("label", taskName.trim()).put("intervalKm", taskKm.toIntOrNull() ?: JSONObject.NULL).put("intervalDays", taskDays.toIntOrNull() ?: JSONObject.NULL).put("notes", "")
+                                    val p = JSONObject().put("bikeId", b.optString("id"))
+                                        .put("label", taskName.trim())
+                                        .put("intervalKm", taskKm.toIntOrNull() ?: JSONObject.NULL)
+                                        .put("intervalDays", taskDays.toIntOrNull() ?: JSONObject.NULL)
+                                        .put("lastKm", taskLastKm.toDoubleOrNull() ?: JSONObject.NULL)
+                                        .put("lastDate", taskLastDate.ifBlank { JSONObject.NULL })
+                                        .put("notes", taskNotes.trim())
+                                    if (editingTaskId.isNotBlank()) p.put("id", editingTaskId)
                                     withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "saveMaintenance", p) }
-                                    loadBike(); message = "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε."
+                                    loadBike(); editingTaskId = ""; taskName = "Λίπανση αλυσίδας"; taskKm = "200"; taskDays = ""; taskLastKm = ""; taskLastDate = ""; taskNotes = ""
+                                    message = "Ο προγραμματισμένος έλεγχος αποθηκεύτηκε."
                                 } catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
                                 finally { busy = false }
                             }
-                        }) { Text("Προσθήκη ελέγχου") }
+                        }) { Text(if (editingTaskId.isBlank()) "Προσθήκη ελέγχου" else "Αποθήκευση αλλαγών") }
+                        if (editingTaskId.isNotBlank()) TextButton(onClick = { editingTaskId = ""; taskName = "Λίπανση αλυσίδας"; taskKm = "200"; taskDays = ""; taskLastKm = ""; taskLastDate = ""; taskNotes = "" }) { Text("Ακύρωση επεξεργασίας") }
                         val tasks = bike?.optJSONArray("maintenance") ?: JSONArray()
                         (0 until tasks.length()).forEach { i ->
                             val t = tasks.optJSONObject(i) ?: JSONObject()
                             Text(t.optString("label") + " · " + (t.opt("interval_km") ?: "—") + " km / " + (t.opt("interval_days") ?: "—") + " ημέρες", color = exText)
+                            TextButton(enabled = !busy, onClick = {
+                                editingTaskId = t.optString("id")
+                                taskName = t.optString("label")
+                                taskKm = if (t.isNull("interval_km")) "" else t.optString("interval_km")
+                                taskDays = if (t.isNull("interval_days")) "" else t.optString("interval_days")
+                                taskLastKm = if (t.isNull("last_km")) "" else t.optString("last_km")
+                                taskLastDate = t.optString("last_date")
+                                taskNotes = t.optString("notes")
+                                message = "Επεξεργασία προγραμματισμένης εργασίας."
+                            }) { Text("Επεξεργασία") }
                             TextButton(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
