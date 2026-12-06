@@ -35,8 +35,8 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     val accent = when (theme) { "green" -> Color(0xFF267E45); "white" -> Color(0xFF1F64A9); "black" -> Color(0xFF424242); else -> Color(0xFF307DDD) }
     val muted = when (theme) { "green" -> Color(0xFFE2F5E8); "white" -> Color(0xFF415970); "black" -> Color(0xFFDDDDDD); else -> Color(0xFFE1EDFF) }
     val foreground = if (theme == "white") Color(0xFF17283B) else Color.White
-    val navColor = when (theme) { "green" -> Color(0xFF163921); "white" -> Color(0xFFE6EEF7); "black" -> Color(0xFF111111); else -> navColor }
-    val activeColor = when (theme) { "green" -> Color(0xFF327B4A); "white" -> Color(0xFFC4DAEF); "black" -> Color(0xFF353535); else -> activeColor }
+    val navColor = when (theme) { "green" -> Color(0xFF163921); "white" -> Color(0xFFE6EEF7); "black" -> Color(0xFF111111); else -> Color(0xF7122B50) }
+    val activeColor = when (theme) { "green" -> Color(0xFF327B4A); "white" -> Color(0xFFC4DAEF); "black" -> Color(0xFF353535); else -> Color(0xFF285B9A) }
     var state by remember { mutableStateOf(VoltesState(emptyList(), 0)) }
     var member by remember { mutableStateOf<VoltesMember?>(null) }
     var tab by remember { mutableStateOf("rides") }
