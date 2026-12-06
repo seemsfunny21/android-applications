@@ -61,6 +61,8 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
                 composeRule.onNodeWithText("Μέλη & κατάταξη").assertExists()
+                composeRule.onNodeWithText("Κατάταξη").performClick()
+                composeRule.onNodeWithText("Συνδέσου για να δεις την αθλητική κατάταξη.").assertExists()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("Ιστορικό βόλτας").performClick()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
