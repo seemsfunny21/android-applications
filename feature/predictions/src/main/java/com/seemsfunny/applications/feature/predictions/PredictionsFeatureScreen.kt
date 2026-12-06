@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1302,14 +1303,14 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
         ).forEach { (key, item) ->
             Column(
                 Modifier.weight(1f).fillMaxHeight()
-                    .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(10.dp))
+                    .background(if (tab == key || (key == "more" && tab == "bank")) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(10.dp))
                     .clickable { tab = key; if (key == "more") moreTab = "menu" }
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(item.first, fontSize = 19.sp, lineHeight = 21.sp)
-                Text(item.second, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 9.sp, maxLines = 1, softWrap = false)
+                Text(item.second, color = if (tab == key || (key == "more" && tab == "bank")) Color.White else Color(0xFFCEDDF7), fontSize = 9.sp, maxLines = 1, softWrap = false)
             }
         }
     }
