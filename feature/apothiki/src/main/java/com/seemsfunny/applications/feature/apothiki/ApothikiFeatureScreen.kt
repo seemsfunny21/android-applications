@@ -279,7 +279,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }
  }
  LazyColumn(Modifier.fillMaxSize().background(apothikiBackground).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};NativeBackButton(onClick = onBack)}}
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
    if(section=="picking")Button(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
    if(section=="history")Button(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}else OutlinedButton(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}
