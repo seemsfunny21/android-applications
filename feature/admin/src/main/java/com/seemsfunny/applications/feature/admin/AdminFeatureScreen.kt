@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,7 +186,14 @@ fun AdminFeatureScreen(onBack:()->Unit){
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Σύνδεση διαχειριστή",color=Color.White,style=MaterialTheme.typography.titleMedium)
      Text("Σύνδεση με τον προσωπικό κωδικό διαχείρισης. Το διακριτικό παραμένει μόνο στη μνήμη της εφαρμογής.",color=adminMuted,fontSize=11.sp)
-     OutlinedTextField(value=password,onValueChange={password=it.take(15)},label={Text("PIN ή κωδικός")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(value=password,onValueChange={password=it.take(15)},label={Text("PIN ή κωδικός")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFF4F9FF), unfocusedTextColor = Color(0xFFF4F9FF),
+                    focusedContainerColor = Color(0xFF071A31), unfocusedContainerColor = Color(0xFF071A31),
+                    focusedBorderColor = Color(0xFFA9DEFF), unfocusedBorderColor = Color(0x7A5DA8F2),
+                    focusedLabelColor = Color(0xFFA9DEFF), unfocusedLabelColor = Color(0xFFA9DEFF),
+                    cursorColor = Color(0xFFA9DEFF)
+                ))
      Button(onClick={login()},enabled=!loading&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(loading)"Σύνδεση…" else "Σύνδεση")}
     }
    }
