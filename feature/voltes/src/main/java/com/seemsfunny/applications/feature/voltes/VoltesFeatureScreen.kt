@@ -103,7 +103,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         if (member != null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Το προφίλ σου", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Text("Το προφίλ σου", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     Text(member!!.name, color = accent, fontSize = 18.sp)
                                     Text("Η συνεδρία αποθηκεύεται κρυπτογραφημένα στη συσκευή.", color = muted, fontSize = 12.sp)
                                     Text("Εμφάνιση εφαρμογής", color = foreground, fontWeight = FontWeight.SemiBold)
@@ -131,7 +131,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         } else if (bootstrapName != null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("Ορισμός προσωπικού κωδικού", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Ορισμός προσωπικού κωδικού", color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     Text("Αρχικός λογαριασμός: $bootstrapName", color = muted)
                                     VoltesField("Αρχικός κωδικός", bootstrapPassword, { bootstrapPassword = it }, true)
                                     VoltesField("Νέος κωδικός", newPassword, { newPassword = it }, true)
@@ -160,7 +160,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         } else {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text(if (register) "Νέα εγγραφή μέλους" else "Σύνδεση μέλους", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (register) "Νέα εγγραφή μέλους" else "Σύνδεση μέλους", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     Text("Χρησιμοποίησε το υπάρχον προφίλ της ομάδας. Δεν απαιτείται email.", color = muted, fontSize = 12.sp)
                                     VoltesField("Όνομα ή ψευδώνυμο", name, { name = it })
                                     VoltesField("PIN ή προσωπικός κωδικός", password, { password = it }, true)
@@ -219,11 +219,11 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                             items(rides, key = { it.id }) { ride ->
                                 Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Text(ride.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                        Text(ride.title, color = foreground, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                         Text(listOf(ride.date, ride.time).filter { it.isNotBlank() }.joinToString(" · "), color = accent, fontSize = 13.sp)
                                         if (ride.place.isNotBlank()) Text("📍 " + ride.place, color = muted, fontSize = 13.sp)
                                         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                            Text("🚴 " + (if (ride.done) ride.distanceKm else ride.estimateKm) + " km", color = Color.White)
+                                            Text("🚴 " + (if (ride.done) ride.distanceKm else ride.estimateKm) + " km", color = foreground)
                                             Text("👥 " + ride.participants, color = muted)
                                         }
                                         if (!ride.done) {
