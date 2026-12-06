@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
+import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
 import java.io.File
@@ -198,6 +199,8 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   VoltesFeatureScreen(onBack={selected=null})
  } else if(selected=="reminders") {
   RemindersFeatureScreen(onBack={selected=null})
+ } else if(selected=="parking") {
+  ParkingFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
