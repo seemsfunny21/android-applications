@@ -398,7 +398,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά")).forEach { (key, item) ->
+        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά"), "drivers" to ("♙" to "Οδηγοί")).forEach { (key, item) ->
             Column(
                 Modifier.weight(1f).heightIn(min = 55.dp)
                     .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
