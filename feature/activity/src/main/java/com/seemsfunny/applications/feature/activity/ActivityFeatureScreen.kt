@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +90,8 @@ fun ActivityFeatureScreen(
     var localRecords by remember { mutableStateOf(JSONArray()) }
     var selectedSource by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupConfirm by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
@@ -132,8 +135,10 @@ fun ActivityFeatureScreen(
                 val imported = withContext(Dispatchers.IO) {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
-                    require(bytes.size <= 20 * 1024 * 1024) { "Το αρχείο υπερβαίνει τα 20 MB." }
-                    val parsed = parseActivityImport(String(bytes, Charsets.UTF_8))
+                    require(bytes.size <= 41 * 1024 * 1024) { "Το αρχείο υπερβαίνει τα 41 MB." }
+                    val raw = String(bytes, Charsets.UTF_8)
+                    val content = if (raw.contains("activity-vault-v1")) ActivityVaultCrypto.open(raw, backupPassword) else raw
+                    val parsed = parseActivityImport(content)
                     val merged = PrivateStore.merge(context, parsed.first, PrivateStore.generation(context))
                     Pair(merged.getJSONArray("records").length(), parsed.second)
                 }
@@ -158,6 +163,27 @@ fun ActivityFeatureScreen(
                 }
                 message = "Το αντίγραφο JSON αποθηκεύτηκε."
             } catch (error: Exception) { message = error.message ?: "Η εξαγωγή απέτυχε." }
+            finally { loading = false }
+        }
+    }
+
+    val encryptedBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            loading = true
+            try {
+                require(backupPassword.length >= 12 && backupPassword == backupConfirm) { "Το συνθηματικό πρέπει να έχει τουλάχιστον 12 χαρακτήρες και να ταιριάζει." }
+                val sealed = withContext(Dispatchers.IO) {
+                    ActivityVaultCrypto.seal(PrivateStore.snapshot(context).toString(), backupPassword)
+                }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(sealed.toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                }
+                backupPassword = ""; backupConfirm = ""
+                message = "Το κρυπτογραφημένο αντίγραφο αποθηκεύτηκε."
+            } catch (error: Exception) { message = error.message ?: "Η κρυπτογράφηση απέτυχε." }
             finally { loading = false }
         }
     }
@@ -592,7 +618,10 @@ fun ActivityFeatureScreen(
                     Button(enabled = !loading, onClick = { exportCsvLauncher.launch("activity-history.csv") }) { Text("Εξαγωγή CSV") }
                     Button(enabled = !loading && localRecords.length() > 0, onClick = { confirmClear = true }) { Text("Διαγραφή ιστορικού") }
                 }
-                Text("Η εισαγωγή συγχωνεύει τις εγγραφές χωρίς να αντικαθιστά το υπάρχον ιστορικό. Τα αρχεία εξαγωγής περιέχουν προσωπικές μετρήσεις.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("Συνθηματικό backup (12+ χαρακτήρες)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(value = backupConfirm, onValueChange = { backupConfirm = it }, label = { Text("Επιβεβαίωση συνθηματικού") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(enabled = !loading && backupPassword.length >= 12 && backupPassword == backupConfirm, onClick = { encryptedBackupLauncher.launch("activity-backup.activity") }) { Text("Κρυπτογραφημένο backup") }
+                Text("Η εισαγωγή συγχωνεύει τις εγγραφές χωρίς να αντικαθιστά το υπάρχον ιστορικό. Το .activity κρυπτογραφείται με AES-GCM και PBKDF2· το συνθηματικό δεν αποθηκεύεται.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (confirmClear) {
