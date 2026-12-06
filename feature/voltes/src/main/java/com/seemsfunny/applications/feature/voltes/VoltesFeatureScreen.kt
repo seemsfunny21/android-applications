@@ -136,7 +136,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
 
     suspend fun refresh() { state = withContext(Dispatchers.IO) { VoltesRepository.loadState() } }
 
-    LaunchedEffect(tab) {
+    LaunchedEffect(tab, member?.name) {
         if (tab == "profile") {
             try {
                 val status = withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "status") }
