@@ -117,7 +117,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
  Column(Modifier.fillMaxSize().background(predictionsBackground).padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Προβλέψεις",color=Color.White,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Ιδιωτικό παιχνίδι · εικονικές μάρκες",color=predMuted,fontSize=11.sp)}
-   TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
+   NativeBackButton(onClick = onBack)
   }
   NativeCard(){
    Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
