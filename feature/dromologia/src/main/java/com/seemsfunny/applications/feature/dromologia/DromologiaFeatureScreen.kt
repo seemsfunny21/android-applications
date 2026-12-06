@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -226,7 +224,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
         }
         if (loading) item { CircularProgressIndicator() }
         if (error.isNotBlank()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(error, color = Color(0xFFFFB36B))
                     Button(onClick = { reload++ }) { Text("Επανάληψη") }
@@ -259,7 +257,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             }
             items(visibleRoutes, key = { it.code }) { route ->
                 val run = current.today.firstOrNull { it.routeCode == route.code }
-                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(route.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
                         if (run == null) {
@@ -320,7 +318,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             items(filtered, key = { it.id.ifBlank { it.routeCode + it.driverId + it.departure } }) { row ->
                 val routeName = current.routes.firstOrNull { it.code == row.routeCode }?.name ?: row.routeCode
                 val driverName = current.drivers.firstOrNull { it.id == row.driverId }?.name ?: "Οδηγός"
-                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(routeName, color = Color.White)
                         Text("$driverName · ${row.serviceDate}", color = muted)
@@ -359,7 +357,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 val rows = statsRows.filter { it.routeCode == route.code && !it.arrival.isNullOrBlank() }
                 val seconds = rows.mapNotNull { row -> runCatching { java.time.Duration.between(java.time.Instant.parse(row.departure), java.time.Instant.parse(row.arrival)).seconds }.getOrNull()?.takeIf { it > 0 } }
                 val avg = seconds.takeIf { it.isNotEmpty() }?.average()?.toLong()
-                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(route.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Text("${rows.size} καταγραφές · Μ.Ο. ${durationSeconds(avg)} · Ρεκόρ ${durationSeconds(seconds.minOrNull())}", color = accent)
