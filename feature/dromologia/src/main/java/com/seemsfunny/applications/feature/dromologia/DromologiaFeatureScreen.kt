@@ -448,10 +448,20 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 filteredHistory.forEach { run ->
                     val routeName = snapshot?.routes?.firstOrNull { it.code == run.routeCode }?.name ?: run.routeCode
                     val durationSeconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toDouble() }.getOrNull() }
+                    val routeBest = routeBestSeconds[run.routeCode]
+                    val comparison = when {
+                        durationSeconds == null || durationSeconds <= 0 -> "Αναμένεται η άφιξη"
+                        !routeBaselinesLoaded -> "Φόρτωση σύγκρισης με ρεκόρ…"
+                        routeBest == null -> if (routeBaselinesError) "Η σύγκριση με τα ρεκόρ δεν είναι διαθέσιμη." else "Χωρίς ρεκόρ δρομολογίου"
+                        durationSeconds <= routeBest -> "Καλύτερος χρόνος διαδρομής"
+                        durationSeconds - routeBest < 60 -> "Λιγότερο από 1λ πάνω από το ρεκόρ (" + formatDuration(routeBest) + ")"
+                        else -> "+" + kotlin.math.round((durationSeconds - routeBest) / 60.0).toInt() + "λ από το ρεκόρ (" + formatDuration(routeBest) + ")"
+                    }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(routeName + " · " + (driverNames[run.driverId] ?: run.driverId), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                             Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + " → " + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη") + " · " + (durationSeconds?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                            Text(comparison, color = if (comparison == "Καλύτερος χρόνος διαδρομής") Color(0xFF70E1A3) else Color(0xFFB5DFFF), fontSize = 10.sp)
                             if (isAdmin) TextButton(onClick = { openCorrection(run) }) { Text("Διόρθωση") }
                         }
                     }
