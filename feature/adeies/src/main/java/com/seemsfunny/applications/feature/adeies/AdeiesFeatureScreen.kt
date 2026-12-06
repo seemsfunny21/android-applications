@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.adeies
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,8 +36,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val leavePanel = Color(0xFF17365F)
-private val leaveAccent = Color(0xFF80B8FF)
+private val leavePanel = Color(0xFF173350)
+private val leaveAccent = Color(0xFF286BB2)
 private val leaveMuted = Color(0xFFE1EDFF)
 
 private fun leaveDateLabel(value: String): String = try {
@@ -76,7 +78,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
     val activeStaff = data.staff.filter { it.active }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF0D203B)).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
