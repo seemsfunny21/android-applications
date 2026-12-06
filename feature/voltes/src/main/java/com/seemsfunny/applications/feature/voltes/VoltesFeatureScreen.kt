@@ -214,6 +214,8 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 }
+                            } else if (directoryMode == "ranking" && member == null) {
+                                item { Text("Συνδέσου για να δεις την αθλητική κατάταξη.", color = muted, modifier = Modifier.padding(12.dp)) }
                             } else if (orderedMembers.isEmpty()) {
                                 item { Text("Δεν έχουν προστεθεί μέλη ακόμη.", color = muted, modifier = Modifier.padding(12.dp)) }
                             } else {
