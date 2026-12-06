@@ -723,8 +723,8 @@ private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
         if (type == "sleep") require(value <= Duration.between(startInstant, endInstant).toMillis() / 60000.0 + 0.001)
         val stableId = id?.takeIf { it.isNotBlank() && it.length <= 200 } ?: run {
             val sourceKey = source + "|" + type + "|" + start + "|" + end
-            MessageDigest.getInstance("SHA-256").digest(sourceKey.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
+            "interval:" + MessageDigest.getInstance("SHA-256").digest(sourceKey.toByteArray(Charsets.UTF_8))
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         }
         rows.put(JSONObject().put("source", source.trim()).put("type", type).put("start", startInstant.toString()).put("end", endInstant.toString()).put("value", value).put("id", stableId))
         require(rows.length() <= 250000) { "Το αρχείο περιέχει υπερβολικά πολλές εγγραφές." }
