@@ -76,7 +76,20 @@ class MainActivity : ComponentActivity() {
   NativePushClient.refreshToken(applicationContext)
   checkForUpdate()
   setContent {
-   MaterialTheme {
+   MaterialTheme(
+    colorScheme = darkColorScheme(
+     primary = Color(0xFF307DDD),
+     onPrimary = Color.White,
+     secondary = Color(0xFF6CE0AC),
+     background = Color(0xFF0B1220),
+     surface = Color(0xFF17365F),
+     surfaceVariant = Color(0xFF214D8C),
+     onSurface = Color.White,
+     onSurfaceVariant = Color(0xFFE1EDFF),
+     error = Color(0xFFFF8585),
+     onError = Color(0xFF25090C)
+    )
+   ) {
     Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
       ApplicationsHome(incomingPairCode, incomingApp) { incomingPairCode = null; incomingApp = null }
