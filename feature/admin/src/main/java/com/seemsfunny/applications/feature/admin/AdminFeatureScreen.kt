@@ -178,7 +178,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
    TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
   }
   if(token.isBlank()){
-   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+   NativeCard(){
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Σύνδεση διαχειριστή",color=Color.White,style=MaterialTheme.typography.titleMedium)
      Text("Σύνδεση με τον προσωπικό κωδικό διαχείρισης. Το διακριτικό παραμένει μόνο στη μνήμη της εφαρμογής.",color=adminMuted,fontSize=11.sp)
@@ -193,7 +193,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
    }
    Button(onClick={run("repair")},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text(if(loading)"Εργασία σε εξέλιξη…" else "Ασφαλής συντήρηση")}
    states.forEachIndexed{index,data->
-    Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+    NativeCard(){
      Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
       Text(adminLabels[index],color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
       if(errors[index].isNotBlank())Text(errors[index],color=Color(0xFFFFB4AB),fontSize=11.sp)
@@ -242,7 +242,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
      }
     }
    }
-   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+   NativeCard(){
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Εφαρμογές και εκδόσεις GitHub",color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
      Button(onClick={loadGitHubRepos()},enabled=!githubLoading,modifier=Modifier.fillMaxWidth()){Text(if(githubLoading)"Ανάκτηση…" else "Εκδόσεις GitHub")}
@@ -255,7 +255,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
      }
     }
    }
-   Card(colors=CardDefaults.cardColors(containerColor=adminPanel)){
+   NativeCard(){
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Πλήρες Backup / Restore",color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
      Text(backupMessage,color=if(backupConfirmed)adminAccent else Color(0xFFFFD180),fontSize=11.sp)
