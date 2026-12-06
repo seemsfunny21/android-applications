@@ -161,7 +161,18 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         busy = true
         scope.launch {
             try {
-                val rows = withContext(Dispatchers.IO) { NativeDromologiaRepository.history(fromDate, toDate) }
+                val rows = withContext(Dispatchers.IO) {
+                    buildList {
+                        var offset = 0
+                        while (true) {
+                            val page = NativeDromologiaRepository.history(fromDate, toDate, offset, 500)
+                            addAll(page)
+                            offset += page.size
+                            if (page.size < 500) break
+                            if (offset > 25_000) throw IllegalStateException("Πολύ μεγάλο εύρος. Επίλεξε μικρότερο διάστημα.")
+                        }
+                    }
+                }
                 history.clear()
                 history.addAll(rows)
                 error = ""
@@ -184,6 +195,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                             addAll(page)
                             offset += page.size
                             if (page.size < 500) break
+                            if (offset > 25_000) throw IllegalStateException("Πολύ μεγάλο εύρος στατιστικών.")
                         }
                     }
                 }
