@@ -205,17 +205,24 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                             Text("🚴 " + (if (ride.done) ride.distanceKm else ride.estimateKm) + " km", color = Color.White)
                                             Text("👥 " + ride.participants, color = muted)
                                         }
-                                        if (!ride.done) Button(enabled = !loading && member != null, onClick = {
-                                            scope.launch {
-                                                loading = true
-                                                try {
-                                                    withContext(Dispatchers.IO) { VoltesRepository.signup(context, ride.id, member!!.name) }
-                                                    refresh(); message = "Η συμμετοχή σου δηλώθηκε."
-                                                } catch (e: Exception) { message = e.message ?: "Η δήλωση απέτυχε." }
-                                                finally { loading = false }
+                                        if (!ride.done) {
+                                            val signedUpHere = member != null && VoltesRepository.hasLocalSignup(context, ride.id)
+                                            Button(enabled = !loading && member != null, onClick = {
+                                                scope.launch {
+                                                    loading = true
+                                                    try {
+                                                        withContext(Dispatchers.IO) {
+                                                            if (signedUpHere) VoltesRepository.cancelSignup(context, ride.id)
+                                                            else VoltesRepository.signup(context, ride.id, member!!.name)
+                                                        }
+                                                        refresh()
+                                                        message = if (signedUpHere) "Η συμμετοχή ακυρώθηκε." else "Η συμμετοχή σου δηλώθηκε."
+                                                    } catch (e: Exception) { message = e.message ?: "Η ενέργεια απέτυχε." }
+                                                    finally { loading = false }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = if (signedUpHere) Color(0xFFB94A55) else accent, contentColor = bg)) {
+                                                Text(if (member == null) "Συνδέσου από το Προφίλ για συμμετοχή" else if (signedUpHere) "Ακύρωση συμμετοχής" else "Δήλωση συμμετοχής")
                                             }
-                                        }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = bg)) {
-                                            Text(if (member == null) "Συνδέσου από το Προφίλ για συμμετοχή" else "Δήλωση συμμετοχής")
                                         }
                                     }
                                 }
