@@ -47,3 +47,8 @@ The Android `applicationId` is currently `gr.seemsfunny.applications.native`, di
 ## Project status
 
 All 13 home-screen entries now route to native feature screens: Admin, Cycling, Activity, Dromologia, Reminders, Parking, Weather, TV Guide, Predictions, Apothiki, Adeies, Staff, and the retained Sudoku/Reversi games. Dromologia, Predictions, Admin, Apothiki, Staff, and Adeies have been ported with their existing Android screens and repository logic; shared authentication, session storage, backend access, work-directory data, and push-card UI are centralized in core/shared. Reminders include local persistence, create/edit/delete, one-time and recurring schedules (daily, weekdays, weekly, monthly), categories, Android notification permission handling, alarm restoration after reboot, and JSON backup import/export. Parking includes GPS capture, map display, reverse-geocoded addresses, navigation links, and a five-position local history. TV Guide includes bundled schedule data, refreshed programme data, and movie metadata. Weather includes saved locations, current conditions, forecast data, and cycling-weather windows. The native feature ports are not yet certified as full browser parity: end-to-end account, role, push, cloud-sync, device-permission, and real-device tests remain. No Firebase configuration file is present in the repository, so Firebase push delivery still requires configuration before it can be validated. The browser/PWA projects remain the production versions during migration.
+
+
+## Native 2.0.7
+
+The Android 2.0.7 release includes the expanded Health Connect reader, 30-day overnight backfill, and preservation of individual sleep stages. The native suite smoke test is run separately on the Android emulator.
