@@ -27,9 +27,18 @@ data class VoltesRide(
     val participants: Int
 )
 
+data class VoltesPublicMember(
+    val name: String,
+    val avatarDataUrl: String,
+    val activityCount: Int,
+    val activityTotal: Int,
+    val activityKm: Double
+)
+
 data class VoltesState(
     val rides: List<VoltesRide>,
-    val memberCount: Int
+    val memberCount: Int,
+    val publicMembers: List<VoltesPublicMember> = emptyList()
 )
 
 data class VoltesMember(val name: String)
@@ -167,7 +176,20 @@ object VoltesRepository {
                     else item.optInt("signupCount")
             )
         }
-        return VoltesState(rides, result.optInt("members"))
+        val publicJson = result.optJSONArray("publicMembers") ?: JSONArray()
+        val publicMembers = (0 until publicJson.length()).mapNotNull { index ->
+            val item = publicJson.optJSONObject(index) ?: return@mapNotNull null
+            val name = item.optString("name").trim()
+            if (name.isBlank()) return@mapNotNull null
+            VoltesPublicMember(
+                name = name,
+                avatarDataUrl = item.optString("avatar_data_url"),
+                activityCount = item.optInt("activityCount"),
+                activityTotal = item.optInt("activityTotal"),
+                activityKm = item.optDouble("activityKm")
+            )
+        }
+        return VoltesState(rides, result.optInt("members"), publicMembers)
     }
 
     fun login(context: Context, name: String, password: String, newPassword: String? = null): JSONObject {
