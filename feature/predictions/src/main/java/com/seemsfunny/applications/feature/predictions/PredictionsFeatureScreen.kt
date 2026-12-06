@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -484,10 +485,10 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                 TextButton(onClick = { logoutAndDisablePush() }) { Text("Έξοδος") }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             predictionTabs.forEach { (key, label) ->
                 TextButton(onClick = { tab = key }) {
-                    Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF70B8FF) else Color(0xFFA0B3CB), fontSize = 9.sp)
+                    Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF70B8FF) else Color(0xFFA0B3CB), fontSize = 11.sp, maxLines = 1, softWrap = false)
                 }
             }
         }
