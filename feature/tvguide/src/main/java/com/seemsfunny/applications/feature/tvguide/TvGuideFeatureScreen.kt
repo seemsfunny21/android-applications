@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -358,7 +359,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Πρόγραμμα TV", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Πρόγραμμα TV", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Ελληνικά κανάλια · τώρα, επόμενο και ημερήσιο πρόγραμμα", color = tvMuted, fontSize = 12.sp)
         }
         item {
