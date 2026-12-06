@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -322,7 +320,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
             Text("Αποθήκευσε τη θέση του αυτοκινήτου σου και βρες την ξανά εύκολα.", color = parkingMuted)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Χάρτης θέσης", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     ParkingMapView(history.firstOrNull())
@@ -331,7 +329,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (history.isEmpty()) "Δεν υπάρχει αποθηκευμένη θέση" else "Τελευταία αποθηκευμένη θέση", color = Color.White, style = MaterialTheme.typography.titleLarge)
                     val current = history.firstOrNull()
@@ -408,7 +406,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
                 }
             }
             if (historyExpanded) items(history.drop(1), key = { it.timestamp }) { record ->
-                Card(colors = CardDefaults.cardColors(containerColor = parkingPanel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(record.address.ifBlank { "Αποθηκευμένη θέση" }, color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Text(SimpleDateFormat("d/M/yyyy · HH:mm", Locale.forLanguageTag("el-GR")).format(Date(record.timestamp)), color = parkingMuted, fontSize = 12.sp)
