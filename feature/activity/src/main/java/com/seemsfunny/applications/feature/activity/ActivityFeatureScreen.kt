@@ -839,6 +839,7 @@ fun ActivityFeatureScreen(
     }
         Row(
             Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .widthIn(max = 760.dp)
                 .fillMaxWidth()
                 .background(Color(0xED101C2D))
                 .padding(horizontal = 8.dp, vertical = 6.dp),
