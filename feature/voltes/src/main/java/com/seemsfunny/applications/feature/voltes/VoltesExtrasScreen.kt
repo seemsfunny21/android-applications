@@ -106,7 +106,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
         item {
             Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(if (tab == "sport") "Άθληση" else if (tab == "shop") "Κατάστημα" else "Ποδήλατα και συντήρηση", color = exForeground, fontWeight = FontWeight.Bold)
+                    Text(when (tab) { "sport" -> "Άθληση"; "shop" -> "Κατάστημα"; "awards" -> "Επιτεύγματα"; else -> "Ποδήλατα και συντήρηση" }, color = exForeground, fontWeight = FontWeight.Bold)
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = exAccent)
                     if (message.isNotBlank()) Text(message, color = exText)
                     if (tab != "bike") {
@@ -455,6 +455,39 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                 }
             }
         }
+        if (tab == "awards" && game?.optString("status") == "approved") {
+            item {
+                val totals = game?.optJSONObject("totals") ?: JSONObject()
+                val owned = game?.optJSONArray("owned") ?: JSONArray()
+                val xp = game?.optInt("xp") ?: 0
+                val milestones = listOf(
+                    Triple("🚴 Ποδηλασία", totals.optDouble("bike"), listOf(100.0, 500.0, 1000.0, 5000.0)) to "km",
+                    Triple("🏃 Τρέξιμο", totals.optDouble("run"), listOf(25.0, 100.0, 250.0, 1000.0)) to "km",
+                    Triple("🚶 Περπάτημα", totals.optDouble("walk"), listOf(50.0, 200.0, 500.0, 1000.0)) to "km",
+                    Triple("🏋️ Γυμναστήριο", totals.optDouble("gym") / 60.0, listOf(10.0, 50.0, 100.0, 250.0)) to "ώρες",
+                    Triple("🏅 Επίπεδο", (1 + xp / 1000).toDouble(), listOf(5.0, 10.0, 25.0, 50.0)) to "",
+                    Triple("🎁 Αποκτήματα", owned.length().toDouble(), listOf(5.0, 15.0, 30.0, 50.0)) to ""
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    milestones.forEach { (milestone, unit) ->
+                        val (title, rawValue, goals) = milestone
+                        val value = rawValue.coerceAtLeast(0.0)
+                        val done = goals.count { value >= it }
+                        val next = goals.getOrElse(done) { goals.last() }
+                        val progress = (value.coerceAtMost(next) / next).toFloat().coerceIn(0f, 1f)
+                        Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(title, color = exForeground, fontWeight = FontWeight.Bold)
+                                Text(value.coerceAtMost(next).toString() + " / " + next + " " + unit, color = exText, fontSize = 12.sp)
+                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = exAccent)
+                                Text(listOf("Χάλκινο", "Ασημένιο", "Χρυσό", "Πλατινένιο")[done.coerceAtMost(3)] + " · " + done + "/4 βαθμίδες", color = exText, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (tab == "bike") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
