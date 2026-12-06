@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
@@ -168,22 +171,44 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         }
     }.sortedBy { nextReminderAt(it, now) ?: Long.MAX_VALUE }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(reminderBackground).padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        bottomBar = {
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xF20B1C32))
+                    .border(1.dp, Color(0xFF315487), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 5.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                reminderFilters.forEach { (key, label) ->
+                    val active = filter == key
+                    val symbol = when (key) { "active" -> "☷"; "today" -> "▣"; "upcoming" -> "◷"; else -> "✓" }
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                            .background(if (active) Color(0x70245B9C) else Color.Transparent)
+                            .clickable { filter = key }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(symbol, fontSize = 18.sp, color = if (active) Color(0xFFCCEFFF) else Color(0xFF98B4D7))
+                        Text(label, fontSize = 10.sp, color = if (active) Color(0xFFCCEFFF) else Color(0xFF98B4D7), maxLines = 1)
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).background(reminderBackground).padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         item {
             NativeBackButton(onClick = onBack)
             Text("Υπενθυμίσεις", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
-            Text("Προβολή", color = muted, style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                reminderFilters.take(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF))) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                reminderFilters.drop(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF))) }
-            }
             NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Αντίγραφο ασφαλείας", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -250,6 +275,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     if (record.completed) Text("Ολοκληρώθηκε", color = muted) else if (!record.enabled) Text("Σε παύση", color = muted) else if (record.repeat == "once" && record.at <= now) Text("Πέρασε η ώρα", color = muted)
                 }
             }
+        }
         }
     }
 
