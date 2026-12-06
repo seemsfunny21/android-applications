@@ -460,7 +460,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  } else if(selected=="activity") {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
-  VoltesFeatureScreen(onBack={selected=null})
+  VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
  } else if(selected=="reminders") {
   RemindersFeatureScreen(onBack={selected=null})
  } else if(selected=="parking") {
