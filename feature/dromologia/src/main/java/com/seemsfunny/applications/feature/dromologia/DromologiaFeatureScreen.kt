@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
@@ -300,8 +301,22 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             item {
                 Text("Ιστορικό · φίλτρα", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(fromDate, { fromDate = it }, label = { Text("Από") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(toDate, { toDate = it }, label = { Text("Έως") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(fromDate, { fromDate = it }, label = { Text("Από") }, singleLine = true, modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(toDate, { toDate = it }, label = { Text("Έως") }, singleLine = true, modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
                 }
                 Text("Δρομολόγιο", color = muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -386,9 +401,30 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                             label = { Text(driver.name) }
                         )
                     }
-                    OutlinedTextField(editDeparture, { editDeparture = it }, label = { Text("Αναχώρηση (YYYY-MM-DDTHH:MM)") }, singleLine = true)
-                    OutlinedTextField(editArrival, { editArrival = it }, label = { Text("Άφιξη (κενό = σε εξέλιξη)") }, singleLine = true)
-                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2)
+                    OutlinedTextField(editDeparture, { editDeparture = it }, label = { Text("Αναχώρηση (YYYY-MM-DDTHH:MM)") }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(editArrival, { editArrival = it }, label = { Text("Άφιξη (κενό = σε εξέλιξη)") }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
                 }
             },
             confirmButton = {
@@ -422,7 +458,14 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Η διαγραφή καταγράφεται στο ιστορικό αλλαγών.", color = muted)
-                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2)
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
                 }
             },
             confirmButton = {
