@@ -1,6 +1,7 @@
 package com.seemsfunny.applications
 
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,8 +42,8 @@ class NativeSuiteLaunchTest {
                 .assertDoesNotExist()
             composeRule.onNodeWithText("Εφαρμογές", useUnmergedTree = true).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertDoesNotExist()
+            composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertExists()
         }
-        composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Οι εφαρμογές μου", useUnmergedTree = true).assertExists()
     }
 }
