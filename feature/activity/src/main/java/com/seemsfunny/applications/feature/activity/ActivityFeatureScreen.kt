@@ -304,20 +304,35 @@ fun ActivityFeatureScreen(
         contentAlignment = androidx.compose.ui.Alignment.TopCenter
     ) {
     Column(
-        modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-        Text(
-            "Δραστηριότητα",
-            style = MaterialTheme.typography.headlineMedium,
-            color = Color.White
-        )
-        Text(
-            "HEALTH CONNECT · ΠΛΗΡΕΣ ΙΣΤΟΡΙΚΟ",
-            style = MaterialTheme.typography.labelMedium,
-            color = activityAccent
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF183E68), Color(0xFF0C1E35), Color(0xFF083442))),
+                    RoundedCornerShape(22.dp)
+                )
+                .border(1.dp, Color(0xFF29435F), RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    "Δραστηριότητα",
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "Προσωπικές μετρήσεις · έκδοση 0.5",
+                    color = Color(0xFFB4C4DB),
+                    fontSize = 12.sp
+                )
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(19.dp),
