@@ -29,6 +29,14 @@ private val muted = Color(0xFFE1EDFF)
 fun VoltesFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var theme by remember { mutableStateOf(context.getSharedPreferences("voltes-native-ui", 0).getString("theme", "blue") ?: "blue") }
+    val bg = when (theme) { "green" -> Color(0xFF09140F); "white" -> Color(0xFFF4F7FB); "black" -> Color(0xFF050505); else -> Color(0xFF0B1220) }
+    val panel = when (theme) { "green" -> Color(0xFF204D32); "white" -> Color.White; "black" -> Color(0xFF191919); else -> Color(0xFF17365F) }
+    val accent = when (theme) { "green" -> Color(0xFF267E45); "white" -> Color(0xFF1F64A9); "black" -> Color(0xFF424242); else -> Color(0xFF307DDD) }
+    val muted = when (theme) { "green" -> Color(0xFFE2F5E8); "white" -> Color(0xFF415970); "black" -> Color(0xFFDDDDDD); else -> Color(0xFFE1EDFF) }
+    val foreground = if (theme == "white") Color(0xFF17283B) else Color.White
+    val navColor = when (theme) { "green" -> Color(0xFF163921); "white" -> Color(0xFFE6EEF7); "black" -> Color(0xFF111111); else -> navColor }
+    val activeColor = when (theme) { "green" -> Color(0xFF327B4A); "white" -> Color(0xFFC4DAEF); "black" -> Color(0xFF353535); else -> activeColor }
     var state by remember { mutableStateOf(VoltesState(emptyList(), 0)) }
     var member by remember { mutableStateOf<VoltesMember?>(null) }
     var tab by remember { mutableStateOf("rides") }
@@ -69,7 +77,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                         }
                     }) { Text("Ανανέωση", color = accent) }
                 }
-                Text("Ποδηλασία στα Ιωάννινα", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Ποδηλασία στα Ιωάννινα", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("Η παρέα μας, οι διαδρομές μας", color = muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
@@ -77,7 +85,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
 
                 when (tab) {
                     "admin" -> {
-                        VoltesAdminScreen(context, onBack = { tab = "profile" }, modifier = Modifier.weight(1f))
+                        VoltesAdminScreen(context, onBack = { tab = "profile" }, theme = theme, modifier = Modifier.weight(1f))
                     }
                     "sport", "shop", "bike" -> {
                         if (member == null) {
@@ -88,7 +96,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                 }
                             }
                         } else {
-                            VoltesExtrasScreen(context, member!!.name, tab, Modifier.weight(1f))
+                            VoltesExtrasScreen(context, member!!.name, tab, Modifier.weight(1f), theme)
                         }
                     }
                     "profile" -> {
@@ -98,6 +106,15 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     Text("Το προφίλ σου", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     Text(member!!.name, color = accent, fontSize = 18.sp)
                                     Text("Η συνεδρία αποθηκεύεται κρυπτογραφημένα στη συσκευή.", color = muted, fontSize = 12.sp)
+                                    Text("Εμφάνιση εφαρμογής", color = foreground, fontWeight = FontWeight.SemiBold)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf("blue" to "Μπλε", "green" to "Πράσινο", "white" to "Λευκό", "black" to "Μαύρο").forEach { (key, label) ->
+                                            FilterChip(selected = theme == key, onClick = {
+                                                theme = key
+                                                context.getSharedPreferences("voltes-native-ui", 0).edit().putString("theme", key).apply()
+                                            }, label = { Text(label, color = foreground, fontSize = 10.sp) })
+                                        }
+                                    }
                                     Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("Διαχείριση Ποδηλασίας") }
                                     Button(enabled = !loading, onClick = {
                                         scope.launch {
@@ -236,7 +253,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 }
                 Row(
                     Modifier.fillMaxWidth().background(Color(0xF7122B50), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                        .border(1.dp, Color(0xFF4B7DBF), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                        .border(1.dp, if (theme == "white") Color(0xFFB9CADB) else Color(0xFF4B7DBF), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                         .padding(horizontal = 6.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
