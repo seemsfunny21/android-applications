@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.sp
 fun GamesFeatureScreen(context: Context, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<String?>(null) }
     when (selected) {
-        "sudoku" -> NativeSudokuScreen(context, onBack = { selected = null })
-        "reversi" -> NativeReversiScreen(context, onBack = { selected = null })
+        "sudoku" -> NativeSudokuScreen(context, onBack = onBack)
+        "reversi" -> NativeReversiScreen(context, onBack = onBack)
         else -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Παιχνίδια", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
