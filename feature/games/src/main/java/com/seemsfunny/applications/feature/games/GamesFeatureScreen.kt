@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,9 +29,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-private val p = Color(0xFF17365F)
-private val a = Color(0xFF80B8FF)
-private val m = Color(0xFFE1EDFF)
+private val p = Color(0xFF0C233B)
+private val sudokuBackground = Brush.radialGradient(listOf(Color(0xFF133C74), Color(0xFF071426)))
+private val a = Color(0xFF2489FF)
+private val m = Color(0xFFAAC9E9)
 private const val PREF = "seemsfunny.sudoku.native"
 private data class Move(val i:Int,val v:Int,val n:Int)
 private data class Game(val puzzle:List<Int>,val solution:List<Int>,val values:List<Int>,val notes:List<Int>,val seconds:Int,val level:String,val history:List<Move>,val paused:Boolean,val done:Boolean)
@@ -130,9 +133,9 @@ fun SudokuFeatureScreen(onBack:()->Unit){
     val g=game
     if(g==null){Column(Modifier.fillMaxSize().padding(20.dp)){Button(onClick=onBack){Text("Επιστροφή")};Text(if(busy)"Δημιουργία Sudoku…" else "Φόρτωση…",color=Color.White)};return}
     val sr=selected/9;val sc=selected%9;val sv=g.values[selected]
-    Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    Column(Modifier.fillMaxSize().background(sudokuBackground).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("SudokuFunny",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp);TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}
-        Card(colors=CardDefaults.cardColors(containerColor=p)){Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceAround){
+        Card(shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=p),border=BorderStroke(1.dp,Color(0xFF274A6D)),elevation=CardDefaults.cardElevation(defaultElevation=10.dp)){Row(Modifier.fillMaxWidth().padding(9.dp),horizontalArrangement=Arrangement.SpaceAround){
             Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Χρόνος",color=m,fontSize=10.sp);Text(clock(g.seconds),color=Color.White,fontWeight=FontWeight.Bold)}
             Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Συμπληρωμένα",color=m,fontSize=10.sp);Text(g.values.count{it!=0}.toString()+"/81",color=Color.White,fontWeight=FontWeight.Bold)}
             Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Επίπεδο",color=m,fontSize=10.sp);Text(levels[g.level]?.first?:"Μέτριο",color=Color.White,fontWeight=FontWeight.Bold)}
