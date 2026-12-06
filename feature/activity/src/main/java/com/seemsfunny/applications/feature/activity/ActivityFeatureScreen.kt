@@ -293,12 +293,7 @@ fun ActivityFeatureScreen(
         modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            "‹  Όλες οι εφαρμογές",
-            color = Color(0xFF75B7FF),
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Button(onClick = onBack) { Text("Επιστροφή") }
+        Button(onClick = onBack) { Text("‹ Εφαρμογές") }
         Text(
             "Δραστηριότητα",
             style = MaterialTheme.typography.headlineMedium,
