@@ -3,6 +3,7 @@ package com.seemsfunny.applications.feature.voltes
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -126,29 +127,28 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
         }
         if (tab == "shop" && game?.optString("status") == "approved") {
             val catalog = game?.optJSONArray("catalog") ?: JSONArray()
-            (0 until catalog.length()).forEach { i ->
-                val item = catalog.optJSONObject(i) ?: JSONObject()
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(item.optString("name"), color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(item.optString("category") + " · " + item.optLong("price") + " 🪙", color = exText)
-                            val owned = game?.optJSONArray("owned") ?: JSONArray()
-                            val has = (0 until owned.length()).any { owned.optString(it) == item.optString("id") }
-                            Button(enabled = !busy && !has && (game?.optLong("coins") ?: 0L) >= item.optLong("price"), onClick = {
-                                scope.launch {
-                                    busy = true
-                                    try {
-                                        val p = JSONObject().put("item", item.optString("id")).put("requestId", UUID.randomUUID().toString()).put("expectedPrice", item.optLong("price"))
-                                        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "buy", p) }
-                                        message = "Η αγορά ολοκληρώθηκε."
-                                    } catch (e: Exception) { message = e.message ?: "Η αγορά απέτυχε." }
-                                    finally { busy = false }
-                                }
-                            }) { Text(if (has) "Αποκτήθηκε" else "Αγορά") }
-                        }
+            val products = (0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }
+            items(products) { product ->
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(product.optString("name"), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(product.optString("category") + " · " + product.optLong("price") + " 🪙", color = exText)
+                        val owned = game?.optJSONArray("owned") ?: JSONArray()
+                        val has = (0 until owned.length()).any { owned.optString(it) == product.optString("id") }
+                        Button(enabled = !busy && !has && (game?.optLong("coins") ?: 0L) >= product.optLong("price"), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val p = JSONObject().put("item", product.optString("id")).put("requestId", UUID.randomUUID().toString()).put("expectedPrice", product.optLong("price"))
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "buy", p) }
+                                    message = "Η αγορά ολοκληρώθηκε."
+                                } catch (e: Exception) { message = e.message ?: "Η αγορά απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text(if (has) "Αποκτήθηκε" else "Αγορά") }
                     }
                 }
+            }
             }
         }
         if (tab == "bike") {
