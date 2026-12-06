@@ -143,7 +143,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            NativeBackButton(onClick = onBack)
             Text("Καιρός · Ιωάννινα", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Πρόγνωση Open-Meteo · Europe/Athens", color = weatherMuted, fontSize = 12.sp)
         }
