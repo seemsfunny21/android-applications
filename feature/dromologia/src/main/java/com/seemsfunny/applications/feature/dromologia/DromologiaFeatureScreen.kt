@@ -4,6 +4,8 @@ import gr.seemsfunny.activitybridge.*
 import androidx.compose.ui.platform.LocalContext
 
 import android.app.DatePickerDialog
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
@@ -11,6 +13,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +30,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -90,6 +96,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     var pushEnabled by remember { mutableStateOf(false) }
     var pushBusy by remember { mutableStateOf(false) }
     var pushMessage by remember { mutableStateOf("") }
+    var driverPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -101,6 +108,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 state = fresh
                 val access = runCatching { withContext(Dispatchers.IO) { NativeAuthRepository.workAccess(context) } }.getOrNull()
                 isAdmin = access?.optBoolean("is_admin") == true
+                driverPhotos = runCatching { withContext(Dispatchers.IO) { NativeWorkRepository.photos(context) } }.getOrDefault(emptyMap())
                 status = "Ενημερώθηκε ${fresh.todayDate}."
                 error = ""
             } catch (e: Exception) { error = e.message ?: "Δεν ήταν δυνατή η φόρτωση δρομολογίων." }
@@ -284,6 +292,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         run = run,
                         drivers = drivers,
                         driverNames = driverNames,
+                        driverPhotos = driverPhotos,
                         busy = busy,
                         isAdmin = isAdmin,
                         onStart = { driver ->
@@ -483,6 +492,7 @@ private fun RouteRunCard(
     run: DromologiaRun?,
     drivers: List<DromologiaDriver>,
     driverNames: Map<String, String>,
+    driverPhotos: Map<String, String>,
     busy: Boolean,
     isAdmin: Boolean,
     onStart: (String) -> Unit,
@@ -514,11 +524,29 @@ private fun RouteRunCard(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    val initials = driver.name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
-                                    Box(
-                                        Modifier.size(32.dp).background(Color(0xFF356292), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) { Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                    val photo = driverPhotos[driver.id]
+                                    val avatar = remember(photo) {
+                                        photo?.substringAfter(",", "")?.takeIf { it.isNotBlank() }?.let { encoded ->
+                                            runCatching {
+                                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                            }.getOrNull()
+                                        }
+                                    }
+                                    if (avatar != null) {
+                                        Image(
+                                            bitmap = avatar,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(32.dp).clip(CircleShape)
+                                        )
+                                    } else {
+                                        val initials = driver.name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                        Box(
+                                            Modifier.size(32.dp).background(Color(0xFF356292), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                    }
                                     Text(driver.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, maxLines = 1)
                                 }
                             }
