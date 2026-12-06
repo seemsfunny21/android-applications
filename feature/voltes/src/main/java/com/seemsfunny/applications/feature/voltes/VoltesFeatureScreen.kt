@@ -351,7 +351,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     "admin" -> {
                         VoltesAdminScreen(context, onBack = { tab = "profile" }, theme = theme, modifier = Modifier.weight(1f))
                     }
-                    "sport", "shop", "bike" -> {
+                    "sport", "shop", "bike", "awards" -> {
                         if (member == null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
