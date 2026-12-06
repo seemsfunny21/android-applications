@@ -333,7 +333,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Υπενθυμίσεις", color = Color.White, fontSize = 21.sp)
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
