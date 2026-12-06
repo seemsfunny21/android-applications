@@ -304,6 +304,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  val context = LocalContext.current
  val configuration = LocalConfiguration.current
  val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenHeightDp <= 500
+ val wideLayout = configuration.screenWidthDp >= 761
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
  var editOrder by rememberSaveable { mutableStateOf(false) }
@@ -344,13 +345,17 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  if(selected==null) {
   val bg = Color(0xFF071426)
   val cardShape = RoundedCornerShape(17.dp)
+  Box(
+   Modifier.fillMaxSize(),
+   contentAlignment = Alignment.Center
+  ) {
   Column(
-   Modifier.fillMaxSize()
+   Modifier.widthIn(max = 680.dp).fillMaxSize()
     .background(Brush.verticalGradient(listOf(Color(0xFF193D68), Color(0xFF0D2542), bg)))
-    .padding(horizontal=14.dp, vertical=22.dp),
+    .padding(horizontal=if (configuration.screenWidthDp <= 360) 10.dp else 14.dp, vertical=if (compactLandscape) 10.dp else 22.dp),
    horizontalAlignment=Alignment.CenterHorizontally
   ) {
-   Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.padding(bottom=22.dp)) {
+   Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.padding(bottom=if (compactLandscape) 12.dp else 22.dp)) {
     Box(
      Modifier.size(58.dp).shadow(12.dp, RoundedCornerShape(17.dp))
       .clip(RoundedCornerShape(17.dp))
@@ -367,8 +372,8 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
       }
      }
     }
-    Spacer(Modifier.height(13.dp))
-    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,fontWeight=FontWeight.Bold)
+    Spacer(Modifier.height(if (compactLandscape) 8.dp else 13.dp))
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=if (wideLayout) 32.sp else 28.sp,fontWeight=FontWeight.Bold)
    }
    Row(
     Modifier.fillMaxWidth().padding(bottom=10.dp),
@@ -400,12 +405,12 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     columns=GridCells.Fixed(if (compactLandscape) 4 else 3),
     modifier=Modifier.fillMaxWidth().weight(1f),
     contentPadding=PaddingValues(bottom=10.dp),
-    horizontalArrangement=Arrangement.spacedBy(10.dp),
-    verticalArrangement=Arrangement.spacedBy(10.dp)
+    horizontalArrangement=Arrangement.spacedBy(if (configuration.screenWidthDp <= 360) 7.dp else 10.dp),
+    verticalArrangement=Arrangement.spacedBy(if (compactLandscape) 7.dp else 10.dp)
    ) {
     items(orderedEntries,key={it.id}) { entry ->
      Column(
-      Modifier.fillMaxWidth().heightIn(min=if (compactLandscape) 100.dp else 112.dp)
+      Modifier.fillMaxWidth().heightIn(min=if (compactLandscape) 100.dp else if (wideLayout) 150.dp else 112.dp)
        .shadow(7.dp,cardShape)
        .clip(cardShape)
        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
@@ -413,19 +418,20 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
        .clickable { handleEntryTap(entry) }
        .padding(horizontal=3.dp,vertical=13.dp),
       horizontalAlignment=Alignment.CenterHorizontally,
-      verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
+      verticalArrangement=Arrangement.spacedBy(if (compactLandscape) 7.dp else 11.dp,Alignment.CenterVertically)
      ) {
       Box(
-       Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+       Modifier.size(if (wideLayout && !compactLandscape) 58.dp else 48.dp).clip(RoundedCornerShape(14.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
         .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
        contentAlignment=Alignment.Center
       ) { AppGlyph(entry.id) }
-      Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+      Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=if (wideLayout) 15.sp else if (configuration.screenWidthDp <= 360) 11.sp else 13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
      }
     }
    }
-   Text("© 2026  seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,modifier=Modifier.padding(top=10.dp))
+   Text("© 2026  seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,modifier=Modifier.padding(top=if (compactLandscape) 5.dp else 10.dp))
+  }
   }
  } else if(selected=="activity") {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
