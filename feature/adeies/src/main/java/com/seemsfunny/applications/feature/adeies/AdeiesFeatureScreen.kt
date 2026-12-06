@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,7 +86,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Σήμερα σε άδεια", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     if (onLeave.isEmpty()) Text("Κανείς σε άδεια σήμερα.", color = leaveMuted)
@@ -104,7 +102,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Νέα άδεια", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     activeStaff.forEach { person ->
@@ -130,7 +128,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
         item { Text("Ιστορικό αδειών", color = Color.White, style = MaterialTheme.typography.titleLarge) }
         if (data.leaves.isEmpty()) item { Text("Δεν έχουν καταχωριστεί άδειες.", color = leaveMuted) }
         items(data.leaves.sortedByDescending { it.startDate }, key = { it.id }) { leave ->
-            Card(colors = CardDefaults.cardColors(containerColor = leavePanel)) {
+            NativeCard() {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(staffById[leave.staffId]?.name ?: "Παλαιά εγγραφή", color = Color.White)
