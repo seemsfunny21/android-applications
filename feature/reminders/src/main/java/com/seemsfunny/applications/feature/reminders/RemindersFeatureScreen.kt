@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -273,8 +274,22 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             title = { Text(if (editingId == null) "Νέα υπενθύμιση" else "Επεξεργασία υπενθύμισης") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it.take(110) }, label = { Text("Τι να θυμηθώ;") }, singleLine = true)
-                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Σημειώσεις") })
+                    OutlinedTextField(value = title, onValueChange = { title = it.take(110) }, label = { Text("Τι να θυμηθώ;") }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
+                    focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
+                    focusedBorderColor = Color(0xFF91D9FF), unfocusedBorderColor = Color(0x5973A7E8),
+                    focusedLabelColor = Color(0xFF91D9FF), unfocusedLabelColor = Color(0xFF91D9FF),
+                    cursorColor = Color(0xFF91D9FF)
+                ))
+                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Σημειώσεις") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
+                    focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
+                    focusedBorderColor = Color(0xFF91D9FF), unfocusedBorderColor = Color(0x5973A7E8),
+                    focusedLabelColor = Color(0xFF91D9FF), unfocusedLabelColor = Color(0xFF91D9FF),
+                    cursorColor = Color(0xFF91D9FF)
+                ))
                     val dateText = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("el-GR")).format(Date(selectedAt))
                     val timeText = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(selectedAt))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
