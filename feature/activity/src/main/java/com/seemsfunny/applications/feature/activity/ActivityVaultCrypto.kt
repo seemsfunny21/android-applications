@@ -58,7 +58,7 @@ internal object ActivityVaultCrypto {
         } finally { spec.clearPassword() }
     }
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+    private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun String.hexToBytes(expectedSize: Int? = null): ByteArray {
         require(length % 2 == 0 && matches(Regex("^[a-fA-F0-9]*$"))) { "Μη έγκυρο κρυπτογραφημένο αρχείο." }
