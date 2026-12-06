@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -105,7 +106,6 @@ private fun GamesHeroArt() {
             .border(1.dp, Color(0x4D7BC9FF), RoundedCornerShape(23.dp))
     ) {
         val w = maxWidth
-        val h = maxHeight
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val sx = size.width / 900f
             val sy = size.height / 300f
@@ -115,7 +115,6 @@ private fun GamesHeroArt() {
             drawCircle(Color(0x2644B8F7), radius=185*sy, center=androidx.compose.ui.geometry.Offset(719*sx,142*sy))
             drawCircle(Color(0x425DBDFF), radius=129*sy, center=androidx.compose.ui.geometry.Offset(722*sx,138*sy), style=Stroke(2*sy))
             drawCircle(Color(0x457DD5FF), radius=100*sy, center=androidx.compose.ui.geometry.Offset(722*sx,138*sy), style=Stroke(2*sy))
-            val cardShape = RoundedCornerShape(12.dp)
             drawRoundRect(Color(0xFF081F3A), topLeft=androidx.compose.ui.geometry.Offset(570*sx,64*sy), size=androidx.compose.ui.geometry.Size(126*sx,155*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(16*sy,16*sy))
             drawRoundRect(Color(0xFF31679D), topLeft=androidx.compose.ui.geometry.Offset(586*sx,81*sy), size=androidx.compose.ui.geometry.Size(94*sx,121*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(9*sy,9*sy))
             drawRoundRect(Color(0xFFE5F4FF), topLeft=androidx.compose.ui.geometry.Offset(666*sx,47*sy), size=androidx.compose.ui.geometry.Size(108*sx,144*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(16*sy,16*sy))
