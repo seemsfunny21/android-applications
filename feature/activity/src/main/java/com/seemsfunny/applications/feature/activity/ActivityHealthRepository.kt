@@ -132,11 +132,28 @@ object HealthReader {
             }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in granted) {
-            read<SleepSessionRecord>(client, filter) {
+            read<SleepSessionRecord>(client, filter) { session ->
                 add(
-                    it, "sleep", it.startTime, it.endTime,
-                    Duration.between(it.startTime, it.endTime).toMillis() / 60000.0
+                    session, "sleep", session.startTime, session.endTime,
+                    Duration.between(session.startTime, session.endTime).toMillis() / 60000.0
                 )
+                session.stages.forEachIndexed { index, stage ->
+                    val stageName = when (stage.stage) {
+                        SleepSessionRecord.STAGE_TYPE_AWAKE -> "awake"
+                        SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED -> "awake_in_bed"
+                        SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> "out_of_bed"
+                        SleepSessionRecord.STAGE_TYPE_SLEEPING -> "sleeping"
+                        SleepSessionRecord.STAGE_TYPE_LIGHT -> "light"
+                        SleepSessionRecord.STAGE_TYPE_DEEP -> "deep"
+                        SleepSessionRecord.STAGE_TYPE_REM -> "rem"
+                        else -> "unknown"
+                    }
+                    add(
+                        session, "sleep_stage_$stageName", stage.startTime, stage.endTime,
+                        Duration.between(stage.startTime, stage.endTime).toMillis() / 60000.0,
+                        ":stage:$index"
+                    )
+                }
             }
         }
         if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
