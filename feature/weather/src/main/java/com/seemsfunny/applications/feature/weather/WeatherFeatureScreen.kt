@@ -141,9 +141,9 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             TextButton(onClick = { refresh() }, enabled = !loading) { Text(if (loading) "…" else "↻") }
         }
         Text("Καιρός", color = Color(0xFFF2F8FF), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text(place.label, color = Color(0xFFB5CDE6), fontSize = 12.sp)
+        Text(place.label, color = Color(0xFFA7C3DD), fontSize = 12.sp)
         if (loading && forecast == null) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243C))) {
                 Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
                     CircularProgressIndicator()
                 }
@@ -197,10 +197,10 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
                 data.hourly.drop(hourStart).take(12).forEachIndexed { index, hour ->
                     Card(
                         modifier = Modifier.width(78.dp),
-                        colors = CardDefaults.cardColors(containerColor = if (index == 0) Color(0xFF1D4B77) else Color(0xFF102743))
+                        colors = CardDefaults.cardColors(containerColor = if (index == 0) Color(0xFF1D4B77) else Color(0xFF10243C))
                     ) {
                         Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (index == 0) "Τώρα" else hour.time.clockText(), color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text(if (index == 0) "Τώρα" else hour.time.clockText(), color = Color(0xFFA7C3DD), fontSize = 10.sp)
                             Text(weatherCondition(hour.code).second, fontSize = 19.sp)
                             Text("${hour.temperature.toInt()}°", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text("☔ ${hour.rainProbability}%", color = Color(0xFFB5DFFF), fontSize = 10.sp)
@@ -210,7 +210,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             }
 
             SectionTitle("Επόμενες 7 ημέρες")
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243C))) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     data.daily.take(7).forEachIndexed { index, day ->
                         Row(
@@ -222,7 +222,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
                             Text(weatherCondition(day.code).second, fontSize = 17.sp)
                             Text("${day.maximum.toInt()}° / ${day.minimum.toInt()}°", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                             Text("☔${day.rainProbability}%", color = Color(0xFFB5DFFF), fontSize = 10.sp, modifier = Modifier.weight(.7f), textAlign = TextAlign.End)
-                            Text("${day.wind.toInt()} km/h", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                            Text("${day.wind.toInt()} km/h", color = Color(0xFFA7C3DD), fontSize = 9.sp)
                         }
                     }
                 }
@@ -232,12 +232,12 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             Text(
                 if (currentScore == null) "Τρέχουσα ώρα: εκτός φωτός ημέρας"
                 else "Τρέχουσα ώρα: ${cyclingLabel(currentScore)} · ${currentScore}/100",
-                color = Color(0xFF8FC8FF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                color = Color(0xFF6CB9FF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
             )
             val windows = KairosRepository.cyclingWindows(data)
             if (windows.isEmpty()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
-                    Text("Δεν υπάρχουν αρκετά διαθέσιμα δεδομένα ημέρας για προτεινόμενες ώρες.", modifier = Modifier.padding(12.dp), color = Color(0xFFB5CDE6), fontSize = 12.sp)
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243C))) {
+                    Text("Δεν υπάρχουν αρκετά διαθέσιμα δεδομένα ημέρας για προτεινόμενες ώρες.", modifier = Modifier.padding(12.dp), color = Color(0xFFA7C3DD), fontSize = 12.sp)
                 }
             } else {
                 windows.forEach { window ->
@@ -248,12 +248,12 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(dayName(window.date), color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                Text(dayName(window.date), color = Color(0xFFA7C3DD), fontSize = 10.sp)
                                 Text("${window.start.clockText()} – ${window.end.clockText()}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(cyclingLabel(window.score), color = Color(0xFF8FD9B6), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                Text("${window.score}/100", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                Text("${window.score}/100", color = Color(0xFFA7C3DD), fontSize = 10.sp)
                             }
                         }
                     }
@@ -261,7 +261,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             }
             Text(
                 "Πηγή: Open-Meteo · Οι ώρες ποδηλασίας είναι ενδεικτική αξιολόγηση πρόγνωσης.",
-                color = Color(0xFF91AAC4),
+                color = Color(0xFFA7C3DD),
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
@@ -374,13 +374,13 @@ private suspend fun currentKairosLocation(context: Context): Location? {
 private fun WeatherMetric(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color(0xFFB5CDE6), fontSize = 10.sp)
+        Text(label, color = Color(0xFFA7C3DD), fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun SectionTitle(value: String) {
-    Text(value, color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Text(value, color = Color(0xFFF3F9FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
 }
 
 private fun weatherCondition(code: Int): Pair<String, String> = when {
