@@ -397,8 +397,8 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     }) { Text("Έως ${toDate}") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box {
-                        TextButton(onClick = { historyRouteMenuOpen = true }) { Text("Δρομολόγιο: " + (snapshot?.routes?.firstOrNull { it.code == historyRouteFilter }?.name ?: "Όλα")) }
+                    Box(Modifier.weight(1f)) {
+                        TextButton(onClick = { historyRouteMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Δρομολόγιο: " + (snapshot?.routes?.firstOrNull { it.code == historyRouteFilter }?.name ?: "Όλα"), maxLines = 1) }
                         DropdownMenu(expanded = historyRouteMenuOpen, onDismissRequest = { historyRouteMenuOpen = false }) {
                             DropdownMenuItem(text = { Text("Όλα") }, onClick = { historyRouteFilter = ""; historyRouteMenuOpen = false })
                             snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
@@ -406,8 +406,8 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                             }
                         }
                     }
-                    Box {
-                        TextButton(onClick = { historyDriverMenuOpen = true }) { Text("Οδηγός: " + (driverNames[historyDriverFilter] ?: "Όλοι")) }
+                    Box(Modifier.weight(1f)) {
+                        TextButton(onClick = { historyDriverMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Οδηγός: " + (driverNames[historyDriverFilter] ?: "Όλοι"), maxLines = 1) }
                         DropdownMenu(expanded = historyDriverMenuOpen, onDismissRequest = { historyDriverMenuOpen = false }) {
                             DropdownMenuItem(text = { Text("Όλοι") }, onClick = { historyDriverFilter = ""; historyDriverMenuOpen = false })
                             allDrivers.sortedBy { it.name }.forEach { driver ->
@@ -435,14 +435,15 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         val csv = "\uFEFF" + buildString {
                             appendLine("Ημερομηνία;Δρομολόγιο;Οδηγός;Αναχώρηση;Άφιξη;Διάρκεια")
                             filteredHistory.forEach { row ->
-                            appendLine(listOf(row.serviceDate, row.routeCode, driverNames[row.driverId] ?: row.driverId, row.departureAt, row.arrivalAt.orEmpty())
-                                    .joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" })
+                            val duration = row.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(row.departureAt), Instant.parse(end)).seconds.toDouble() }.getOrNull() }?.let { formatDuration(it) }.orEmpty()
+                            appendLine(listOf(row.serviceDate, row.routeCode, driverNames[row.driverId] ?: row.driverId, row.departureAt, row.arrivalAt.orEmpty(), duration)
+                                .joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" })
                             }
                         }
                         scope.launch { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } } }
                     }
                 }
-                TextButton(onClick = { exportLauncher.launch("dromologia-history.csv") }, enabled = history.isNotEmpty()) { Text("Εξαγωγή CSV") }
+                TextButton(onClick = { exportLauncher.launch("dromologia-history.csv") }, enabled = filteredHistory.isNotEmpty()) { Text("Εξαγωγή CSV") }
             }
             "stats" -> {
                 val month = runCatching { YearMonth.parse(statsMonth) }.getOrDefault(YearMonth.now())
