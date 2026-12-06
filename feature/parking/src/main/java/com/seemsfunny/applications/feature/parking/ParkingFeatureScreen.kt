@@ -161,7 +161,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxSize().background(Color(0xFF071426)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Πάρκινγκ", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = {
                 darkMap = !darkMap
