@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.activity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +81,7 @@ fun ActivityFeatureScreen(
     var steps by remember { mutableLongStateOf(0L) }
     var localRecords by remember { mutableStateOf(JSONArray()) }
     var selectedSource by remember { mutableStateOf("") }
+    var confirmClear by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
@@ -108,6 +112,79 @@ fun ActivityFeatureScreen(
             .filter { it.optString("type") == type && it.optString("start").startsWith(today) && (selectedSource.isBlank() || it.optString("source") == selectedSource) }
             .sumOf { it.optDouble("value", 0.0) }
         return String.format(java.util.Locale("el", "GR"), "%.1f", total)
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            loading = true
+            message = "Εισαγωγή και έλεγχος αρχείου JSON…"
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                    require(bytes.size <= 20 * 1024 * 1024) { "Το αρχείο υπερβαίνει τα 20 MB." }
+                    val root = JSONObject(String(bytes, Charsets.UTF_8))
+                    require(root.optInt("version") == 1) { "Μη υποστηριζόμενη έκδοση αρχείου." }
+                    val incoming = root.optJSONArray("records") ?: throw IllegalArgumentException("Δεν βρέθηκε ιστορικό μετρήσεων.")
+                    for (i in 0 until incoming.length()) {
+                        val row = incoming.optJSONObject(i) ?: throw IllegalArgumentException("Μη έγκυρη εγγραφή ιστορικού.")
+                        require(row.optString("source").isNotBlank() && row.optString("type").isNotBlank() && row.optString("id").isNotBlank())
+                        require(row.has("start") && row.has("end") && row.has("value"))
+                    }
+                    val merged = PrivateStore.merge(context, incoming, PrivateStore.generation(context))
+                    merged.getJSONArray("records").length()
+                }
+                refreshLocalRecords()
+                message = "Η εισαγωγή ολοκληρώθηκε. Σύνολο εγγραφών: " + imported + "."
+            } catch (error: Exception) {
+                message = error.message ?: "Η εισαγωγή απέτυχε."
+            } finally { loading = false }
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            loading = true
+            try {
+                withContext(Dispatchers.IO) {
+                    val content = PrivateStore.snapshot(context).toString()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                }
+                message = "Το αντίγραφο JSON αποθηκεύτηκε."
+            } catch (error: Exception) { message = error.message ?: "Η εξαγωγή απέτυχε." }
+            finally { loading = false }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            loading = true
+            try {
+                withContext(Dispatchers.IO) {
+                    val rows = PrivateStore.snapshot(context).optJSONArray("records") ?: JSONArray()
+                    fun cell(value: String) = "\"" + value.replace("\"", "\"\"") + "\""
+                    val csv = buildString {
+                        appendLine("source,type,start,end,value,id")
+                        for (i in 0 until rows.length()) {
+                            val row = rows.optJSONObject(i) ?: continue
+                            append(listOf("source", "type", "start", "end", "value", "id").joinToString(",") { key -> cell(row.optString(key)) })
+                            append('\n')
+                        }
+                    }
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                }
+                message = "Το αρχείο CSV αποθηκεύτηκε."
+            } catch (error: Exception) { message = error.message ?: "Η εξαγωγή απέτυχε." }
+            finally { loading = false }
+        }
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
@@ -498,6 +575,50 @@ fun ActivityFeatureScreen(
                 }
                 Text("Οι τιμές εμφανίζονται μόνο όταν η πηγή τις παρέχει μέσω Health Connect ή εισαγωγής αρχείου.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
             }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = activityPanel)
+        ) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ΕΙΣΑΓΩΓΗ ΚΑΙ ΑΝΤΙΓΡΑΦΑ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !loading, onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/json")) }) { Text("Εισαγωγή JSON") }
+                    Button(enabled = !loading, onClick = { exportJsonLauncher.launch("activity-backup.json") }) { Text("Εξαγωγή JSON") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !loading, onClick = { exportCsvLauncher.launch("activity-history.csv") }) { Text("Εξαγωγή CSV") }
+                    Button(enabled = !loading && localRecords.length() > 0, onClick = { confirmClear = true }) { Text("Διαγραφή ιστορικού") }
+                }
+                Text("Η εισαγωγή συγχωνεύει τις εγγραφές χωρίς να αντικαθιστά το υπάρχον ιστορικό. Τα αρχεία εξαγωγής περιέχουν προσωπικές μετρήσεις.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Διαγραφή τοπικού ιστορικού;") },
+                text = { Text("Θα διαγραφούν όλες οι κρυπτογραφημένες μετρήσεις αυτής της συσκευής και θα σταματήσει ο νυχτερινός συγχρονισμός.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    ActivityBackgroundSync.cancel(context)
+                                    PrivateStore.clear(context)
+                                }
+                                localRecords = JSONArray()
+                                historyRecords = 0L
+                                steps = 0L
+                                backgroundEnabled = false
+                                message = "Το τοπικό ιστορικό διαγράφηκε."
+                            } catch (error: Exception) { message = error.message ?: "Η διαγραφή απέτυχε." }
+                            finally { loading = false; confirmClear = false }
+                        }
+                    }) { Text("Διαγραφή") }
+                },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Άκυρο") } }
+            )
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
