@@ -33,7 +33,7 @@ fun ApplicationsBackButton(onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .sizeIn(minWidth = 124.dp, minHeight = 52.dp)
             .clickable(onClick = onClick, role = Role.Button),
         contentAlignment = Alignment.Center
     ) {
