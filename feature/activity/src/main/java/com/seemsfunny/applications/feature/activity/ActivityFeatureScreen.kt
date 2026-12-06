@@ -2,6 +2,10 @@ package com.seemsfunny.applications.feature.activity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
@@ -290,9 +295,15 @@ fun ActivityFeatureScreen(
         }
     }
 
+    Box(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.radialGradient(listOf(Color(0xFF193D68), Color(0xFF0B1628)), radius = 1050f)
+        ),
+        contentAlignment = androidx.compose.ui.Alignment.TopCenter
+    ) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0B1628)).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
         Text(
@@ -402,5 +413,6 @@ fun ActivityFeatureScreen(
             color = Color(0xFF9FB4CC),
             style = MaterialTheme.typography.bodySmall
         )
+    }
     }
 }
