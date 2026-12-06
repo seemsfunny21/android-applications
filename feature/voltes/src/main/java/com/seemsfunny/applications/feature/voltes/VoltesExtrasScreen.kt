@@ -2,6 +2,8 @@ package com.seemsfunny.applications.feature.voltes
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -39,6 +41,8 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var planAmount by remember { mutableStateOf("20") }
     var planDuration by remember { mutableStateOf("90") }
     var chatDraft by remember { mutableStateOf("") }
+    var giftRecipientId by remember { mutableStateOf("") }
+    var giftVisible by remember { mutableStateOf(true) }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
     var bikeName by remember { mutableStateOf("") }
     var odometerValue by remember { mutableStateOf("") }
@@ -291,6 +295,27 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             }
         }
         if (tab == "shop" && game?.optString("status") == "approved") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Επιλογή παραλήπτη δώρου", color = Color.White, fontWeight = FontWeight.Bold)
+                        val members = game?.optJSONArray("members") ?: JSONArray()
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (0 until members.length()).forEach { index ->
+                                val person = members.optJSONObject(index) ?: JSONObject()
+                                val id = person.optString("id")
+                                if (id.isNotBlank() && person.optString("name") != memberName) {
+                                    FilterChip(selected = giftRecipientId == id, onClick = { giftRecipientId = if (giftRecipientId == id) "" else id }, label = { Text(person.optString("name")) })
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = giftVisible, onCheckedChange = { giftVisible = it })
+                            Text("Να εμφανίζεται δημόσια το δώρο", color = exText)
+                        }
+                    }
+                }
+            }
             val catalog = game?.optJSONArray("catalog") ?: JSONArray()
             val products = (0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }
             items(products) { product ->
@@ -314,6 +339,19 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         val category = product.optString("source_category")
                         val appearance = game?.optJSONObject("appearance") ?: JSONObject()
                         val canEquip = category in setOf("color", "frame", "background", "effect", "title", "trophy")
+                        if (giftRecipientId.isNotBlank()) {
+                            Button(enabled = !busy && (game?.optLong("coins") ?: 0L) >= product.optLong("price"), onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val p = JSONObject().put("item", product.optString("id")).put("target", giftRecipientId).put("visible", giftVisible).put("expectedPrice", product.optLong("price")).put("requestId", UUID.randomUUID().toString())
+                                        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "gift", p) }
+                                        message = "Το δώρο στάλθηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η αποστολή δώρου απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Αποστολή δώρου") }
+                        }
                         if (has && canEquip) {
                             Button(enabled = !busy, onClick = {
                                 scope.launch {
@@ -335,6 +373,21 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                     finally { busy = false }
                                 }
                             }) { Text("Αφαίρεση") }
+                        }
+                    }
+                }
+            }
+        }
+        if (tab == "shop" && game?.optString("status") == "approved") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Δώρα που έλαβες", color = Color.White, fontWeight = FontWeight.Bold)
+                        val gifts = game?.optJSONArray("gifts") ?: JSONArray()
+                        if (gifts.length() == 0) Text("Δεν έχεις λάβει ακόμη δώρα.", color = exText)
+                        (0 until gifts.length()).forEach { index ->
+                            val gift = gifts.optJSONObject(index) ?: JSONObject()
+                            Text(gift.optString("sender") + " · " + gift.optString("item") + if (gift.optBoolean("visible")) " · δημόσιο" else " · ιδιωτικό", color = exText)
                         }
                     }
                 }
@@ -386,7 +439,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                             OutlinedTextField(value = tiresValue, onValueChange = { tiresValue = it }, label = { Text("Ελαστικά") }, singleLine = true)
                             OutlinedTextField(value = frontPressure, onValueChange = { frontPressure = it }, label = { Text("Πίεση εμπρός (bar)") }, singleLine = true)
                             OutlinedTextField(value = rearPressure, onValueChange = { rearPressure = it }, label = { Text("Πίεση πίσω (bar)") }, singleLine = true)
-                            Button(enabled = !busy && (frontPressure.isBlank() || frontPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 } == true) && (rearPressure.isBlank() || rearPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true), onClick = {
+                            Button(enabled = !busy && (frontPressure.isBlank() || frontPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 } == true) && (rearPressure.isBlank() || rearPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 } == true), onClick = {
                                 scope.launch {
                                     busy = true
                                     try {
