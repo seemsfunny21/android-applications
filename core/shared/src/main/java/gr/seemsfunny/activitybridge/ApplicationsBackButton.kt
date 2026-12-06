@@ -1,0 +1,36 @@
+package gr.seemsfunny.activitybridge
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+
+/**
+ * Native equivalent of the browser shell's persistent "Εφαρμογές" control.
+ * Keep the same compact dimensions, contrast, border and corner radius.
+ */
+@Composable
+fun ApplicationsBackButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 36.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Color(0xFF4576A1)),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color(0xFF153652),
+            contentColor = Color(0xFFE9F5FF)
+        ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text("Εφαρμογές", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
