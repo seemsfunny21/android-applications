@@ -38,6 +38,8 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var rideTitle by remember { mutableStateOf("Ποδηλατική βόλτα") }
     var ridePlace by remember { mutableStateOf("") }
     var rideKm by remember { mutableStateOf("") }
+    var rideRouteType by remember { mutableStateOf("flat") }
+    var rideTemplateId by remember { mutableStateOf("") }
     var routeName by remember { mutableStateOf("") }
     var routePoints by remember { mutableStateOf("") }
     var routeType by remember { mutableStateOf("flat") }
@@ -378,13 +380,29 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                     OutlinedTextField(value = rideTime, onValueChange = { rideTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
                     OutlinedTextField(value = ridePlace, onValueChange = { ridePlace = it }, label = { Text("Σημείο συνάντησης") }, singleLine = true)
                     OutlinedTextField(value = rideKm, onValueChange = { rideKm = it }, label = { Text("Εκτιμώμενα χιλιόμετρα") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("flat", "mixed", "mountain").forEach { type ->
+                            FilterChip(selected = rideRouteType == type, onClick = { rideRouteType = type }, label = { Text(type) })
+                        }
+                    }
+                    val routeTemplates = rideState?.optJSONArray("templates") ?: JSONArray()
+                    if (routeTemplates.length() > 0) {
+                        Text("Πρότυπη διαδρομή", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            TextButton(onClick = { rideTemplateId = "" }) { Text("Χωρίς πρότυπο") }
+                            (0 until routeTemplates.length()).forEach { index ->
+                                val route = routeTemplates.optJSONObject(index) ?: JSONObject()
+                                FilterChip(selected = rideTemplateId == route.optString("id"), onClick = { rideTemplateId = route.optString("id"); rideRouteType = route.optString("route_type") }, label = { Text(route.optString("name")) })
+                            }
+                        }
+                    }
                     Button(enabled = !busy && rideTitle.trim().length >= 2 && ridePlace.trim().length >= 2 && runCatching { LocalDate.parse(rideDate) }.isSuccess && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(rideTime) && (rideKm.isBlank() || rideKm.toDoubleOrNull()?.let { it in 0.1..1000.0 } == true), onClick = {
                         scope.launch {
                             busy = true
                             try {
-                                val p = JSONObject().put("title", rideTitle.trim()).put("date", rideDate).put("time", rideTime).put("place", ridePlace.trim()).put("estimate", rideKm.toDoubleOrNull() ?: JSONObject.NULL).put("routeType", "flat")
+                                val p = JSONObject().put("title", rideTitle.trim()).put("date", rideDate).put("time", rideTime).put("place", ridePlace.trim()).put("estimate", rideKm.toDoubleOrNull() ?: JSONObject.NULL).put("routeType", rideRouteType).put("routeTemplateId", if (rideTemplateId.isBlank()) JSONObject.NULL else rideTemplateId)
                                 val action = if (editingRideId.isBlank()) "create" else "editPlannedRide"
-                                if (editingRideId.isNotBlank()) p.put("id", editingRideId).put("keepRoute", true)
+                                if (editingRideId.isNotBlank()) p.put("id", editingRideId).put("keepRoute", rideTemplateId.isBlank())
                                 withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, action, p) }
                                 refresh(); editingRideId = ""; message = if (action == "create") "Η βόλτα δημιουργήθηκε." else "Η βόλτα ενημερώθηκε."
                             } catch (e: Exception) { message = e.message ?: "Η δημιουργία απέτυχε." }
@@ -403,6 +421,8 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                 rideTime = ride.optString("time")
                                 ridePlace = ride.optString("place")
                                 rideKm = ride.optString("estimate")
+                                rideRouteType = ride.optString("route_type", "flat")
+                                rideTemplateId = ride.optString("route_template_id")
                                 message = "Επεξεργασία προγραμματισμένης βόλτας."
                             }) { Text("Επεξεργασία βόλτας") }
                         }
