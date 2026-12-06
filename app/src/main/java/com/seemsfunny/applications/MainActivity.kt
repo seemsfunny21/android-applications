@@ -29,6 +29,7 @@ import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
 import com.seemsfunny.applications.feature.dromologia.DromologiaFeatureScreen
 import com.seemsfunny.applications.feature.apothiki.ApothikiFeatureScreen
 import com.seemsfunny.applications.feature.predictions.PredictionsFeatureScreen
+import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import gr.seemsfunny.activitybridge.NativeAuthRepository
 import androidx.compose.ui.platform.LocalContext
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
@@ -219,6 +220,8 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   ApothikiFeatureScreen(onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
  } else if(selected=="predictions") {
   PredictionsFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+ } else if(selected=="admin") {
+  AdminFeatureScreen(context=context,onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
