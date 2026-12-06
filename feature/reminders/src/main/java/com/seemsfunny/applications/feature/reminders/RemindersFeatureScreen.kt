@@ -66,7 +66,10 @@ private data class NativeReminderItem(
     val title: String,
     val notes: String,
     val atMillis: Long,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val repeat: String = "once",
+    val category: String = "general",
+    val lastFiredAt: Long? = null
 )
 
 private object ReminderStore {
@@ -77,7 +80,12 @@ private object ReminderStore {
             val o = json.optJSONObject(i) ?: return@mapNotNull null
             val at = o.optLong("at", 0L)
             if (o.optString("id").isBlank() || o.optString("title").isBlank() || at <= 0L) null
-            else NativeReminderItem(o.getString("id"), o.getString("title"), o.optString("notes"), at, o.optBoolean("enabled", true))
+            else NativeReminderItem(
+                o.getString("id"), o.getString("title"), o.optString("notes"), at,
+                o.optBoolean("enabled", true), o.optString("repeat", "once"),
+                o.optString("category", "general"),
+                if (o.has("lastFiredAt") && !o.isNull("lastFiredAt")) o.optLong("lastFiredAt") else null
+            )
         }.sortedBy { it.atMillis }
     }
 
@@ -85,7 +93,9 @@ private object ReminderStore {
         val array = JSONArray()
         items.forEach { item ->
             array.put(JSONObject().put("id", item.id).put("title", item.title)
-                .put("notes", item.notes).put("at", item.atMillis).put("enabled", item.enabled))
+                .put("notes", item.notes).put("at", item.atMillis).put("enabled", item.enabled)
+                .put("repeat", item.repeat).put("category", item.category)
+                .put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL))
         }
         check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ITEMS, array.toString()).commit())
     }
@@ -94,12 +104,13 @@ private object ReminderStore {
 private object ReminderAlarms {
     fun schedule(context: Context, item: NativeReminderItem) {
         cancel(context, item.id)
-        if (!item.enabled || item.atMillis <= System.currentTimeMillis()) return
+        if (!item.enabled) return
+        val nextAt = nextOccurrence(item, System.currentTimeMillis()) ?: return
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = pendingIntent(context, item)
         runCatching {
-            if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.atMillis, pending)
-            else alarm.set(AlarmManager.RTC_WAKEUP, item.atMillis, pending)
+            if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
+            else alarm.set(AlarmManager.RTC_WAKEUP, nextAt, pending)
         }
     }
 
@@ -140,10 +151,38 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 .build()
             NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
         }
-        ReminderStore.write(context, ReminderStore.read(context).map {
-            if (it.id == id) it.copy(enabled = false) else it
-        })
+        val updated = ReminderStore.read(context).map {
+            if (it.id != id) it
+            else if (it.repeat == "once") it.copy(enabled = false)
+            else it.copy(lastFiredAt = System.currentTimeMillis())
+        }
+        ReminderStore.write(context, updated)
+        updated.firstOrNull { it.id == id && it.enabled }?.let { ReminderAlarms.schedule(context, it) }
     }
+}
+
+private fun nextOccurrence(item: NativeReminderItem, nowMillis: Long): Long? {
+    if (!item.enabled) return null
+    val zone = ZoneId.systemDefault()
+    val start = java.time.Instant.ofEpochMilli(item.atMillis).atZone(zone)
+    val now = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone)
+    var day = maxOf(start.toLocalDate(), now.toLocalDate())
+    repeat(370) {
+        val matches = when (item.repeat) {
+            "daily" -> day >= start.toLocalDate()
+            "weekdays" -> day >= start.toLocalDate() && day.dayOfWeek.value in 1..5
+            "weekly" -> day >= start.toLocalDate() && day.dayOfWeek == start.dayOfWeek
+            "monthly" -> day >= start.toLocalDate() && day.dayOfMonth == minOf(start.dayOfMonth, day.lengthOfMonth())
+            else -> day == start.toLocalDate()
+        }
+        if (matches) {
+            val candidate = java.time.LocalDateTime.of(day, start.toLocalTime())
+                .atZone(zone).toInstant().toEpochMilli()
+            if (candidate > nowMillis && candidate > (item.lastFiredAt ?: Long.MIN_VALUE)) return candidate
+        }
+        day = day.plusDays(1)
+    }
+    return null
 }
 
 @Composable
@@ -158,17 +197,20 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     var time by remember { mutableStateOf(LocalTime.of(9, 0)) }
     var error by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
+    var repeat by remember { mutableStateOf("once") }
+    var category by remember { mutableStateOf("general") }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun refresh() { reminders = ReminderStore.read(context) }
     fun openNew() {
         editingId = null; title = ""; notes = ""; date = LocalDate.now().plusDays(1)
-        time = LocalTime.of(9, 0); error = ""; showEditor = true
+        time = LocalTime.of(9, 0); repeat = "once"; category = "general"; error = ""; showEditor = true
     }
     fun openEdit(item: NativeReminderItem) {
         editingId = item.id; title = item.title; notes = item.notes
         val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
         date = local.toLocalDate(); time = local.toLocalTime()
+        repeat = item.repeat; category = item.category
         error = ""; showEditor = true
     }
     fun save() {
@@ -177,7 +219,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         val instant = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (instant <= System.currentTimeMillis()) { error = "Επίλεξε μελλοντική ημερομηνία και ώρα."; return }
         val id = editingId ?: UUID.randomUUID().toString()
-        val item = NativeReminderItem(id, clean, notes.trim(), instant, true)
+        val item = NativeReminderItem(id, clean, notes.trim(), instant, true, repeat, category, null)
         val updated = reminders.filterNot { it.id == id } + item
         ReminderStore.write(context, updated)
         ReminderAlarms.schedule(context, item)
@@ -257,6 +299,21 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                         TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) },
                             time.hour, time.minute, true).show()
                     }) { Text("Ώρα: $time") }
+                    Text("Επανάληψη")
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = false, onDismissRequest = {}
+                    ) { }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία").forEach { (key, label) ->
+                            TextButton(onClick = { repeat = key }) { Text(if (repeat == key) "✓ $label" else label) }
+                        }
+                    }
+                    Text("Κατηγορία")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά").forEach { (key, label) ->
+                            TextButton(onClick = { category = key }) { Text(if (category == key) "✓ $label" else label) }
+                        }
+                    }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFF9EAA), fontSize = 12.sp)
                 }
             },
