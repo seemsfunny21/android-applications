@@ -65,6 +65,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import org.xmlpull.v1.XmlPullParser
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import org.json.JSONArray
 import org.json.JSONObject
@@ -94,6 +95,12 @@ fun ActivityFeatureScreen(
     var localRecords by remember { mutableStateOf(JSONArray()) }
     var selectedSource by remember { mutableStateOf("") }
     var historyDays by remember { mutableIntStateOf(7) }
+    var historyFrom by remember { mutableStateOf(LocalDate.now().minusDays(6).toString()) }
+    var historyTo by remember { mutableStateOf(LocalDate.now().toString()) }
+    var selectedHeartRateSource by remember { mutableStateOf("") }
+    var rideStartLocal by remember { mutableStateOf("") }
+    var rideEndLocal by remember { mutableStateOf("") }
+    var rideCompareResult by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }
     var backupConfirm by remember { mutableStateOf("") }
@@ -111,6 +118,10 @@ fun ActivityFeatureScreen(
             .filter { it.isNotBlank() }.distinct().sorted()
         if (sources.isEmpty()) selectedSource = ""
         else if (selectedSource !in sources) selectedSource = sources.first()
+        val hrSources = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+            .filter { it.optString("type") == "heart_rate" }.map { it.optString("source") }.filter { it.isNotBlank() }.distinct().sorted()
+        if (hrSources.isEmpty()) selectedHeartRateSource = ""
+        else if (selectedHeartRateSource !in hrSources) selectedHeartRateSource = selectedSource.takeIf { it in hrSources } ?: hrSources.first()
     }
 
     fun latestValue(type: String): String {
@@ -594,9 +605,22 @@ fun ActivityFeatureScreen(
                 Text("Περίοδος ιστορικού", color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(1, 7, 30, 365).forEach { days ->
-                        FilterChip(selected = historyDays == days, onClick = { historyDays = days }, label = { Text(if (days == 1) "Σήμερα" else "$days ημέρες") })
+                        FilterChip(selected = historyDays == days, onClick = {
+                            historyDays = days
+                            historyFrom = LocalDate.now().minusDays((days - 1).toLong()).toString()
+                            historyTo = LocalDate.now().toString()
+                        }, label = { Text(if (days == 1) "Σήμερα" else "$days ημέρες") })
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(value = historyFrom, onValueChange = { historyFrom = it }, label = { Text("Από ημερομηνία") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = historyTo, onValueChange = { historyTo = it }, label = { Text("Έως ημερομηνία") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                val validHistoryRange = runCatching {
+                    val from = LocalDate.parse(historyFrom); val to = LocalDate.parse(historyTo)
+                    !to.isBefore(from) && !to.isAfter(LocalDate.now())
+                }.getOrDefault(false)
+                if (!validHistoryRange) Text("Έλεγξε το διάστημα ημερομηνιών (YYYY-MM-DD).", color = Color(0xFFFFB4B4), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActivityMetric("Βήματα σήμερα", if (steps > 0) steps.toString() else sumToday("steps"), Modifier.weight(1f))
                     ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
@@ -669,12 +693,16 @@ fun ActivityFeatureScreen(
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ΠΡΟΣΦΑΤΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
-                val historyCutoff = LocalDate.now().minusDays((historyDays - 1).toLong())
+                val fromDate = runCatching { LocalDate.parse(historyFrom) }.getOrNull()
+                val toDate = runCatching { LocalDate.parse(historyTo) }.getOrNull()
                 val recent = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
                     .filter { selectedSource.isBlank() || it.optString("source") == selectedSource }
                     .filter { row ->
                         val stamp = if (row.optString("type") == "sleep") row.optString("end") else row.optString("start")
-                        runCatching { Instant.parse(stamp).atZone(ZoneId.systemDefault()).toLocalDate() >= historyCutoff }.getOrDefault(false)
+                        runCatching {
+                            val date = Instant.parse(stamp).atZone(ZoneId.systemDefault()).toLocalDate()
+                            fromDate != null && toDate != null && !date.isBefore(fromDate) && !date.isAfter(toDate)
+                        }.getOrDefault(false)
                     }
                     .sortedByDescending { it.optString("end") }.take(40)
                 if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
@@ -690,6 +718,52 @@ fun ActivityFeatureScreen(
                         else -> row.optString("type")
                     }
                     Text(label + " · " + row.optDouble("value") + " · " + row.optString("source"), color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = activityPanel)
+        ) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ΣΥΓΚΡΙΣΗ ΠΑΛΜΩΝ ΠΟΔΗΛΑΣΙΑΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                val heartRateSources = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+                    .filter { it.optString("type") == "heart_rate" }.map { it.optString("source") }.filter { it.isNotBlank() }.distinct().sorted()
+                if (heartRateSources.isEmpty()) {
+                    Text("Δεν υπάρχουν καταγεγραμμένοι παλμοί στο τοπικό ιστορικό.", color = Color(0xFFB8C7D9))
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        heartRateSources.forEach { source ->
+                            FilterChip(selected = selectedHeartRateSource == source, onClick = { selectedHeartRateSource = source }, label = { Text(source) })
+                        }
+                    }
+                    OutlinedTextField(value = rideStartLocal, onValueChange = { rideStartLocal = it; rideCompareResult = "" }, label = { Text("Έναρξη YYYY-MM-DDTHH:MM") }, singleLine = true)
+                    OutlinedTextField(value = rideEndLocal, onValueChange = { rideEndLocal = it; rideCompareResult = "" }, label = { Text("Λήξη YYYY-MM-DDTHH:MM") }, singleLine = true)
+                    Button(enabled = !loading && selectedHeartRateSource.isNotBlank() &&
+                        runCatching { LocalDateTime.parse(rideStartLocal); LocalDateTime.parse(rideEndLocal) }.isSuccess,
+                        onClick = {
+                            try {
+                                val start = LocalDateTime.parse(rideStartLocal).atZone(ZoneId.systemDefault()).toInstant()
+                                val end = LocalDateTime.parse(rideEndLocal).atZone(ZoneId.systemDefault()).toInstant()
+                                require(end.isAfter(start)) { "Η λήξη πρέπει να είναι μετά την έναρξη." }
+                                val samples = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+                                    .filter { it.optString("type") == "heart_rate" && it.optString("source") == selectedHeartRateSource }
+                                    .mapNotNull { row ->
+                                        runCatching {
+                                            val instant = Instant.parse(row.optString("start"))
+                                            if (!instant.isBefore(start) && !instant.isAfter(end)) row.optDouble("value").takeIf { it.isFinite() && it > 0.0 } else null
+                                        }.getOrNull()
+                                    }
+                                if (samples.isEmpty()) {
+                                    rideCompareResult = "Δεν βρέθηκαν παλμοί από την επιλεγμένη πηγή στο διάστημα."
+                                } else {
+                                    val mean = samples.average()
+                                    rideCompareResult = "Μέσος όρος: \${mean.toInt()} bpm · Ελάχιστος: \${samples.minOrNull()?.toInt()} · Μέγιστος: \${samples.maxOrNull()?.toInt()} · \${samples.size} δείγματα"
+                                }
+                            } catch (e: Exception) { rideCompareResult = e.message ?: "Έλεγξε τις ώρες της διαδρομής." }
+                        }) { Text("Σύγκριση παλμών") }
+                    if (rideCompareResult.isNotBlank()) Text(rideCompareResult, color = activityAccent)
+                    Text("Επίλεξε τις πραγματικές ώρες εκκίνησης και λήξης της διαδρομής. Η σύγκριση χρησιμοποιεί μόνο μετρήσεις παλμών από την επιλεγμένη πηγή και δεν διαβάζει GPS.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
