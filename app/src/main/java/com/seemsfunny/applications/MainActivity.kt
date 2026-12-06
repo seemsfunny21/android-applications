@@ -32,6 +32,7 @@ import com.seemsfunny.applications.feature.predictions.PredictionsFeatureScreen
 import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
+import com.seemsfunny.applications.feature.games.GamesFeatureScreen
 import gr.seemsfunny.activitybridge.NativeAuthRepository
 import androidx.compose.ui.platform.LocalContext
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
@@ -228,6 +229,8 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   StaffFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
  } else if(selected=="adeies") {
   AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+ } else if(selected=="games") {
+  GamesFeatureScreen(context=context,onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
