@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +65,7 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Σήμερα").performClick()
             }
             if (title == "Πάρκινγκ") {
-                composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performClick()
+                composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performScrollTo().performClick()
                 composeRule.onNodeWithText("⦿ Ακολούθηση ενεργή").assertExists()
             }
             if (title == "Ποδηλασία") {
