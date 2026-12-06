@@ -27,9 +27,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-private val p = Color(0xFF102844)
-private val a = Color(0xFF75B7FF)
-private val m = Color(0xFFB8C7D9)
+private val p = Color(0xFF17365F)
+private val a = Color(0xFF80B8FF)
+private val m = Color(0xFFE1EDFF)
 private const val PREF = "seemsfunny.sudoku.native"
 private data class Move(val i:Int,val v:Int,val n:Int)
 private data class Game(val puzzle:List<Int>,val solution:List<Int>,val values:List<Int>,val notes:List<Int>,val seconds:Int,val level:String,val history:List<Move>,val paused:Boolean,val done:Boolean)
