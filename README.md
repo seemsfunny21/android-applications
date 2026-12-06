@@ -46,4 +46,4 @@ The Android `applicationId` remains `gr.seemsfunny.applications` to preserve the
 
 ## Project status
 
-The initial native shell and CI build pipeline are in place. The 13 feature modules are currently structural placeholders. Their actual screens, business logic, authentication, and backend integrations must be migrated and verified before this app is suitable for daily use. The browser/PWA projects remain the production versions during migration.
+The native shell, CI build pipeline, Activity, and Cycling screens are present. The Reminders module now has a native local reminder list, create/edit/delete actions, local persistence, one-shot alarm scheduling, and notification delivery with the Android 13 permission flow. Recurrence rules, cloud synchronization, cross-device backup, and parity with the browser reminder categories are not yet implemented. The remaining feature modules still require their actual screens, business logic, authentication, and backend integrations. The browser/PWA projects remain the production versions during migration.
