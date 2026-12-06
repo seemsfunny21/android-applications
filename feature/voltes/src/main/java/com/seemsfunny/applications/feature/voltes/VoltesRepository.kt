@@ -107,6 +107,11 @@ object VoltesRepository {
         return post("voltes-game", JSONObject(fields.toString()).put("action", action).put("adminToken", token))
     }
 
+    fun adminRideAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val token = adminToken(context) ?: throw IllegalStateException("Συνδέσου ως διαχειριστής.")
+        return post("rapid-responder", JSONObject(fields.toString()).put("action", action).put("adminToken", token))
+    }
+
     fun adminLogout(context: Context) {
         val token = adminToken(context) ?: return
         try { post("rapid-responder", JSONObject().put("action", "logout").put("adminToken", token)) }
