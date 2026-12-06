@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -170,7 +171,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Προσωπικό", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Προσωπικό", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true,
