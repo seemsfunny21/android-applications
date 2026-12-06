@@ -38,7 +38,8 @@ class ParkingLocalStore(context: Context) {
         require(longitude.isFinite() && longitude in -180.0..180.0)
         require(accuracy.isFinite() && accuracy >= 0f)
         val current = parkingPositions(5).toMutableList()
-        val id = (current.maxOfOrNull { it.id } ?: 0L) + 1L
+        val minimumNext = (current.maxOfOrNull { it.id } ?: 0L) + 1L
+        val id = prefs.getLong("next_id", minimumNext).coerceAtLeast(minimumNext)
         current.add(0, NativeParkingPosition(id, latitude, longitude, accuracy, savedAt, address.take(250), addressLookedUp))
         write(current.take(5))
         return id
@@ -61,6 +62,7 @@ class ParkingLocalStore(context: Context) {
                 .put("accuracy", p.accuracy.toDouble()).put("savedAt", p.savedAt)
                 .put("address", p.address).put("addressLookedUp", p.addressLookedUp))
         }
-        check(prefs.edit().putString("positions", rows.toString()).commit())
+        val nextId = maxOf(prefs.getLong("next_id", 1L), (items.maxOfOrNull { it.id } ?: 0L) + 1L)
+        check(prefs.edit().putString("positions", rows.toString()).putLong("next_id", nextId).commit())
     }
 }
