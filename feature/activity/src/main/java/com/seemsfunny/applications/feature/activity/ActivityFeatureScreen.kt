@@ -612,7 +612,7 @@ fun ActivityFeatureScreen(
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ΕΙΣΑΓΩΓΗ ΚΑΙ ΑΝΤΙΓΡΑΦΑ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !loading, onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/json", "application/xml", "text/xml")) }) { Text("Εισαγωγή JSON / Apple XML") }
+                    Button(enabled = !loading, onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/json", "application/xml", "text/xml")) }) { Text("Εισαγωγή JSON / Apple XML / .activity") }
                     Button(enabled = !loading, onClick = { exportJsonLauncher.launch("activity-backup.json") }) { Text("Εξαγωγή JSON") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
