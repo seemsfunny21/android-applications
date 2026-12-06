@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -54,7 +59,7 @@ private val appEntries = listOf(
  AppEntry("admin","Admin","⚙️"), AppEntry("voltes","Ποδηλασία","🚴"),
  AppEntry("activity","Δραστηριότητα","🏃"), AppEntry("dromologia","Δρομολόγια","🚌"),
  AppEntry("reminders","Υπενθυμίσεις","⏰"), AppEntry("parking","Πάρκινγκ","🅿️"),
- AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα TV","📺"),
+ AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα τηλεόρασης","📺"),
  AppEntry("predictions","Προβλέψεις","🎯"), AppEntry("apothiki","Αποθήκη","📦"),
  AppEntry("adeies","Άδειες","📅"), AppEntry("staff","Προσωπικό","👥"),
  AppEntry("games","Παιχνίδια","🎮")
@@ -81,7 +86,7 @@ class MainActivity : ComponentActivity() {
      primary = Color(0xFF307DDD),
      onPrimary = Color.White,
      secondary = Color(0xFF6CE0AC),
-     background = Color(0xFF0B1220),
+     background = Color(0xFF071426),
      surface = Color(0xFF17365F),
      surfaceVariant = Color(0xFF214D8C),
      onSurface = Color.White,
@@ -203,6 +208,44 @@ class MainActivity : ComponentActivity() {
  override fun onDestroy() { worker.shutdown(); super.onDestroy() }
 }
 
+
+@Composable
+private fun BrandMark() {
+ Canvas(
+  Modifier.size(58.dp).shadow(8.dp,RoundedCornerShape(17.dp))
+ ) {
+  val s = size.width / 512f
+  fun p(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x*s,y*s)
+  val outer = RoundedCornerShape(17.dp)
+  drawRoundRect(Color(0xFF071426), cornerRadius = androidx.compose.ui.geometry.CornerRadius(110*s,110*s))
+  drawRoundRect(Color(0xFF164067), topLeft=p(56f,56f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF123A69), topLeft=p(260f,56f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF4B3928), topLeft=p(56f,260f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF362A62), topLeft=p(260f,260f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  val stroke = 12*s
+  val bike = Color(0xFF64E3A8)
+  drawCircle(bike,23*s,p(113f,183f),style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  drawCircle(bike,23*s,p(207f,183f),style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val bikePath=Path().apply{moveTo(113*s,183*s);lineTo(151*s,111*s);lineTo(185*s,183*s);lineTo(113*s,183*s);lineTo(185*s,183*s);lineTo(207*s,183*s);lineTo(221*s,130*s);lineTo(210*s,130*s)}
+  drawPath(bikePath,bike,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val bus=Color(0xFF79C2FF)
+  val busPath=Path().apply{moveTo(283*s,110*s);lineTo(377*s,110*s);lineTo(377*s,181*s);lineTo(283*s,181*s);close();moveTo(377*s,143*s);lineTo(415*s,143*s);lineTo(430*s,162*s);lineTo(430*s,181*s);lineTo(377*s,181*s)}
+  drawPath(busPath,bus,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  drawCircle(bus,16*s,p(315f,186f),style=Stroke(stroke,cap=StrokeCap.Round))
+  drawCircle(bus,16*s,p(404f,186f),style=Stroke(stroke,cap=StrokeCap.Round))
+  val bell=Color(0xFFFFD274)
+  val bellPath=Path().apply{moveTo(198*s,354*s);cubicTo(198*s,316*s,180*s,294*s,154*s,294*s);cubicTo(128*s,294*s,110*s,316*s,110*s,354*s);cubicTo(110*s,385*s,96*s,389*s,96*s,399*s);lineTo(212*s,399*s);cubicTo(212*s,389*s,198*s,385*s,198*s,354*s);moveTo(142*s,419*s);lineTo(166*s,419*s)}
+  drawPath(bellPath,bell,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val game=Color(0xFFDCACFF)
+  val gamePath=Path().apply{
+   moveTo(296*s,315*s);lineTo(419*s,419*s);moveTo(419*s,315*s);lineTo(296*s,419*s)
+   moveTo(290*s,308*s);lineTo(309*s,329*s);moveTo(394*s,407*s);lineTo(413*s,427*s)
+   moveTo(398*s,329*s);lineTo(417*s,308*s);moveTo(281*s,427*s);lineTo(300*s,407*s)
+  }
+  drawPath(gamePath,game,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+ }
+}
+
 @Composable
 private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
  var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
@@ -223,26 +266,8 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
      .padding(horizontal=14.dp,vertical=22.dp),
     horizontalAlignment=Alignment.CenterHorizontally
    ) {
-    Box(
-     Modifier.padding(bottom=13.dp).size(58.dp)
-      .shadow(8.dp,RoundedCornerShape(17.dp))
-      .clip(RoundedCornerShape(17.dp))
-      .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
-      .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(17.dp)),
-     contentAlignment=Alignment.Center
-    ) {
-     Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-      Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF164067)),contentAlignment=Alignment.Center){Text("🚴",fontSize=12.sp)}
-       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF123A69)),contentAlignment=Alignment.Center){Text("🚌",fontSize=12.sp)}
-      }
-      Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF4B3928)),contentAlignment=Alignment.Center){Text("🔔",fontSize=12.sp)}
-       Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF362A62)),contentAlignment=Alignment.Center){Text("🎮",fontSize=12.sp)}
-      }
-     }
-    }
-    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,
+    BrandMark()
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=24.sp,
      fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
     Spacer(Modifier.height(23.dp))
     LazyVerticalGrid(
@@ -273,13 +298,13 @@ private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandl
         Text(entry.icon,fontSize=26.sp)
        }
        Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,
-        fontSize=if(entry.title.length>15) 11.sp else 14.sp,
+        fontSize=12.sp,
         lineHeight=16.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
       }
      }
     }
     Text("© 2026 seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,
-     modifier=Modifier.padding(top=10.dp))
+     modifier=Modifier.padding(top=18.dp))
    }
   }
  } else if(selected=="activity") {
