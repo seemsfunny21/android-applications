@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -275,6 +276,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it.take(110) }, label = { Text("Τι να θυμηθώ;") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
                     focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
@@ -283,6 +285,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     cursorColor = Color(0xFF91D9FF)
                 ))
                     OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Σημειώσεις") },
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
                     focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
