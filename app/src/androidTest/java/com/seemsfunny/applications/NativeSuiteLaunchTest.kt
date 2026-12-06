@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -70,6 +71,10 @@ class NativeSuiteLaunchTest {
                 assertTrue(composeRule.onAllNodesWithText("⦿ Ακολούθηση ενεργή").fetchSemanticsNodes().isNotEmpty())
             }
             if (title == "Ποδηλασία") {
+                composeRule.onNodeWithText("Προφίλ").performClick()
+                val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+                val profileNavBottom = composeRule.onNodeWithText("Προφίλ").fetchSemanticsNode().boundsInRoot.bottom
+                assertTrue(profileNavBottom >= rootBottom - 90f * composeRule.density)
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
                 assertTrue(composeRule.onAllNodesWithText("Μέλη & κατάταξη").fetchSemanticsNodes().isNotEmpty())
