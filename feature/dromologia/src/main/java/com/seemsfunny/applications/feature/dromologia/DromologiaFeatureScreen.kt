@@ -164,7 +164,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     fun enableDromologiaPush() {
         if (pushBusy) return
         if (FirebaseApp.getApps(context).isEmpty()) {
-            pushMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications."
+            pushMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications.native."
             return
         }
         pushBusy = true
