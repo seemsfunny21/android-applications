@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.adeies
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -172,7 +174,13 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
                 }) { Text("Καταχώριση") }
             },
             dismissButton = { TextButton(onClick = { confirmCreate = false }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF365C84), RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
+            containerColor = Color(0xFF173350),
+            titleContentColor = Color(0xFFE5EFFF),
+            textContentColor = Color(0xFFB8CDE6),
+            tonalElevation = 0.dp)
     }
 
     deleteTarget?.let { target ->
@@ -191,6 +199,12 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
                 }) { Text("Διαγραφή") }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF365C84), RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
+            containerColor = Color(0xFF173350),
+            titleContentColor = Color(0xFFE5EFFF),
+            textContentColor = Color(0xFFB8CDE6),
+            tonalElevation = 0.dp)
     }
 }
