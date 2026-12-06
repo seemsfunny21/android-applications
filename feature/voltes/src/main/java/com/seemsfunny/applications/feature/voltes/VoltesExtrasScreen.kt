@@ -48,6 +48,8 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var chatRecipientId by remember { mutableStateOf("") }
     var giftRecipientId by remember { mutableStateOf("") }
     var giftVisible by remember { mutableStateOf(true) }
+    var shopCategory by remember { mutableStateOf("all") }
+    var previewProduct by remember { mutableStateOf<JSONObject?>(null) }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
     var bikeName by remember { mutableStateOf("") }
     var odometerValue by remember { mutableStateOf("") }
@@ -356,11 +358,33 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             }
             val catalog = game?.optJSONArray("catalog") ?: JSONArray()
             val products = (0 until catalog.length()).mapNotNull { catalog.optJSONObject(it) }
-            items(products) { product ->
+            val categories = listOf("all") + products.map { it.optString("source_category").ifBlank { it.optString("category") } }
+                .filter { it.isNotBlank() }.distinct().sorted()
+            item {
+                Text("Κατηγορίες καταστήματος", color = exForeground, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    categories.forEach { category ->
+                        val label = when (category) {
+                            "all" -> "Όλα"
+                            "color" -> "Χρώματα"
+                            "frame" -> "Πλαίσια"
+                            "background" -> "Φόντα"
+                            "effect" -> "Εφέ"
+                            "title" -> "Τίτλοι"
+                            "trophy" -> "Τρόπαια"
+                            "gift" -> "Δώρα"
+                            else -> category.replaceFirstChar { it.uppercase() }
+                        }
+                        FilterChip(selected = shopCategory == category, onClick = { shopCategory = category }, label = { Text(label) })
+                    }
+                }
+            }
+            items(products.filter { shopCategory == "all" || it.optString("source_category").ifBlank { it.optString("category") } == shopCategory }) { product ->
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(product.optString("name"), color = exForeground, fontWeight = FontWeight.Bold)
                         Text(product.optString("category") + " · " + product.optLong("price") + " 🪙", color = exText)
+                        TextButton(onClick = { previewProduct = JSONObject(product.toString()) }) { Text("Προεπισκόπηση αντικειμένου") }
                         val owned = game?.optJSONArray("owned") ?: JSONArray()
                         val has = (0 until owned.length()).any { owned.optString(it) == product.optString("id") }
                         Button(enabled = !busy && !has && (game?.optLong("coins") ?: 0L) >= product.optLong("price"), onClick = {
@@ -639,5 +663,21 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                 }
             }
         }
+    }
+    previewProduct?.let { product ->
+        AlertDialog(
+            onDismissRequest = { previewProduct = null },
+            title = { Text(product.optString("name"), color = exForeground) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(product.optString("description").ifBlank { product.optString("category") }, color = exText)
+                    Text("Κατηγορία: " + product.optString("category"), color = exText)
+                    Text("Τιμή: " + product.optLong("price") + " 🪙", color = exText)
+                    Text("Τα αντικείμενα και οι αγορές είναι εικονικά και χρησιμοποιούν μόνο τις μάρκες του παιχνιδιού.", color = exText)
+                }
+            },
+            confirmButton = { TextButton(onClick = { previewProduct = null }) { Text("Κλείσιμο") } },
+            containerColor = exPanel
+        )
     }
 }
