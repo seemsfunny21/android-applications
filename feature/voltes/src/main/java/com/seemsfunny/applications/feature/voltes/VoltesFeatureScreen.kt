@@ -169,7 +169,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = bg) {
             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onBack) { Text("‹ Εφαρμογές", color = accent) }
+                    NativeBackButton(onClick = onBack)
                     TextButton(enabled = !loading, onClick = { runRefresh() }) { Text("↻ Ανανέωση", color = accent) }
                 }
                 Text("Ποδηλασία στα Ιωάννινα", color = white, fontSize = 23.sp, fontWeight = FontWeight.Bold)
