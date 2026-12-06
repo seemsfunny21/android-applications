@@ -5,6 +5,7 @@ import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,6 +110,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
             }, modifier = Modifier.fillMaxWidth(),
             label = { Text(if (credentialType == "pin") "PIN (4–8 ψηφία)" else "Κωδικός (5–15 χαρακτήρες)") },
             singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(9.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
                     focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
@@ -171,6 +173,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Αναζήτηση ονόματος") }, singleLine = true,
+                shape = RoundedCornerShape(9.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
                     focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
@@ -233,6 +236,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = editName, onValueChange = { editName = it.take(70) }, label = { Text("Ονοματεπώνυμο") }, singleLine = true,
+                shape = RoundedCornerShape(9.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
                     focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
