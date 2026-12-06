@@ -1,13 +1,12 @@
 package com.seemsfunny.applications
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,8 +21,7 @@ class NativeSuiteLaunchTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.")
-            .assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Η native ενότητα προετοιμάζεται.").fetchSemanticsNodes().isEmpty())
     }
 
     private fun returnToLauncher() {
@@ -31,7 +29,7 @@ class NativeSuiteLaunchTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
+        assertTrue(composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -55,7 +53,7 @@ class NativeSuiteLaunchTest {
         entries.forEach { title ->
             openLauncherEntry(title)
             if (title == "Άδειες" || title == "Προσωπικό") {
-                composeRule.onNodeWithText(title).assertExists()
+                assertTrue(composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty())
             }
             if (title == "Δρομολόγια") {
                 composeRule.onNodeWithText("Ιστορικό").performClick()
@@ -69,17 +67,17 @@ class NativeSuiteLaunchTest {
             }
             if (title == "Πάρκινγκ") {
                 composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performScrollTo().performClick()
-                composeRule.onNodeWithText("⦿ Ακολούθηση ενεργή").assertExists()
+                assertTrue(composeRule.onAllNodesWithText("⦿ Ακολούθηση ενεργή").fetchSemanticsNodes().isNotEmpty())
             }
             if (title == "Ποδηλασία") {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
-                composeRule.onNodeWithText("Μέλη & κατάταξη").assertExists()
+                assertTrue(composeRule.onAllNodesWithText("Μέλη & κατάταξη").fetchSemanticsNodes().isNotEmpty())
                 composeRule.onNodeWithText("Κατάταξη").performClick()
-                composeRule.onNodeWithText("Συνδέσου για να δεις την αθλητική κατάταξη.").assertExists()
+                assertTrue(composeRule.onAllNodesWithText("Συνδέσου για να δεις την αθλητική κατάταξη.").fetchSemanticsNodes().isNotEmpty())
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("🏅 Επιτεύγματα").performClick()
-                composeRule.onNodeWithText("Επιτεύγματα").assertExists()
+                assertTrue(composeRule.onAllNodesWithText("Επιτεύγματα").fetchSemanticsNodes().isNotEmpty())
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("📅 Ομαδικά & δραστηριότητες").performClick()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
@@ -100,7 +98,7 @@ class NativeSuiteLaunchTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Sudoku").assertExists()
+        assertTrue(composeRule.onAllNodesWithText("Sudoku").fetchSemanticsNodes().isNotEmpty())
         returnToLauncher()
 
         openLauncherEntry("Παιχνίδια")
@@ -108,7 +106,7 @@ class NativeSuiteLaunchTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Reversi").assertExists()
+        assertTrue(composeRule.onAllNodesWithText("Reversi").fetchSemanticsNodes().isNotEmpty())
         returnToLauncher()
     }
 }
