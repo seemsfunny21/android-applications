@@ -1,23 +1,17 @@
 package com.seemsfunny.applications.feature.games
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -27,25 +21,47 @@ fun GamesFeatureScreen(onBack:()->Unit){
  when(selected){
   "sudoku"->SudokuFeatureScreen(onBack={selected=""})
   "reversi"->ReversiFeatureScreen(onBack={selected=""})
-  else->Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   Text("Παιχνίδια",color=Color.White,style=MaterialTheme.typography.headlineMedium)
-   Text("Native παιχνίδια · τοπική αποθήκευση",color=Color(0xFFB8C7D9),fontSize=12.sp)
-   Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF102844))){
-    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-     Text("🔢 SudokuFunny",color=Color.White,style=MaterialTheme.typography.titleLarge)
-     Text("Λογική, τέσσερα επίπεδα δυσκολίας και αποθήκευση παρτίδας.",color=Color(0xFFB8C7D9),fontSize=11.sp)
-     Button(onClick={selected="sudoku"},modifier=Modifier.fillMaxWidth()){Text("Παίξε Sudoku")}
+  else->Column(
+   Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF183D6D),Color(0xFF071426)))).padding(horizontal=12.dp,vertical=12.dp),
+   verticalArrangement=Arrangement.spacedBy(12.dp)
+  ){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+    Text("‹ Εφαρμογές",color=Color(0xFF9DDCFF),fontWeight=FontWeight.SemiBold,modifier=Modifier.clickable(onClick=onBack))
+    Text("© 2026 seemsfunny",color=Color(0xFFA9CAE9).copy(alpha=.75f),fontSize=10.sp)
+   }
+   Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+    Text("🎮",fontSize=38.sp)
+    Text("Επιλογή παιχνιδιού",color=Color.White,fontWeight=FontWeight.Bold,fontSize=24.sp)
+    Text("Διάλεξε παιχνίδι. Η πρόοδός σου αποθηκεύεται στη συσκευή.",color=Color(0xFFBED8F2),fontSize=11.sp,textAlign=TextAlign.Center)
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+    Card(
+     modifier=Modifier.weight(1f).heightIn(min=174.dp).clickable{selected="sudoku"},
+     colors=CardDefaults.cardColors(containerColor=Color(0xFF163C68)),
+     border=BorderStroke(1.dp,Color(0xFF5DA8F2))
+    ){
+     Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+      Text("🔢",fontSize=36.sp)
+      Text("SudokuFunny",color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp,textAlign=TextAlign.Center)
+      Text("Sudoku 9×9",color=Color(0xFFCEE5FF),fontSize=11.sp)
+      Text("4 επίπεδα · Σημειώσεις",color=Color(0xFFA7C8E6),fontSize=10.sp,textAlign=TextAlign.Center)
+      Button(onClick={selected="sudoku"},modifier=Modifier.fillMaxWidth()){Text("Παίξε")}
+     }
+    }
+    Card(
+     modifier=Modifier.weight(1f).heightIn(min=174.dp).clickable{selected="reversi"},
+     colors=CardDefaults.cardColors(containerColor=Color(0xFF163C68)),
+     border=BorderStroke(1.dp,Color(0xFF5DA8F2))
+    ){
+     Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+      Text("⚫⚪",fontSize=34.sp)
+      Text("ReversiFunny",color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp,textAlign=TextAlign.Center)
+      Text("Reversi 8×8",color=Color(0xFFCEE5FF),fontSize=11.sp)
+      Text("Υπολογιστής ή 2 παίκτες",color=Color(0xFFA7C8E6),fontSize=10.sp,textAlign=TextAlign.Center)
+      Button(onClick={selected="reversi"},modifier=Modifier.fillMaxWidth()){Text("Παίξε")}
+     }
     }
    }
-   Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF102844))){
-    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-     Text("⚫ ReversiFunny",color=Color.White,style=MaterialTheme.typography.titleLarge)
-     Text("Reversi εναντίον υπολογιστή ή δύο παικτών στην ίδια συσκευή.",color=Color(0xFFB8C7D9),fontSize=11.sp)
-     Button(onClick={selected="reversi"},modifier=Modifier.fillMaxWidth()){Text("Παίξε Reversi")}
-    }
-   }
-   OutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth()){Text("‹ Επιστροφή στις εφαρμογές")}
-   Text("© 2026 seemsfunny",color=Color(0xFFB8C7D9),fontSize=10.sp)
   }
  }
 }
