@@ -463,13 +463,15 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                     val kmValue = historicalKm.toDoubleOrNull()
                     val minuteValue = historicalMinutes.toIntOrNull()
                     val historicDay = runCatching { LocalDate.parse(historicalDate) }.getOrNull()
+                    val validHistoricalTiming = historicDay != null && historicDay >= LocalDate.parse("2000-01-01") && historicDay <= LocalDate.now() && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(historicalTime)
+                    val validHistoricalNumbers = kmValue != null && kmValue in 0.1..1000.0 && minuteValue != null && minuteValue in 1..59999
                     OutlinedTextField(value = historicalPoints, onValueChange = { historicalPoints = it }, label = { Text("Σημεία διαδρομής (κόμμα)") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("flat", "mixed", "mountain").forEach { type ->
                             FilterChip(selected = historicalRouteType == type, onClick = { historicalRouteType = type }, label = { Text(type) })
                         }
                     }
-                    Button(enabled = !busy && historicalTitle.trim().length >= 2 && historicDay != null && historicDay >= LocalDate.parse("2000-01-01") && historicDay <= LocalDate.now() && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(historicalTime) && kmValue != null && kmValue in 0.1..1000.0 && minuteValue != null && minuteValue in 1..59999 && historicalAttendees.isNotEmpty() && (historicalPoints.isBlank() || historicalPoints.split(",").map { it.trim() }.count { it.length >= 2 } in 2..6), onClick = {
+                    Button(enabled = !busy && historicalTitle.trim().length >= 2 && historicalAttendees.isNotEmpty() && (editingCompletedRideId.isNotBlank() || (validHistoricalTiming && validHistoricalNumbers)) && (historicalPoints.isBlank() || historicalPoints.split(",").map { it.trim() }.count { it.length >= 2 } in 2..6), onClick = {
                         scope.launch {
                             busy = true
                             try {
