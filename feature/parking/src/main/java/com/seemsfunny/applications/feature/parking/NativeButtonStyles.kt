@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
 
 private val NativePrimaryTop = Color(0xFF2F8DFF)
 private val NativePrimaryBottom = Color(0xFF136DF0)
@@ -105,6 +106,28 @@ fun TextButton(
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
             Row(Modifier.padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
+        }
+    }
+}
+
+ 
+@Composable
+fun NativeBackButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 36.dp),
+        shape = shape,
+        color = Color(0xFF153652),
+        contentColor = Color(0xFFE9F5FF),
+        border = BorderStroke(1.dp, Color(0xFF4576A1))
+    ) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) { Text("‹ Εφαρμογές") }
         }
     }
 }
