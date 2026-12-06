@@ -214,19 +214,19 @@ class MainActivity : ComponentActivity() {
 
 
 private val appIconPaths = mapOf(
- "admin" to listOf("M12 2 L3.5 6 V12 C3.5 17 7.5 20.5 12 22 C16.5 20.5 20.5 17 20.5 12 V6 Z","M8 12 L11 15 L16 9"),
- "voltes" to listOf("M5 13 A4 4 0 1 0 5 21 A4 4 0 1 0 5 13","M19 13 A4 4 0 1 0 19 21 A4 4 0 1 0 19 13","M5 17 L10 8 L15 17 H5 L9 11 H16 L19 17 M8 8 H12 M16 4 H19"),
- "activity" to listOf("M8 6 H16 A3 3 0 0 1 19 9 V15 A3 3 0 0 1 16 18 H8 A3 3 0 0 1 5 15 V9 A3 3 0 0 1 8 6 Z","M9 6 V2 H15 V6 M9 18 V22 H15 V18 M7 12 H10 L12 8 L14 15 L16 12 H17"),
- "dromologia" to listOf("M4 5 H13 A2 2 0 0 1 15 7 V15 A2 2 0 0 1 13 17 H4 A2 2 0 0 1 2 15 V7 A2 2 0 0 1 4 5 Z","M15 9 H19 L22 13 V17 H15","M6 16 A2 2 0 1 0 6 20 A2 2 0 1 0 6 16","M18 16 A2 2 0 1 0 18 20 A2 2 0 1 0 18 16"),
- "reminders" to listOf("M18 8 C18 4.7 15.3 2 12 2 C8.7 2 6 4.7 6 8 C6 15 3 15 3 17 H21 C21 15 18 15 18 8 M10 21 H14"),
- "parking" to listOf("M7 3 H17 A4 4 0 0 1 21 7 V17 A4 4 0 0 1 17 21 H7 A4 4 0 0 1 3 17 V7 A4 4 0 0 1 7 3 Z","M9 17 V7 H13 A3 3 0 0 1 13 13 H9"),
- "weather" to listOf("M9 4 A4 4 0 1 0 9 12 A4 4 0 1 0 9 4","M9 1 V3 M2 8 H0 M4 3 L2 1 M15 4 L17 2 M4 19 C4 14 9 10 14 13 C16 13 17 14 17 16 H20 A3 3 0 0 1 20 22 H4 A4 4 0 0 1 4 14"),
- "tvguide" to listOf("M5 6 H19 A3 3 0 0 1 22 9 V18 A3 3 0 0 1 19 21 H5 A3 3 0 0 1 2 18 V9 A3 3 0 0 1 5 6 Z","M7 2 L12 6 L17 2 M9 17 H15"),
- "predictions" to listOf("M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3","M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7","M12 10.5 A1.5 1.5 0 1 0 12 13.5 A1.5 1.5 0 1 0 12 10.5","M12 12 L21 3"),
- "apothiki" to listOf("M3 9 L12 3 L21 9 V21 H3 Z M7 21 V10 H17 V21 M7 14 H17 M7 17 H17"),
- "adeies" to listOf("M3 5 H21 V21 H3 Z M7 3 V7 M17 3 V7 M3 10 H21 M8 14 H10 M14 14 H16 M8 18 H10"),
- "staff" to listOf("M16 21 V19 A4 4 0 0 0 12 15 H6 A4 4 0 0 0 2 19 V21 M9 11 A4 4 0 1 0 9 3 A4 4 0 1 0 9 11 M22 21 V19 A4 4 0 0 0 19 15.1 M16 3.2 A4 4 0 0 1 16 10.8"),
- "games" to listOf("M7 7 H17 A4 4 0 0 1 21 11 L22 17 A3 3 0 0 1 17 19 L14 16 H10 L7 19 A3 3 0 0 1 2 17 L3 11 A4 4 0 0 1 7 7 Z","M7 10 V15 M4.5 12.5 H9.5 M16 11 H16.1 M19 14 H19.1")
+ "admin" to listOf("M12 2 3.5 6v6c0 5 4 8.5 8.5 10 4.5-1.5 8.5-5 8.5-10V6L12 2Z","m8 12 3 3 5-6"),
+ "voltes" to listOf("M9 17 A4 4 0 1 1 1 17 A4 4 0 1 1 9 17","M23 17 A4 4 0 1 1 15 17 A4 4 0 1 1 23 17","m5 17 5-9 5 9H5l4-6h7l3 6M8 8h4m4-4h3"),
+ "activity" to listOf("M8 6 H16 A3 3 0 0 1 19 9 V15 A3 3 0 0 1 16 18 H8 A3 3 0 0 1 5 15 V9 A3 3 0 0 1 8 6 Z","M9 6V2h6v4M9 18v4h6v-4M7 12h3l2-4 2 7 2-3h1"),
+ "dromologia" to listOf("M4 5h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z","M15 9h4l3 4v4h-7","M8 18 A2 2 0 1 1 4 18 A2 2 0 1 1 8 18","M20 18 A2 2 0 1 1 16 18 A2 2 0 1 1 20 18"),
+ "reminders" to listOf("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"),
+ "parking" to listOf("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z","M9 17V7h4a3 3 0 0 1 0 6H9"),
+ "weather" to listOf("M13 8 A4 4 0 1 1 5 8 A4 4 0 1 1 13 8","M9 1v2M2 8H0m4-5L2 1m13 3 2-2M4 19a4 4 0 0 1 0-8 6 6 0 0 1 11 2h3a3 3 0 0 1 0 6Z"),
+ "tvguide" to listOf("M5 6h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z","m7 2 5 4 5-4M9 17h6"),
+ "predictions" to listOf("M12 3 A9 9 0 1 1 12 21 A9 9 0 1 1 12 3","M12 7 A5 5 0 1 1 12 17 A5 5 0 1 1 12 7","M13.5 12 A1.5 1.5 0 1 1 10.5 12 A1.5 1.5 0 1 1 13.5 12","m12 12 9-9"),
+ "apothiki" to listOf("M3 9 12 3l9 6v12H3zM7 21V10h10v11M7 14h10M7 17h10"),
+ "adeies" to listOf("M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 18h2"),
+ "staff" to listOf("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.2a4 4 0 0 1 0 7.6"),
+ "games" to listOf("M7 7h10a4 4 0 0 1 4 4l1 6a3 3 0 0 1-5 2l-3-3h-4l-3 3a3 3 0 0 1-5-2l1-6a4 4 0 0 1 4-4ZM7 10v5m-2.5-2.5h5M16 11h.01M19 14h.01")
 )
 
 @Composable
