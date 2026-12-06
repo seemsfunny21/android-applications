@@ -52,8 +52,8 @@ import java.util.Locale
 private const val API_BASE = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/dromologia/"
 private val panel = Color(0xFF102B4B)
 private val dromologiaBackground=Brush.radialGradient(listOf(Color(0xFF153D68),Color(0xFF061428)))
-private val accent = Color(0xFF80B8FF)
-private val muted = Color(0xFFE1EDFF)
+private val accent = Color(0xFF6FD0FF)
+private val muted = Color(0xFFC9DFF5)
 
 private data class RouteDriver(val id: String, val name: String, val active: Boolean)
 private data class RouteLine(val code: String, val name: String)
