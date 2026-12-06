@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -296,6 +297,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    item{Text("Εργασία τακτοποίησης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
    items(putawayCategories.chunked(2)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{name->val key=PUTAWAY_PREFIX+name;if(putawayKey==key)Button(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}else OutlinedButton(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}};if(group.size==1)Spacer(Modifier.weight(1f))}}
    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value=newPutawayTask,onValueChange={newPutawayTask=it.take(80)},label={Text("Νέα εργασία")},singleLine=true,modifier=Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFF4F9FF), unfocusedTextColor = Color(0xFFF4F9FF),
                     focusedContainerColor = Color(0xFF0B2442), unfocusedContainerColor = Color(0xFF0B2442),
