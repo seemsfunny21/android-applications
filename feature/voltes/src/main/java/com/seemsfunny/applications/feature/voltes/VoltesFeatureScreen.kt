@@ -1,5 +1,15 @@
 package com.seemsfunny.applications.feature.voltes
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import gr.seemsfunny.activitybridge.NativeModulePushCard
+import gr.seemsfunny.activitybridge.NativeVoltesRepository
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +52,80 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var tab by remember { mutableStateOf("rides") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Φόρτωση δεδομένων…") }
+    var pushEnabled by remember { mutableStateOf(false) }
+    var pushBusy by remember { mutableStateOf(false) }
+    var pushMessage by remember { mutableStateOf("") }
+
+    fun registerVoltesPush() {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            pushMessage = "Δεν έχει προστεθεί google-services.json για το gr.seemsfunny.applications.native."
+            return
+        }
+        pushBusy = true
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            NativeVoltesRepository.fcm(context, "register", fcmToken = token)
+                            NativeVoltesRepository.fcm(context, "voltesEnabled", enabled = true)
+                        }
+                        pushEnabled = true
+                        pushMessage = "Ενεργοποιήθηκαν οι ειδοποιήσεις νέων βολτών και προειδοποιήσεων βροχής."
+                    } catch (e: Exception) {
+                        pushMessage = e.message ?: "Δεν ήταν δυνατή η ενεργοποίηση."
+                    } finally { pushBusy = false }
+                }
+            }
+            .addOnFailureListener { error ->
+                pushBusy = false
+                pushMessage = error.message ?: "Δεν ήταν δυνατή η λήψη FCM token."
+            }
+    }
+
+    val pushPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) registerVoltesPush()
+        else pushMessage = "Χρειάζεται άδεια ειδοποιήσεων Android για να εμφανίζονται τα μηνύματα."
+    }
+
+    fun enableVoltesPush() {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            pushMessage = "Λείπει το google-services.json για το gr.seemsfunny.applications.native."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else registerVoltesPush()
+    }
+
+    fun updateVoltesPush(enabled: Boolean) {
+        scope.launch {
+            pushBusy = true
+            try {
+                withContext(Dispatchers.IO) {
+                    NativeVoltesRepository.fcm(context, "voltesEnabled", enabled = enabled)
+                }
+                pushEnabled = enabled
+                pushMessage = if (enabled) "Οι ειδοποιήσεις Ποδηλασίας ενεργοποιήθηκαν." else "Οι ειδοποιήσεις Ποδηλασίας απενεργοποιήθηκαν. Οι ειδοποιήσεις των άλλων εφαρμογών δεν επηρεάζονται."
+            } catch (e: Exception) { pushMessage = e.message ?: "Η αλλαγή απέτυχε." }
+            finally { pushBusy = false }
+        }
+    }
+
+    fun testVoltesPush() {
+        scope.launch {
+            pushBusy = true
+            try {
+                withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "voltesTest") }
+                pushMessage = "Στάλθηκε δοκιμαστική ειδοποίηση."
+            } catch (e: Exception) { pushMessage = e.message ?: "Η δοκιμή απέτυχε." }
+            finally { pushBusy = false }
+        }
+    }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -52,6 +136,15 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var confirmNew by remember { mutableStateOf("") }
 
     suspend fun refresh() { state = withContext(Dispatchers.IO) { VoltesRepository.loadState() } }
+
+    LaunchedEffect(tab) {
+        if (tab == "profile") {
+            try {
+                val status = withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "status") }
+                pushEnabled = status.optBoolean("voltesEnabled", false)
+            } catch (_: Exception) { pushEnabled = false }
+        }
+    }
 
     LaunchedEffect(Unit) {
         loading = true
@@ -128,6 +221,18 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94A55))) { Text("Αποσύνδεση") }
                                 }
                             }
+                            NativeModulePushCard(
+                                title = "Ειδοποιήσεις Ποδηλασίας",
+                                enabled = pushEnabled,
+                                busy = pushBusy,
+                                message = pushMessage,
+                                prerequisite = if (FirebaseApp.getApps(context).isEmpty())
+                                    "Απαιτείται google-services.json για το Android package gr.seemsfunny.applications.native."
+                                else "Απαιτείται άδεια ειδοποιήσεων Android 13+. Η απενεργοποίηση αφορά μόνο την Ποδηλασία.",
+                                onEnable = { enableVoltesPush() },
+                                onTest = { testVoltesPush() },
+                                onDisable = { updateVoltesPush(false) }
+                            )
                         } else if (bootstrapName != null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
