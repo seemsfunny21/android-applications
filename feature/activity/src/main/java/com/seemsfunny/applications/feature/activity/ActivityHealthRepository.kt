@@ -35,6 +35,16 @@ object HealthReader {
         OxygenSaturationRecord::class,
         SleepSessionRecord::class,
         ActiveCaloriesBurnedRecord::class,
+        TotalCaloriesBurnedRecord::class,
+        BloodPressureRecord::class,
+        BodyTemperatureRecord::class,
+        WeightRecord::class,
+        RespiratoryRateRecord::class,
+        Vo2MaxRecord::class,
+        BasalMetabolicRateRecord::class,
+        BodyFatRecord::class,
+        FloorsClimbedRecord::class,
+        ElevationGainedRecord::class,
         ExerciseSessionRecord::class,
         DistanceRecord::class
     )
@@ -126,6 +136,57 @@ object HealthReader {
         if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
             read<ActiveCaloriesBurnedRecord>(client, filter) {
                 add(it, "active_calories", it.startTime, it.endTime, it.energy.inKilocalories)
+            }
+        }
+        if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
+            read<TotalCaloriesBurnedRecord>(client, filter) {
+                add(it, "total_calories", it.startTime, it.endTime, it.energy.inKilocalories)
+            }
+        }
+        if (HealthPermission.getReadPermission(BloodPressureRecord::class) in granted) {
+            read<BloodPressureRecord>(client, filter) {
+                add(it, "blood_pressure_systolic", it.time, it.time, it.systolic.inMillimetersOfMercury, ":systolic")
+                add(it, "blood_pressure_diastolic", it.time, it.time, it.diastolic.inMillimetersOfMercury, ":diastolic")
+            }
+        }
+        if (HealthPermission.getReadPermission(BodyTemperatureRecord::class) in granted) {
+            read<BodyTemperatureRecord>(client, filter) {
+                add(it, "body_temperature", it.time, it.time, it.temperature.inCelsius)
+            }
+        }
+        if (HealthPermission.getReadPermission(WeightRecord::class) in granted) {
+            read<WeightRecord>(client, filter) {
+                add(it, "weight", it.time, it.time, it.weight.inKilograms)
+            }
+        }
+        if (HealthPermission.getReadPermission(RespiratoryRateRecord::class) in granted) {
+            read<RespiratoryRateRecord>(client, filter) {
+                add(it, "respiratory_rate", it.time, it.time, it.rate)
+            }
+        }
+        if (HealthPermission.getReadPermission(Vo2MaxRecord::class) in granted) {
+            read<Vo2MaxRecord>(client, filter) {
+                add(it, "vo2_max", it.time, it.time, it.vo2MillilitersPerMinuteKilogram)
+            }
+        }
+        if (HealthPermission.getReadPermission(BasalMetabolicRateRecord::class) in granted) {
+            read<BasalMetabolicRateRecord>(client, filter) {
+                add(it, "basal_metabolic_rate", it.time, it.time, it.basalMetabolicRate.inKilocaloriesPerDay)
+            }
+        }
+        if (HealthPermission.getReadPermission(BodyFatRecord::class) in granted) {
+            read<BodyFatRecord>(client, filter) {
+                add(it, "body_fat", it.time, it.time, it.percentage.value)
+            }
+        }
+        if (HealthPermission.getReadPermission(FloorsClimbedRecord::class) in granted) {
+            read<FloorsClimbedRecord>(client, filter) {
+                add(it, "floors_climbed", it.startTime, it.endTime, it.floors)
+            }
+        }
+        if (HealthPermission.getReadPermission(ElevationGainedRecord::class) in granted) {
+            read<ElevationGainedRecord>(client, filter) {
+                add(it, "elevation_gained", it.startTime, it.endTime, it.elevation.inMeters)
             }
         }
 
