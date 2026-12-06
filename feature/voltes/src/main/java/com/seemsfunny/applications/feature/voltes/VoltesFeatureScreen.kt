@@ -45,7 +45,7 @@ private val accent = Color(0xFF307DDD)
 private val muted = Color(0xFFE1EDFF)
 
 @Composable
-fun VoltesFeatureScreen(onBack: () -> Unit) {
+fun VoltesFeatureScreen(onBack: () -> Unit, onOpenActivity: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var theme by remember { mutableStateOf(context.getSharedPreferences("voltes-native-ui", 0).getString("theme", "blue") ?: "blue") }
@@ -341,6 +341,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                         Button(onClick = { tab = "sport" }, modifier = Modifier.fillMaxWidth()) { Text("📅 Ομαδικά & δραστηριότητες") }
                                         Button(onClick = { tab = "shop" }, modifier = Modifier.fillMaxWidth()) { Text("🎁 Δώρα & κατάστημα") }
                                         Button(onClick = { tab = "bike" }, modifier = Modifier.fillMaxWidth()) { Text("🔧 Ποδήλατα & συντήρηση") }
+                                        Button(onClick = onOpenActivity, modifier = Modifier.fillMaxWidth()) { Text("⌚ Προσωπικές μετρήσεις") }
                                         Button(onClick = { tab = "profile" }, modifier = Modifier.fillMaxWidth()) { Text("⚙️ Ρυθμίσεις & ειδοποιήσεις") }
                                         if (member != null) Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("🛡️ Διαχείριση Ποδηλασίας") }
                                     }
