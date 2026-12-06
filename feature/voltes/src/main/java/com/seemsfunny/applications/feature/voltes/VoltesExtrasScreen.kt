@@ -134,7 +134,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Καταχώριση δραστηριότητας", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Καταχώριση δραστηριότητας", color = exForeground, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("bike" to "🚴", "run" to "🏃", "walk" to "🚶", "gym" to "🏋️").forEach { (key, icon) ->
                                 FilterChip(selected = sport == key, onClick = { sport = key }, label = { Text(icon) })
@@ -192,12 +192,12 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                 val totals = game?.optJSONObject("totals") ?: JSONObject()
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text("Σύνολα δραστηριοτήτων", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Σύνολα δραστηριοτήτων", color = exForeground, fontWeight = FontWeight.Bold)
                         listOf("bike" to "Ποδηλασία", "run" to "Τρέξιμο", "walk" to "Περπάτημα", "gym" to "Γυμναστήριο", "steps" to "Βήματα").forEach { (key, label) ->
                             Text(label + ": " + totals.optDouble(key, 0.0), color = exText)
                         }
                         val activities = game?.optJSONArray("activities") ?: JSONArray()
-                        Text("Πρόσφατες δραστηριότητες", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Πρόσφατες δραστηριότητες", color = exForeground, fontWeight = FontWeight.SemiBold)
                         if (activities.length() == 0) Text("Δεν υπάρχουν ακόμη καταχωρίσεις.", color = exText)
                         (0 until activities.length()).take(15).forEach { index ->
                             val activity = activities.optJSONObject(index) ?: JSONObject()
@@ -238,7 +238,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Προγραμματισμένες ομαδικές δραστηριότητες", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Προγραμματισμένες ομαδικές δραστηριότητες", color = exForeground, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = planTitle, onValueChange = { planTitle = it }, label = { Text("Τίτλος") }, singleLine = true)
                         OutlinedTextField(value = planPlace, onValueChange = { planPlace = it }, label = { Text("Σημείο συνάντησης") }, singleLine = true)
                         OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
@@ -298,7 +298,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Μηνύματα ομάδας", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Μηνύματα ομάδας", color = exForeground, fontWeight = FontWeight.Bold)
                         val members = game?.optJSONArray("members") ?: JSONArray()
                         Text("Παραλήπτης · κενό για δημόσιο μήνυμα", color = exText, fontSize = 11.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -336,7 +336,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Επιλογή παραλήπτη δώρου", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Επιλογή παραλήπτη δώρου", color = exForeground, fontWeight = FontWeight.Bold)
                         val members = game?.optJSONArray("members") ?: JSONArray()
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             (0 until members.length()).forEach { index ->
@@ -359,7 +359,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             items(products) { product ->
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(product.optString("name"), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(product.optString("name"), color = exForeground, fontWeight = FontWeight.Bold)
                         Text(product.optString("category") + " · " + product.optLong("price") + " 🪙", color = exText)
                         val owned = game?.optJSONArray("owned") ?: JSONArray()
                         val has = (0 until owned.length()).any { owned.optString(it) == product.optString("id") }
@@ -420,7 +420,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Δώρα που έλαβες", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Δώρα που έλαβες", color = exForeground, fontWeight = FontWeight.Bold)
                         val gifts = game?.optJSONArray("gifts") ?: JSONArray()
                         if (gifts.length() == 0) Text("Δεν έχεις λάβει ακόμη δώρα.", color = exText)
                         (0 until gifts.length()).forEach { index ->
@@ -435,7 +435,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Τα ποδήλατά μου", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Τα ποδήλατά μου", color = exForeground, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = bikeName, onValueChange = { bikeName = it }, label = { Text("Νέο ποδήλατο / όνομα") }, singleLine = true)
                         Button(enabled = !busy && bikeName.trim().length >= 2, onClick = {
                             scope.launch {
@@ -472,7 +472,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                     finally { busy = false }
                                 }
                             }) { Text("Αποθήκευση οδομέτρου") }
-                            Text("Πληροφορίες ποδηλάτου", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Πληροφορίες ποδηλάτου", color = exForeground, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(value = frameValue, onValueChange = { frameValue = it }, label = { Text("Πλαίσιο / μοντέλο") }, singleLine = true)
                             OutlinedTextField(value = tiresValue, onValueChange = { tiresValue = it }, label = { Text("Ελαστικά") }, singleLine = true)
                             OutlinedTextField(value = frontPressure, onValueChange = { frontPressure = it }, label = { Text("Πίεση εμπρός (bar)") }, singleLine = true)
@@ -500,7 +500,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Καταχώριση σέρβις", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Καταχώριση σέρβις", color = exForeground, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = work, onValueChange = { work = it }, label = { Text("Εργασία") }, singleLine = true)
                         OutlinedTextField(value = serviceDay, onValueChange = { serviceDay = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
                         OutlinedTextField(value = km, onValueChange = { km = it }, label = { Text("Χιλιόμετρα (προαιρετικά)") }, singleLine = true)
@@ -531,7 +531,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Ιστορικό σέρβις", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Ιστορικό σέρβις", color = exForeground, fontWeight = FontWeight.Bold)
                         val services = bike?.optJSONArray("services") ?: JSONArray()
                         if (services.length() == 0) Text("Δεν υπάρχουν καταχωρίσεις.", color = exText)
                         (0 until services.length()).forEach { i ->
@@ -563,7 +563,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Προγραμματισμένη συντήρηση", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Προγραμματισμένη συντήρηση", color = exForeground, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = taskName, onValueChange = { taskName = it }, label = { Text("Εργασία ελέγχου") }, singleLine = true)
                         OutlinedTextField(value = taskKm, onValueChange = { taskKm = it }, label = { Text("Κάθε Χ χιλιόμετρα") }, singleLine = true)
                         OutlinedTextField(value = taskDays, onValueChange = { taskDays = it }, label = { Text("Κάθε Χ ημέρες (προαιρετικά)") }, singleLine = true)
