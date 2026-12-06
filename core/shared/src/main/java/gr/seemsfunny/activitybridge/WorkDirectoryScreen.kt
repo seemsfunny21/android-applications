@@ -142,7 +142,7 @@ fun WorkDirectoryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text(if (isStaffMode) "Προσωπικό" else "Άδειες", color = Color(0xFFE5EFFF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row {
                 TextButton(onClick = { reload() }, enabled = !loading) { Text("↻", color = Color(0xFFE5EFFF)) }
