@@ -72,7 +72,7 @@ fun OutlinedButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
-        color = Color.Transparent,
+        color = NativeButtonBackground,
         contentColor = NativeButtonForeground,
         border = BorderStroke(1.dp, if (enabled) NativeButtonBorder else NativeButtonBorder.copy(alpha = 0.45f))
     ) {
