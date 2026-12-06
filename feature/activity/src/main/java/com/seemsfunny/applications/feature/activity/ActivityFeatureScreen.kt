@@ -52,6 +52,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.Duration
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import java.io.StringReader
+import java.security.MessageDigest
+import java.util.Locale
+import org.xmlpull.v1.XmlPullParser
 import java.time.LocalDate
 import java.time.ZoneId
 import org.json.JSONArray
@@ -126,19 +133,12 @@ fun ActivityFeatureScreen(
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
                     require(bytes.size <= 20 * 1024 * 1024) { "Το αρχείο υπερβαίνει τα 20 MB." }
-                    val root = JSONObject(String(bytes, Charsets.UTF_8))
-                    require(root.optInt("version") == 1) { "Μη υποστηριζόμενη έκδοση αρχείου." }
-                    val incoming = root.optJSONArray("records") ?: throw IllegalArgumentException("Δεν βρέθηκε ιστορικό μετρήσεων.")
-                    for (i in 0 until incoming.length()) {
-                        val row = incoming.optJSONObject(i) ?: throw IllegalArgumentException("Μη έγκυρη εγγραφή ιστορικού.")
-                        require(row.optString("source").isNotBlank() && row.optString("type").isNotBlank() && row.optString("id").isNotBlank())
-                        require(row.has("start") && row.has("end") && row.has("value"))
-                    }
-                    val merged = PrivateStore.merge(context, incoming, PrivateStore.generation(context))
-                    merged.getJSONArray("records").length()
+                    val parsed = parseActivityImport(String(bytes, Charsets.UTF_8))
+                    val merged = PrivateStore.merge(context, parsed.first, PrivateStore.generation(context))
+                    Pair(merged.getJSONArray("records").length(), parsed.second)
                 }
                 refreshLocalRecords()
-                message = "Η εισαγωγή ολοκληρώθηκε. Σύνολο εγγραφών: " + imported + "."
+                message = "Η εισαγωγή ολοκληρώθηκε. Σύνολο εγγραφών: " + imported.first + (if (imported.second > 0) " · Παραλείφθηκαν " + imported.second + " μη υποστηριζόμενες ή μη έγκυρες εγγραφές." else ".")
             } catch (error: Exception) {
                 message = error.message ?: "Η εισαγωγή απέτυχε."
             } finally { loading = false }
@@ -585,7 +585,7 @@ fun ActivityFeatureScreen(
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ΕΙΣΑΓΩΓΗ ΚΑΙ ΑΝΤΙΓΡΑΦΑ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !loading, onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/json")) }) { Text("Εισαγωγή JSON") }
+                    Button(enabled = !loading, onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/json", "application/xml", "text/xml")) }) { Text("Εισαγωγή JSON / Apple XML") }
                     Button(enabled = !loading, onClick = { exportJsonLauncher.launch("activity-backup.json") }) { Text("Εξαγωγή JSON") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -665,4 +665,105 @@ private fun ActivityMetric(label: String, value: String, modifier: Modifier = Mo
             Text(label, color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+
+private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
+    val allowed = mapOf(
+        "steps" to (0.0..1000000.0),
+        "heart_rate" to (1.0..300.0),
+        "resting_heart_rate" to (1.0..300.0),
+        "spo2" to (0.0..100.0),
+        "sleep" to (0.0..1440.0),
+        "active_calories" to (0.0..30000.0),
+        "cycling_distance" to (0.0..2000.0)
+    )
+    val totals = setOf("steps", "sleep", "active_calories", "cycling_distance")
+    val rows = JSONArray()
+    var skipped = 0
+
+    fun append(source: String, type: String, start: String, end: String, value: Double, id: String?) {
+        require(source.isNotBlank() && source.length <= 120)
+        require(type in allowed && value.isFinite() && value in allowed.getValue(type))
+        val startInstant = Instant.parse(start)
+        val endInstant = Instant.parse(end)
+        require(!endInstant.isBefore(startInstant))
+        if (type in totals) require(endInstant != startInstant)
+        if (type == "steps") require(value % 1.0 == 0.0)
+        if (type == "sleep") require(value <= Duration.between(startInstant, endInstant).toMillis() / 60000.0 + 0.001)
+        val stableId = id?.takeIf { it.isNotBlank() && it.length <= 200 } ?: run {
+            val sourceKey = source + "|" + type + "|" + start + "|" + end
+            MessageDigest.getInstance("SHA-256").digest(sourceKey.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+        rows.put(JSONObject().put("source", source.trim()).put("type", type).put("start", startInstant.toString()).put("end", endInstant.toString()).put("value", value).put("id", stableId))
+        require(rows.length() <= 250000) { "Το αρχείο περιέχει υπερβολικά πολλές εγγραφές." }
+    }
+
+    if (!raw.trimStart().startsWith("<")) {
+        val root = JSONObject(raw)
+        require(root.optInt("version") == 1) { "Μη υποστηριζόμενη έκδοση αρχείου." }
+        val incoming = root.optJSONArray("records") ?: throw IllegalArgumentException("Δεν βρέθηκε ιστορικό μετρήσεων.")
+        for (index in 0 until incoming.length()) {
+            val row = incoming.optJSONObject(index)
+            try {
+                require(row != null)
+                val value = row.opt("value")
+                require(value is Number)
+                append(row.optString("source"), row.optString("type"), row.optString("start"), row.optString("end"), value.toDouble(), row.optString("id").takeIf { it.isNotBlank() })
+            } catch (_: Exception) { skipped++ }
+        }
+        require(rows.length() > 0 || incoming.length() == 0) { "Δεν βρέθηκαν έγκυρες μετρήσεις στο αρχείο." }
+        return Pair(rows, skipped)
+    }
+
+    val parser = Xml.newPullParser()
+    parser.setInput(StringReader(raw))
+    val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z", Locale.US)
+    val map = mapOf(
+        "HKQuantityTypeIdentifierStepCount" to ("steps" to "count"),
+        "HKQuantityTypeIdentifierHeartRate" to ("heart_rate" to "count/min"),
+        "HKQuantityTypeIdentifierRestingHeartRate" to ("resting_heart_rate" to "count/min"),
+        "HKQuantityTypeIdentifierOxygenSaturation" to ("spo2" to "%"),
+        "HKQuantityTypeIdentifierActiveEnergyBurned" to ("active_calories" to "kcal"),
+        "HKQuantityTypeIdentifierDistanceCycling" to ("cycling_distance" to "km")
+    )
+    var rootFound = false
+    var event = parser.eventType
+    while (event != XmlPullParser.END_DOCUMENT) {
+        if (event == XmlPullParser.START_TAG && parser.name == "HealthData") rootFound = true
+        if (event == XmlPullParser.START_TAG && parser.name == "Record") {
+            try {
+                val typeName = parser.getAttributeValue(null, "type").orEmpty()
+                val rawStart = parser.getAttributeValue(null, "startDate").orEmpty()
+                val rawEnd = parser.getAttributeValue(null, "endDate").orEmpty()
+                val source = "Apple Health/" + parser.getAttributeValue(null, "sourceName").orEmpty().ifBlank { "Unknown" }
+                val start = OffsetDateTime.parse(rawStart, dateFormatter).toInstant().toString()
+                val end = OffsetDateTime.parse(rawEnd, dateFormatter).toInstant().toString()
+                if (typeName == "HKCategoryTypeIdentifierSleepAnalysis") {
+                    val category = parser.getAttributeValue(null, "value").orEmpty()
+                    if (category in setOf("HKCategoryValueSleepAnalysisAsleep", "HKCategoryValueSleepAnalysisAsleepUnspecified", "HKCategoryValueSleepAnalysisAsleepCore", "HKCategoryValueSleepAnalysisAsleepDeep", "HKCategoryValueSleepAnalysisAsleepREM")) {
+                        val minutes = Duration.between(Instant.parse(start), Instant.parse(end)).toMillis() / 60000.0
+                        append(source, "sleep", start, end, minutes, null)
+                    } else skipped++
+                } else {
+                    val mapping = map[typeName]
+                    if (mapping == null) skipped++ else {
+                        val rawValue = parser.getAttributeValue(null, "value").orEmpty()
+                        val unit = parser.getAttributeValue(null, "unit").orEmpty()
+                        require(unit == mapping.second || (mapping.first == "cycling_distance" && unit == "m") || (mapping.first == "active_calories" && unit == "kJ"))
+                        var value = rawValue.toDouble()
+                        if (mapping.first == "spo2") value *= 100.0
+                        if (mapping.first == "cycling_distance" && unit == "m") value /= 1000.0
+                        if (mapping.first == "active_calories" && unit == "kJ") value /= 4.184
+                        append(source, mapping.first, start, end, value, null)
+                    }
+                }
+            } catch (_: Exception) { skipped++ }
+        }
+        event = parser.next()
+    }
+    require(rootFound) { "Το XML δεν είναι έγκυρο Apple Health export." }
+    require(rows.length() > 0 || skipped == 0) { "Δεν βρέθηκαν υποστηριζόμενες μετρήσεις στο Apple Health export." }
+    return Pair(rows, skipped)
 }
