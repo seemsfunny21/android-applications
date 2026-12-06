@@ -136,7 +136,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             TextButton(onClick = { showSearch = true }) { Text("⌖ ${place.name}") }
             TextButton(onClick = { refresh() }, enabled = !loading) { Text(if (loading) "…" else "↻") }
         }
