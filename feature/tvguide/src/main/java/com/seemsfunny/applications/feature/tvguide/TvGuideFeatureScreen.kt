@@ -56,9 +56,9 @@ private val EPG_SOURCES = listOf(
     "https://iptv-epg.org/files/epg-gr.xml",
     "https://www.open-epg.com/files/greece.xml"
 )
-private val tvPanel = Color(0xFF102844)
-private val tvAccent = Color(0xFF75B7FF)
-private val tvMuted = Color(0xFFB8C7D9)
+private val tvPanel = Color(0xFF17365F)
+private val tvAccent = Color(0xFF80B8FF)
+private val tvMuted = Color(0xFFE1EDFF)
 private val tvZone: TimeZone get() = TimeZone.getTimeZone("Europe/Athens")
 
 private data class TvProgram(
