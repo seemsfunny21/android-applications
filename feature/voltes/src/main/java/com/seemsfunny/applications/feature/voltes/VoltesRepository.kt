@@ -212,4 +212,28 @@ object VoltesRepository {
         )
         clearSecret(context, "signup-$rideId")
     }
+
+    /** Calls the existing server-authoritative Voltes activity/economy API. */
+    fun gameAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό προφίλ της Ποδηλασίας.")
+        val payload = JSONObject(fields.toString()).put("action", action).put("memberToken", token)
+        return post("voltes-game", payload)
+    }
+
+    /** Calls the existing bicycle/service API; ownership is validated by the Edge Function. */
+    fun bikeAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val token = memberToken(context)
+            ?: throw IllegalStateException("Συνδέσου στο προσωπικό προφίλ της Ποδηλασίας.")
+        val payload = JSONObject(fields.toString()).put("action", action)
+            .put("memberToken", token).put("memberName", restoreSession(context)?.name.orEmpty())
+        return post("bike-services", payload)
+    }
+
+    /** Calls the existing ride/admin API with the currently saved credentials. */
+    fun rideAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val payload = JSONObject(fields.toString()).put("action", action)
+        memberToken(context)?.let { payload.put("memberToken", it) }
+        return post("rapid-responder", payload)
+    }
 }
