@@ -76,6 +76,18 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
 
                 when (tab) {
+                    "sport", "shop", "bike" -> {
+                        if (member == null) {
+                            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Text("Συνδέσου από το Προφίλ για να συνεχίσεις.", color = muted)
+                                    Button(onClick = { tab = "profile" }) { Text("Σύνδεση μέλους") }
+                                }
+                            }
+                        } else {
+                            VoltesExtrasScreen(context, member!!.name, tab, Modifier.weight(1f))
+                        }
+                    }
                     "profile" -> {
                         if (member != null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
@@ -218,7 +230,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    listOf("rides" to ("⌂" to "Βόλτες"), "history" to ("◷" to "Ιστορικό"), "profile" to ("●" to "Προφίλ")).forEach { (key, item) ->
+                    listOf("rides" to ("⌂" to "Βόλτες"), "history" to ("◷" to "Ιστορικό"), "sport" to ("🏃" to "Άθληση"), "shop" to ("🛒" to "Κατάστημα"), "bike" to ("🔧" to "Ποδήλατο"), "profile" to ("●" to "Προφίλ")).forEach { (key, item) ->
                         Column(
                             Modifier.weight(1f).heightIn(min = 54.dp)
                                 .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
