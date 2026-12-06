@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -178,7 +176,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
             if (members.isNotEmpty()) {
                 item { Text(title + " · " + members.size, color = Color.White, style = MaterialTheme.typography.titleMedium) }
                 items(members, key = { it.id }) { person ->
-                    Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
+                    NativeCard() {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             WorkAvatar(person)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -197,7 +195,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
         if (inactiveMembers.isNotEmpty()) {
             item { Text("Ανενεργοί · " + inactiveMembers.size, color = Color.White, style = MaterialTheme.typography.titleMedium) }
             items(inactiveMembers, key = { it.id }) { person ->
-                Card(colors = CardDefaults.cardColors(containerColor = workPanel)) {
+                NativeCard() {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         WorkAvatar(person)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
