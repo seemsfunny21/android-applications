@@ -21,7 +21,7 @@ private val NativeButtonForeground = Color(0xFFF2F8FF)
 private val NativeButtonAccent = Color(0xFF70BFFF)
 private val NativeButtonSecondaryBackground = Color(0xFF22558F)
 private val NativeButtonSecondaryBorder = Color(0xFF547EB0)
-private val NativeButtonSelectedBorder = Color(0x883998FF)
+private val NativeButtonSelectedBorder = Color(0xFF80B8FF)
 private val NativeButtonRadius = 13.dp
 private val NativeButtonMinHeight = 40.dp
 private val NativeButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -49,7 +49,7 @@ fun Button(
         shadowElevation = if (false ) 1.dp else 0.dp
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -79,7 +79,7 @@ fun OutlinedButton(
         border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -109,7 +109,7 @@ fun TextButton(
         border = null
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
