@@ -669,10 +669,13 @@ fun ActivityFeatureScreen(
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ΠΡΟΣΦΑΤΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
-                val historyCutoff = Instant.now().minus(Duration.ofDays(historyDays.toLong()))
+                val historyCutoff = LocalDate.now().minusDays((historyDays - 1).toLong())
                 val recent = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
                     .filter { selectedSource.isBlank() || it.optString("source") == selectedSource }
-                    .filter { runCatching { Instant.parse(it.optString("start")) >= historyCutoff }.getOrDefault(false) }
+                    .filter { row ->
+                        val stamp = if (row.optString("type") == "sleep") row.optString("end") else row.optString("start")
+                        runCatching { Instant.parse(stamp).atZone(ZoneId.systemDefault()).toLocalDate() >= historyCutoff }.getOrDefault(false)
+                    }
                     .sortedByDescending { it.optString("end") }.take(40)
                 if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
                 recent.forEach { row ->
