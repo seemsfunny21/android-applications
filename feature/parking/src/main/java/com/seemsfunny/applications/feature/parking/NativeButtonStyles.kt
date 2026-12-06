@@ -72,7 +72,7 @@ fun OutlinedButton(
     contentPadding: PaddingValues = NativeButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(NativeButtonRadius)
+    val shape = RoundedCornerShape(12.dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -100,8 +100,8 @@ fun TextButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 32.dp)
-            .background(Brush.linearGradient(listOf(NativeSecondaryTop, NativeSecondaryBottom)), RoundedCornerShape(NativeButtonRadius)),
-        shape = RoundedCornerShape(NativeButtonRadius),
+            .background(Brush.linearGradient(listOf(NativeSecondaryTop, NativeSecondaryBottom)), RoundedCornerShape(12.dp)),
+        shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
         contentColor = if (enabled) NativeButtonAccent else NativeButtonAccent.copy(alpha = 0.5f),
         border = BorderStroke(1.dp, NativeSecondaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
