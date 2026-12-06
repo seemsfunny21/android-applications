@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -85,7 +86,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Άδειες", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Άδειες", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Σήμερα · " + leaveDateLabel(serverDate), color = leaveMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
         }
