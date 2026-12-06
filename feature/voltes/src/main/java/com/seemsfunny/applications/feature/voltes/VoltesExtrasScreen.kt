@@ -41,6 +41,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var planAmount by remember { mutableStateOf("20") }
     var planDuration by remember { mutableStateOf("90") }
     var chatDraft by remember { mutableStateOf("") }
+    var chatRecipientId by remember { mutableStateOf("") }
     var giftRecipientId by remember { mutableStateOf("") }
     var giftVisible by remember { mutableStateOf(true) }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
@@ -281,18 +282,31 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                 Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Μηνύματα ομάδας", color = Color.White, fontWeight = FontWeight.Bold)
+                        val members = game?.optJSONArray("members") ?: JSONArray()
+                        Text("Παραλήπτης · κενό για δημόσιο μήνυμα", color = exText, fontSize = 11.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (0 until members.length()).forEach { index ->
+                                val person = members.optJSONObject(index) ?: JSONObject()
+                                val id = person.optString("id")
+                                if (id.isNotBlank() && person.optString("name") != memberName) {
+                                    FilterChip(selected = chatRecipientId == id, onClick = { chatRecipientId = if (chatRecipientId == id) "" else id }, label = { Text(person.optString("name")) })
+                                }
+                            }
+                        }
                         val messages = game?.optJSONArray("messages") ?: JSONArray()
                         (0 until messages.length()).forEach { index ->
                             val msg = messages.optJSONObject(index) ?: JSONObject()
                             Text(msg.optString("name") + ": " + msg.optString("body"), color = exText, fontSize = 12.sp)
                         }
-                        OutlinedTextField(value = chatDraft, onValueChange = { if (it.length <= 500) chatDraft = it }, label = { Text("Νέο δημόσιο μήνυμα") }, minLines = 2)
+                        OutlinedTextField(value = chatDraft, onValueChange = { if (it.length <= 500) chatDraft = it }, label = { Text(if (chatRecipientId.isBlank()) "Νέο δημόσιο μήνυμα" else "Ιδιωτικό μήνυμα") }, minLines = 2)
                         Button(enabled = !busy && chatDraft.isNotBlank(), onClick = {
                             scope.launch {
                                 busy = true
                                 try {
-                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "message", JSONObject().put("body", chatDraft.trim())) }
-                                    chatDraft = ""; message = "Το μήνυμα στάλθηκε."
+                                    val payload = JSONObject().put("body", chatDraft.trim())
+                                    if (chatRecipientId.isNotBlank()) payload.put("target", chatRecipientId)
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "message", payload) }
+                                    chatDraft = ""; chatRecipientId = ""; message = "Το μήνυμα στάλθηκε."
                                 } catch (e: Exception) { message = e.message ?: "Η αποστολή απέτυχε." }
                                 finally { busy = false }
                             }
