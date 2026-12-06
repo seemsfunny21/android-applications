@@ -76,6 +76,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
 
                 when (tab) {
+                    "admin" -> {
+                        VoltesAdminScreen(context, onBack = { tab = "profile" }, modifier = Modifier.weight(1f))
+                    }
                     "sport", "shop", "bike" -> {
                         if (member == null) {
                             Card(colors = CardDefaults.cardColors(containerColor = panel)) {
@@ -95,6 +98,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     Text("Το προφίλ σου", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     Text(member!!.name, color = accent, fontSize = 18.sp)
                                     Text("Η συνεδρία αποθηκεύεται κρυπτογραφημένα στη συσκευή.", color = muted, fontSize = 12.sp)
+                                    Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("Διαχείριση Ποδηλασίας") }
                                     Button(enabled = !loading, onClick = {
                                         scope.launch {
                                             loading = true
