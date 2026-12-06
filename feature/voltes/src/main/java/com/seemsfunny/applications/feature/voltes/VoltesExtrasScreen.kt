@@ -213,6 +213,16 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         (0 until services.length()).forEach { i ->
                             val x = services.optJSONObject(i) ?: JSONObject()
                             Text(x.optString("service_date") + " · " + x.optString("work") + " · " + (x.opt("km") ?: "—") + " km", color = exText)
+                            TextButton(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "deleteService", JSONObject().put("bikeId", x.optString("bike_id")).put("id", x.optString("id"))) }
+                                        loadBike(); message = "Η καταχώριση σέρβις διαγράφηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η διαγραφή απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Διαγραφή σέρβις", color = Color(0xFFFFB4B4)) }
                         }
                     }
                 }
@@ -241,6 +251,18 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         (0 until tasks.length()).forEach { i ->
                             val t = tasks.optJSONObject(i) ?: JSONObject()
                             Text(t.optString("label") + " · " + (t.opt("interval_km") ?: "—") + " km / " + (t.opt("interval_days") ?: "—") + " ημέρες", color = exText)
+                            TextButton(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val allBikes = bike?.optJSONArray("bikes") ?: JSONArray()
+                                        val b = (0 until allBikes.length()).mapNotNull { allBikes.optJSONObject(it) }.firstOrNull { it.optString("id") == t.optString("bike_id") } ?: throw IllegalStateException("Δεν βρέθηκε το ποδήλατο.")
+                                        withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "deleteMaintenance", JSONObject().put("bikeId", b.optString("id")).put("id", t.optString("id"))) }
+                                        loadBike(); message = "Ο προγραμματισμένος έλεγχος διαγράφηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η διαγραφή απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Διαγραφή ελέγχου", color = Color(0xFFFFB4B4)) }
                             Button(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
