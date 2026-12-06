@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -67,6 +70,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     val auditRows = remember { mutableStateListOf<DromologiaAuditEntry>() }
     var isAdmin by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf("today") }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var auditBusy by remember { mutableStateOf(false) }
@@ -247,8 +251,9 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     val drivers = allDrivers.filter { it.active }
     val driverNames = allDrivers.associate { it.id to it.name }
 
+    Column(Modifier.fillMaxSize().background(Color(0xFF0B1220))) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0B1220)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -256,28 +261,15 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             Text("Δρομολόγια", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Row {
                 TextButton(onClick = { refresh() }, enabled = !loading) { Text("↻") }
+                TextButton(onClick = { showSettings = true }) { Text("⚙") }
                 TextButton(onClick = onLogout) { Text("Έξοδος") }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (listOf("today" to "Σήμερα", "history" to "Ιστορικό", "stats" to "Στατιστικά", "drivers" to "Οδηγοί") + if (isAdmin) listOf("audit" to "Έλεγχος") else emptyList()).forEach { (key, label) ->
-                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, fontSize = 10.sp, color = if (tab == key) Color(0xFF80B8FF) else Color(0xFFD7E6FB)) }
-            }
-        }
+
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
             Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
         }
         if (status.isNotBlank()) Text(status, color = Color(0xFFD7E6FB), fontSize = 10.sp)
-        NativeModulePushCard(
-            title = "🔔 Native ειδοποιήσεις Δρομολογίων",
-            enabled = pushEnabled,
-            busy = pushBusy,
-            message = pushMessage,
-            prerequisite = "Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση εργασίας.",
-            onEnable = { requestDromologiaPush() },
-            onTest = { testDromologiaPush() },
-            onDisable = { disableDromologiaPush() }
-        )
         if (loading) Text("Φόρτωση…", color = Color(0xFF80B8FF), fontSize = 11.sp)
 
         when (tab) {
@@ -396,6 +388,55 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 Text("Η διαχείριση ονομάτων οδηγών γίνεται από το κοινό μητρώο Προσωπικού.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
             }
         }
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .background(Color(0xF8122B50))
+            .border(1.dp, Color(0xFF4B7DBF))
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά")).forEach { (key, item) ->
+            Column(
+                Modifier.weight(1f).heightIn(min = 55.dp)
+                    .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
+                    .clickable { tab = key }
+                    .padding(vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(item.first, color = if (tab == key) Color.White else Color(0xFFD0DFF7), fontSize = 23.sp, lineHeight = 24.sp)
+                Text(item.second, color = if (tab == key) Color.White else Color(0xFFD0DFF7), fontSize = 11.sp, maxLines = 1)
+            }
+        }
+    }
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Ρυθμίσεις") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NativeModulePushCard(
+                        title = "🔔 Ειδοποιήσεις δρομολογίων",
+                        enabled = pushEnabled,
+                        busy = pushBusy,
+                        message = pushMessage,
+                        prerequisite = "Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση εργασίας.",
+                        onEnable = { requestDromologiaPush() },
+                        onTest = { testDromologiaPush() },
+                        onDisable = { disableDromologiaPush() }
+                    )
+                    if (isAdmin) {
+                        TextButton(onClick = { tab = "drivers"; showSettings = false }) { Text("Οδηγοί") }
+                        TextButton(onClick = { tab = "audit"; showSettings = false }) { Text("Ιστορικό ελέγχου Admin") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Κλείσιμο") } }
+        )
     }
 
     correctRun?.let { run ->
