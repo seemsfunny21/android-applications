@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -173,7 +174,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Υπενθυμίσεις", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
             Text("Προβολή", color = muted, style = MaterialTheme.typography.labelLarge)
