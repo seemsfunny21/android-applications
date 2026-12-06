@@ -405,7 +405,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
        .shadow(7.dp,cardShape)
        .clip(cardShape)
        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
-       .border(1.dp,Color(0x7A5DA8F2),cardShape)
+       .border(if (firstOrderPick == entry.id) 2.dp else 1.dp, if (firstOrderPick == entry.id) Color(0xFF76DDB6) else Color(0x7A5DA8F2),cardShape)
        .clickable { handleEntryTap(entry) }
        .padding(horizontal=3.dp,vertical=13.dp),
       horizontalAlignment=Alignment.CenterHorizontally,
