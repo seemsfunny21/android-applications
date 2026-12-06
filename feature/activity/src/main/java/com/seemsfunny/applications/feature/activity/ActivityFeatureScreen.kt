@@ -143,6 +143,7 @@ fun ActivityFeatureScreen(
                     Pair(merged.getJSONArray("records").length(), parsed.second)
                 }
                 refreshLocalRecords()
+                backupPassword = ""; backupConfirm = ""
                 message = "Η εισαγωγή ολοκληρώθηκε. Σύνολο εγγραφών: " + imported.first + (if (imported.second > 0) " · Παραλείφθηκαν " + imported.second + " μη υποστηριζόμενες ή μη έγκυρες εγγραφές." else ".")
             } catch (error: Exception) {
                 message = error.message ?: "Η εισαγωγή απέτυχε."
