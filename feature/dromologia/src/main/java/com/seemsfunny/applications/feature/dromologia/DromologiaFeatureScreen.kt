@@ -209,8 +209,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("‹  Όλες οι εφαρμογές", color = accent)
-            Button(onClick = onBack) { Text("Επιστροφή") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Δρομολόγια", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Καταχωρίσεις αναχώρησης και άφιξης · συγχρονισμός σε πραγματικό χρόνο", color = muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
