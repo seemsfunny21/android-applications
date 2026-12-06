@@ -5,7 +5,7 @@ import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.waitForIdle
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -34,14 +34,17 @@ class NativeSuiteLaunchTest {
             "Παιχνίδια"
         )
 
-        composeRule.waitForIdle()
         entries.forEach { title ->
             composeRule.onNodeWithText(title).performClick()
-            composeRule.waitForIdle()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.")
                 .assertDoesNotExist()
             composeRule.onNodeWithText("Εφαρμογές").performClick()
-            composeRule.waitForIdle()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
         }
         composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
