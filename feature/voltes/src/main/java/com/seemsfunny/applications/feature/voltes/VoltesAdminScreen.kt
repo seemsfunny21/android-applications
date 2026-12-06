@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +58,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Διαχείριση Ποδηλασίας", color = Color.White, fontWeight = FontWeight.Bold)
                 if (!loggedIn) {
-                    OutlinedTextField(value = pin, onValueChange = { if (it.length <= 256) pin = it }, label = { Text("PIN διαχειριστή") }, singleLine = true)
+                    OutlinedTextField(value = pin, onValueChange = { if (it.length <= 256) pin = it }, label = { Text("PIN διαχειριστή") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                     Button(enabled = !busy && pin.length in 4..256, onClick = {
                         scope.launch {
                             busy = true
