@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -20,11 +19,8 @@ private val NativeButtonBackground = Color(0xFF20334C)
 private val NativeButtonBorder = Color(0xFF405672)
 private val NativeButtonForeground = Color(0xFFF1F6FC)
 private val NativeButtonAccent = Color(0xFF9DB9D6)
-private val NativeButtonSelectedBackground = Color(0xFF17694E)
 private val NativeButtonSelectedBorder = Color(0xFF42B78F)
 private val NativeButtonRadius = 9.dp
-private val NativeButtonMinHeight = 40.dp
-private val NativeButtonPadding = PaddingValues(horizontal = 9.dp, vertical = 9.dp)
 private val NativeButtonMinHeight = 40.dp
 private val NativeButtonPadding = PaddingValues(horizontal = 9.dp, vertical = 9.dp)
 
@@ -48,7 +44,7 @@ fun Button(
         color = if (enabled) background else background.copy(alpha = 0.55f),
         contentColor = if (enabled) foreground else foreground.copy(alpha = 0.68f),
         border = BorderStroke(1.dp, if (enabled) selectedBorder else selectedBorder.copy(alpha = 0.45f)),
-        shadowElevation = if (false ) 1.dp else 0.dp
+        shadowElevation = 0.dp
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
