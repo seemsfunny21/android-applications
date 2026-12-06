@@ -142,7 +142,7 @@ fun WorkDirectoryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές", color = Color(0xFFE5EFFF)) }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text(if (isStaffMode) "Προσωπικό" else "Άδειες", color = Color(0xFFE5EFFF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row {
                 TextButton(onClick = { reload() }, enabled = !loading) { Text("↻", color = Color(0xFFE5EFFF)) }
