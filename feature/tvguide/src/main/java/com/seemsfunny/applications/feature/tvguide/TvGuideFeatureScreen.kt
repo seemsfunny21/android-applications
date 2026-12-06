@@ -56,8 +56,8 @@ private val EPG_SOURCES = listOf(
 )
 private val tvPanel = Color(0xFF132F50)
 private val tvBackground=Brush.radialGradient(listOf(Color(0xFF0A1D35),Color(0xFF071426)))
-private val tvAccent = Color(0xFF80B8FF)
-private val tvMuted = Color(0xFFE1EDFF)
+private val tvAccent = Color(0xFF34A0FF)
+private val tvMuted = Color(0xFFAEC6E6)
 private val tvZone: TimeZone get() = TimeZone.getTimeZone("Europe/Athens")
 
 private data class TvProgram(
