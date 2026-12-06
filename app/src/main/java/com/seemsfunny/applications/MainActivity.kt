@@ -26,6 +26,10 @@ import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
 import com.seemsfunny.applications.feature.tvguide.TVGuideFeatureScreen
 import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
+import com.seemsfunny.applications.feature.dromologia.DromologiaFeatureScreen
+import com.seemsfunny.applications.feature.apothiki.ApothikiFeatureScreen
+import gr.seemsfunny.activitybridge.NativeAuthRepository
+import androidx.compose.ui.platform.LocalContext
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
 import java.io.File
@@ -175,6 +179,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
+ val context = LocalContext.current
  var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else null) }
  LaunchedEffect(pairCode) { if(pairCode!=null) selected="activity" }
  if(selected==null) {
@@ -207,6 +212,10 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   TVGuideFeatureScreen(onBack={selected=null})
  } else if(selected=="weather") {
   WeatherFeatureScreen(onBack={selected=null})
+ } else if(selected=="dromologia") {
+  DromologiaFeatureScreen(onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
+ } else if(selected=="apothiki") {
+  ApothikiFeatureScreen(onBack={selected=null},onLogout={NativeAuthRepository.logout(context);selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
