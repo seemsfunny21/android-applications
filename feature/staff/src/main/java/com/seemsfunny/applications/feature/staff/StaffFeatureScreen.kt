@@ -89,8 +89,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("‹  Όλες οι εφαρμογές", color = workAccent)
-        Button(onClick = onBack) { Text("Επιστροφή") }
+        Button(onClick = onBack) { Text("‹ Εφαρμογές") }
         Text("Σύνδεση προσωπικού", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         Text("Επίλεξε το εγκεκριμένο προφίλ σου και πληκτρολόγησε το PIN ή τον κωδικό.", color = workMuted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,8 +163,7 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("‹  Όλες οι εφαρμογές", color = workAccent)
-            Button(onClick = onBack) { Text("Επιστροφή") }
+            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
             Text("Προσωπικό", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text(data.staff.count { it.active }.toString() + " ενεργοί εργαζόμενοι", color = workMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
