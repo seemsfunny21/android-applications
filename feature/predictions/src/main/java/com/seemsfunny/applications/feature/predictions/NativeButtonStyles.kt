@@ -15,14 +15,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 
-private val NativeButtonBackground = Color.Transparent
-private val NativeButtonBorder = Color(0x8839D98A)
+private val NativeButtonBackground = Color(0xFF22436A)
+private val NativeButtonBorder = Color(0xFF335575)
 private val NativeButtonForeground = Color(0xFFF2FFF8)
-private val NativeButtonAccent = Color(0xFF39D98A)
+private val NativeButtonAccent = Color(0xFFA9D6FF)
+private val NativeButtonSecondaryBackground = Color(0xFF1B3350)
+private val NativeButtonSecondaryBorder = Color(0xFF335575)
 private val NativeButtonSelectedBorder = Color(0x8839D98A)
-private val NativeButtonRadius = 10.dp
-private val NativeButtonMinHeight = 40.dp
-private val NativeButtonPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp)
+private val NativeButtonRadius = 12.dp
+private val NativeButtonMinHeight = 44.dp
+private val NativeButtonPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)
 
 @Composable
 fun Button(
@@ -72,9 +74,9 @@ fun OutlinedButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
-        color = Color.Transparent,
+        color = NativeButtonSecondaryBackground,
         contentColor = NativeButtonForeground,
-        border = BorderStroke(1.dp, if (enabled) NativeButtonBorder else NativeButtonBorder.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
