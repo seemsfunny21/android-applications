@@ -418,7 +418,8 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
 /** Restores scheduled reminders after Android restarts the device. */
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
+            intent.action != "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") return
         ReminderStore.read(context).asSequence()
             .filter { it.enabled }
             .forEach { ReminderAlarms.schedule(context, it) }
