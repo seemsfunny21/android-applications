@@ -4,8 +4,8 @@ import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -16,8 +16,25 @@ class NativeSuiteLaunchTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun openLauncherEntry(title: String) {
+        composeRule.onNodeWithText(title).performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.")
+            .assertDoesNotExist()
+    }
+
+    private fun returnToLauncher() {
+        composeRule.onNodeWithText("Εφαρμογές").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
+    }
+
     @Test
-    fun everySuiteEntryOpensAndReturnsToLauncher() {
+    fun everySuiteEntryAndBothIncludedGamesOpenAndReturnToLauncher() {
         val entries = listOf(
             "Admin",
             "Ποδηλασία",
@@ -35,18 +52,25 @@ class NativeSuiteLaunchTest {
         )
 
         entries.forEach { title ->
-            composeRule.onNodeWithText(title).performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithText("Η native ενότητα προετοιμάζεται.")
-                .assertDoesNotExist()
-            composeRule.onNodeWithText("Εφαρμογές").performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
+            openLauncherEntry(title)
+            returnToLauncher()
         }
-        composeRule.onNodeWithText("Οι εφαρμογές μου").assertExists()
+
+        // The Games launcher card is a hub; verify both in-scope native game screens too.
+        openLauncherEntry("Παιχνίδια")
+        composeRule.onNodeWithText("Sudoku").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Sudoku").assertExists()
+        returnToLauncher()
+
+        openLauncherEntry("Παιχνίδια")
+        composeRule.onNodeWithText("Reversi").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Reversi").assertExists()
+        returnToLauncher()
     }
 }
