@@ -611,6 +611,22 @@ fun ActivityFeatureScreen(
                     ActivityMetric("Ενεργές θερμίδες", sumToday("active_calories"), Modifier.weight(1f))
                     ActivityMetric("Ποδηλασία · km", sumToday("cycling_distance"), Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Βάρος · kg", latestValue("weight"), Modifier.weight(1f))
+                    ActivityMetric("Αναπνοές/min", latestValue("respiratory_rate"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Πίεση · συστολική", latestValue("blood_pressure_systolic"), Modifier.weight(1f))
+                    ActivityMetric("Πίεση · διαστολική", latestValue("blood_pressure_diastolic"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Θερμοκρασία · °C", latestValue("body_temperature"), Modifier.weight(1f))
+                    ActivityMetric("VO₂ max", latestValue("vo2_max"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Συνολικές kcal", sumToday("total_calories"), Modifier.weight(1f))
+                    ActivityMetric("Υψομετρικά · m", sumToday("elevation_gained"), Modifier.weight(1f))
+                }
                 Button(onClick = { selectedTab = "settings" }, modifier = Modifier.fillMaxWidth()) { Text("Σύνδεση και συγχρονισμός") }
             }
         }
@@ -749,6 +765,17 @@ fun ActivityFeatureScreen(
                         "sleep" -> "Ύπνος"
                         "active_calories" -> "Ενεργές θερμίδες"
                         "cycling_distance" -> "Ποδηλατική απόσταση"
+                        "total_calories" -> "Συνολικές θερμίδες"
+                        "blood_pressure_systolic" -> "Πίεση συστολική"
+                        "blood_pressure_diastolic" -> "Πίεση διαστολική"
+                        "body_temperature" -> "Θερμοκρασία σώματος"
+                        "weight" -> "Βάρος"
+                        "respiratory_rate" -> "Αναπνευστικός ρυθμός"
+                        "vo2_max" -> "VO₂ max"
+                        "basal_metabolic_rate" -> "Βασικός μεταβολισμός"
+                        "body_fat" -> "Σωματικό λίπος"
+                        "floors_climbed" -> "Όροφοι"
+                        "elevation_gained" -> "Υψομετρική"
                         else -> row.optString("type")
                     }
                     Text(label + " · " + row.optDouble("value") + " · " + row.optString("source"), color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
@@ -880,9 +907,20 @@ private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
         "spo2" to (0.0..100.0),
         "sleep" to (0.0..1440.0),
         "active_calories" to (0.0..30000.0),
-        "cycling_distance" to (0.0..2000.0)
+        "cycling_distance" to (0.0..2000.0),
+        "total_calories" to (0.0..50000.0),
+        "blood_pressure_systolic" to (20.0..300.0),
+        "blood_pressure_diastolic" to (10.0..300.0),
+        "body_temperature" to (0.0..100.0),
+        "weight" to (0.0..1000.0),
+        "respiratory_rate" to (0.0..1000.0),
+        "vo2_max" to (0.0..100.0),
+        "basal_metabolic_rate" to (0.0..10000.0),
+        "body_fat" to (0.0..100.0),
+        "floors_climbed" to (0.0..1000000.0),
+        "elevation_gained" to (-1000000.0..1000000.0)
     )
-    val totals = setOf("steps", "sleep", "active_calories", "cycling_distance")
+    val totals = setOf("steps", "sleep", "active_calories", "cycling_distance", "total_calories", "floors_climbed", "elevation_gained")
     val rows = JSONArray()
     var skipped = 0
 
