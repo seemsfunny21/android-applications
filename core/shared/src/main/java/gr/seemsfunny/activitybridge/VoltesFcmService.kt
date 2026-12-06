@@ -1,7 +1,5 @@
 package gr.seemsfunny.activitybridge
 
-import com.seemsfunny.applications.MainActivity
-
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -52,7 +50,7 @@ class VoltesFcmService : FirebaseMessagingService() {
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val open = Intent(this, MainActivity::class.java).apply {
+        val open = Intent().setClassName(this, "com.seemsfunny.applications.MainActivity").apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("open_module", module)
         }
