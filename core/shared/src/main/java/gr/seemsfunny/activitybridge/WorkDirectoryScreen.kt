@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -107,7 +110,7 @@ fun WorkDirectoryScreen(
     }
 
     fun saveStaff() {
-        val name = editName.trim().replace(Regex("\\\\s+"), " ")
+        val name = editName.trim().replace(Regex("\\s+"), " ")
         if (name.length !in 2..60) { error = "Το όνομα πρέπει να έχει 2–60 χαρακτήρες."; return }
         if (busy) return
         busy = true
@@ -131,25 +134,32 @@ fun WorkDirectoryScreen(
     val byId = snapshot.staff.associateBy { it.id }
     val onLeave = snapshot.leaves.filter { it.startDate <= snapshot.serverDate && it.endDate >= snapshot.serverDate }
 
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
-            Text(if (isStaffMode) "Προσωπικό" else "Άδειες", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().background(Color(0xFF0D203B))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF17365E))
+                .border(1.dp, Color(0xFF4779AB))
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) { Text("‹ Εφαρμογές", color = Color(0xFFE5EFFF)) }
+            Text(if (isStaffMode) "Προσωπικό" else "Άδειες", color = Color(0xFFE5EFFF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row {
-                TextButton(onClick = { reload() }, enabled = !loading) { Text("↻") }
-                TextButton(onClick = onLogout) { Text("Έξοδος") }
+                TextButton(onClick = { reload() }, enabled = !loading) { Text("↻", color = Color(0xFFE5EFFF)) }
+                TextButton(onClick = onLogout) { Text("Έξοδος", color = Color(0xFFE5EFFF)) }
             }
         }
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
-            Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
+            Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD4D4), fontSize = 11.sp)
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFF91AAC4), fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFAFC7E4), fontSize = 10.sp)
 
         if (isStaffMode) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173350))) {
                 Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Κοινό μητρώο", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("${snapshot.staff.count { it.active }} ενεργοί εργαζόμενοι", color = Color(0xFFB5CDE6), fontSize = 10.sp)
@@ -160,9 +170,9 @@ fun WorkDirectoryScreen(
             workRoles.forEach { (role, label) ->
                 val staff = snapshot.staff.filter { it.role == role && normalizeWorkSearch(it.name).contains(normalizedSearch) }
                 if (staff.isNotEmpty()) {
-                    Text("${label} · ${staff.size}", color = Color(0xFFE7F3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("${label} · ${staff.size}", color = Color(0xFFE5EFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     staff.forEach { person ->
-                        Card(colors = CardDefaults.cardColors(containerColor = if (person.active) Color(0xFF173B61) else Color(0xFF102743))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = if (person.active) Color(0xFF173350) else Color(0xFF173350))) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 WorkAvatar(person.name, photos[person.id])
                                 Column(Modifier.weight(1f)) {
@@ -176,7 +186,7 @@ fun WorkDirectoryScreen(
                 }
             }
         } else {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173350))) {
                 Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Σήμερα · ${today.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("el", "GR")))}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     if (onLeave.isEmpty()) Text("Κανείς σε άδεια.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
@@ -190,7 +200,7 @@ fun WorkDirectoryScreen(
                     }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B61))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173350))) {
                 Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Νέα άδεια", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("Επίλεξε εργαζόμενο", color = Color(0xFFB5CDE6), fontSize = 10.sp)
@@ -198,7 +208,7 @@ fun WorkDirectoryScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WorkAvatar(person.name, photos[person.id])
                             TextButton(onClick = { selectedStaff = person.id }) {
-                                Text(if (selectedStaff == person.id) "● ${person.name}" else person.name, color = if (selectedStaff == person.id) Color(0xFF8FC8FF) else Color.White)
+                                Text(if (selectedStaff == person.id) "● ${person.name}" else person.name, color = if (selectedStaff == person.id) Color(0xFFAFDBFF) else Color.White)
                             }
                         }
                     }
@@ -210,11 +220,11 @@ fun WorkDirectoryScreen(
                     Button(onClick = { showLeaveConfirm = true }, enabled = selectedStaff.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση άδειας") }
                 }
             }
-            Text("Ιστορικό αδειών", color = Color(0xFFE7F3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Ιστορικό αδειών", color = Color(0xFFE5EFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             if (snapshot.leaves.isEmpty()) Text("Δεν έχουν καταχωριστεί άδειες.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
             snapshot.leaves.forEach { leave ->
                 val person = byId[leave.staffId]
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173350))) {
                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(person?.name ?: "Παλαιά εγγραφή", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -223,11 +233,12 @@ fun WorkDirectoryScreen(
                                 color = Color(0xFFB5CDE6), fontSize = 10.sp
                             )
                         }
-                        Text("${leave.daysCount} ημέρες", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                        Text("${leave.daysCount} ημέρες", color = Color(0xFFAFDBFF), fontSize = 10.sp)
                         if (snapshot.isAdmin) TextButton(onClick = { deleteLeave = leave }) { Text("Διαγραφή", color = Color(0xFFFFA8B5)) }
                     }
                 }
             }
+        }
         }
     }
 
@@ -318,13 +329,13 @@ private fun WorkAvatar(name: String, dataUrl: String?) {
         Image(bitmap, contentDescription = null, modifier = Modifier.size(42.dp).clip(CircleShape))
     } else {
         Box(Modifier.size(42.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase(), color = Color(0xFF8FC8FF), fontWeight = FontWeight.Bold)
+            Text(name.take(1).uppercase(), color = Color(0xFFAFDBFF), fontWeight = FontWeight.Bold)
         }
     }
 }
 
 private fun normalizeWorkSearch(value: String): String =
     Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
-        .replace(Regex("\\\\p{M}"), "")
+        .replace(Regex("\\p{M}"), "")
         .lowercase(Locale("el", "GR"))
         .replace('ς', 'σ')
