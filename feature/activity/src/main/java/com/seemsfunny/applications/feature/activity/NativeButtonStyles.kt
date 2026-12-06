@@ -25,6 +25,8 @@ private val NativeButtonSelectedBorder = Color(0xFF4576A1)
 private val NativeButtonRadius = 10.dp
 private val NativeButtonMinHeight = 40.dp
 private val NativeButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+private val NativeButtonMinHeight = 40.dp
+private val NativeButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 @Composable
 fun Button(
@@ -66,13 +68,13 @@ fun OutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    contentPadding: PaddingValues = NativeButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 40.dp),
+        modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
         contentColor = NativeButtonForeground,
@@ -105,7 +107,7 @@ fun TextButton(
         modifier = modifier.heightIn(min = 32.dp),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
-        contentColor = NativeButtonAccent,
+        contentColor = NativeButtonForeground,
         border = null
     ) {
         CompositionLocalProvider(
