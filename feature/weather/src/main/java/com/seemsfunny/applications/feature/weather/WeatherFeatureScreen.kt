@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,7 +145,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Καιρός · Ιωάννινα", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Καιρός · Ιωάννινα", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Πρόγνωση Open-Meteo · Europe/Athens", color = weatherMuted, fontSize = 12.sp)
         }
         if (loading && snapshot == null) item { CircularProgressIndicator() }
