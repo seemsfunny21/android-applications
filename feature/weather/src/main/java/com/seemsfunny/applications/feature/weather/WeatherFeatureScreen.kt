@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -148,7 +146,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
         }
         if (loading && snapshot == null) item { CircularProgressIndicator() }
         if (error.isNotBlank()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = weatherPanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(error, color = Color(0xFFFFC078))
                     Button(onClick = { refreshKey++ }) { Text("Νέα προσπάθεια") }
@@ -157,7 +155,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
         }
         snapshot?.let { data ->
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = weatherPanel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${data.temperature}°", color = Color.White, fontSize = 48.sp)
                         Text(data.condition, color = weatherAccent, style = MaterialTheme.typography.titleLarge)
@@ -169,7 +167,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             }
             item {
                 Text("Επόμενες ώρες", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                Card(colors = CardDefaults.cardColors(containerColor = weatherPanel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         data.hours.forEach { hour ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -183,7 +181,7 @@ fun WeatherFeatureScreen(onBack: () -> Unit) {
             }
             item { Text("Πενθήμερη πρόγνωση", color = Color.White, style = MaterialTheme.typography.titleLarge) }
             items(data.days) { day ->
-                Card(colors = CardDefaults.cardColors(containerColor = weatherPanel)) {
+                NativeCard() {
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(day.date, color = Color.White)
