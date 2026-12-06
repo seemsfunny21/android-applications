@@ -5,6 +5,7 @@ import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -266,6 +267,12 @@ fun StaffFeatureScreen(onBack: () -> Unit) {
                 }) { Text("Αποθήκευση") }
             },
             dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Άκυρο") } }
-        )
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF365C84), RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
+            containerColor = Color(0xFF173350),
+            titleContentColor = Color(0xFFE5EFFF),
+            textContentColor = Color(0xFFB8CDE6),
+            tonalElevation = 0.dp)
     }
 }
