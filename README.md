@@ -42,7 +42,7 @@ Each area has its own Gradle feature module. The Activity entry remains availabl
 
 GitHub Actions builds the debug APK on every push to `main` and on pull requests. The artifact is named `seemsfunny-applications-debug` and is retained for 14 days. The project uses JDK 17, Gradle 8.13, and Android SDK 36.
 
-The Android `applicationId` remains `gr.seemsfunny.applications` to preserve the package identity of the previous Applications APK. The current native rewrite uses a new version code; installing over an existing copy still requires a compatible signing certificate.
+The Android `applicationId` is currently `gr.seemsfunny.applications.native`, distinct from the legacy `gr.seemsfunny.applications` package. This permits side-by-side installation; it will not update the legacy APK in place. A package-identity change should only be made deliberately, with a matching signing key and migration plan.
 
 ## Project status
 
