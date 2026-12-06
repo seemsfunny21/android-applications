@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -319,7 +320,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Πάρκινγκ", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Πάρκινγκ", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Αποθήκευσε τη θέση του αυτοκινήτου σου και βρες την ξανά εύκολα.", color = parkingMuted)
         }
         item {
