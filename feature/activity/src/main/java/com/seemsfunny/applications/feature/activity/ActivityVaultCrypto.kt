@@ -17,13 +17,15 @@ internal object ActivityVaultCrypto {
 
     fun seal(plainText: String, password: String): String {
         require(password.length >= 12) { "Χρειάζεται συνθηματικό τουλάχιστον 12 χαρακτήρων." }
+        val plainBytes = plainText.toByteArray(StandardCharsets.UTF_8)
+        require(plainBytes.size <= 20 * 1024 * 1024) { "Το ιστορικό υπερβαίνει το όριο του κρυπτογραφημένου backup." }
         val salt = ByteArray(16).also(random::nextBytes)
         val iv = ByteArray(12).also(random::nextBytes)
         val key = derive(password, salt)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
         cipher.updateAAD(aad)
-        val encrypted = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
+        val encrypted = cipher.doFinal(plainBytes)
         return JSONObject()
             .put("format", FORMAT)
             .put("salt", salt.toHex())
