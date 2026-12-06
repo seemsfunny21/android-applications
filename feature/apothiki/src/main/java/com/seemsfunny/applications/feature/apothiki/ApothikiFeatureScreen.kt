@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -294,7 +295,14 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    val putawayCategories=putawayNames(snapshot)
    item{Text("Εργασία τακτοποίησης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
    items(putawayCategories.chunked(2)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{name->val key=PUTAWAY_PREFIX+name;if(putawayKey==key)Button(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}else OutlinedButton(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}};if(group.size==1)Spacer(Modifier.weight(1f))}}
-   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value=newPutawayTask,onValueChange={newPutawayTask=it.take(80)},label={Text("Νέα εργασία")},singleLine=true,modifier=Modifier.weight(1f));Button(onClick={val name=newPutawayTask.trim();if(name.isNotBlank())selectPutaway(PUTAWAY_PREFIX+name)},enabled=newPutawayTask.isNotBlank()){Text("+")}}}
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value=newPutawayTask,onValueChange={newPutawayTask=it.take(80)},label={Text("Νέα εργασία")},singleLine=true,modifier=Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFF4F9FF), unfocusedTextColor = Color(0xFFF4F9FF),
+                    focusedContainerColor = Color(0xFF0B2442), unfocusedContainerColor = Color(0xFF0B2442),
+                    focusedBorderColor = Color(0xFFA6D3FF), unfocusedBorderColor = Color(0xFF6196C4),
+                    focusedLabelColor = Color(0xFFA6D3FF), unfocusedLabelColor = Color(0xFFA6D3FF),
+                    cursorColor = Color(0xFFA6D3FF)
+                ));Button(onClick={val name=newPutawayTask.trim();if(name.isNotBlank())selectPutaway(PUTAWAY_PREFIX+name)},enabled=newPutawayTask.isNotBlank()){Text("+")}}}
   }
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
