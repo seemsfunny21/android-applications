@@ -318,7 +318,7 @@ fun ParkingFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            NativeBackButton(onClick = onBack)
             Text("Πάρκινγκ", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Αποθήκευσε τη θέση του αυτοκινήτου σου και βρες την ξανά εύκολα.", color = parkingMuted)
         }
