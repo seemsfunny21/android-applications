@@ -294,12 +294,7 @@ fun ActivityFeatureScreen(
         modifier = Modifier.fillMaxSize().background(Color(0xFF0B1628)).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Button(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("‹  Εφαρμογές")
-        }
+        gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
         Text(
             "Δραστηριότητα",
             style = MaterialTheme.typography.headlineMedium,
