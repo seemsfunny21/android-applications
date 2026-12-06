@@ -5,8 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Xml
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -294,6 +300,57 @@ private fun openTvLink(context: Context, url: String) {
     try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) { }
 }
 
+
+@Composable
+private fun TvGuideHero() {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().aspectRatio(3f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF08182D), Color(0xFF174A7F))))
+            .border(1.dp, Color(0x4D62BAFF), RoundedCornerShape(18.dp))
+    ) {
+        val w = maxWidth
+        Canvas(Modifier.fillMaxSize()) {
+            val sx = size.width / 900f
+            val sy = size.height / 300f
+            val grid = Color(0x1780BFFF)
+            for (x in 0..900 step 30) drawLine(grid, androidx.compose.ui.geometry.Offset(x*sx,0f), androidx.compose.ui.geometry.Offset(x*sx,size.height),1f)
+            for (y in 0..300 step 30) drawLine(grid, androidx.compose.ui.geometry.Offset(0f,y*sy), androidx.compose.ui.geometry.Offset(size.width,y*sy),1f)
+            drawOval(Color(0x5558B6FF), topLeft=androidx.compose.ui.geometry.Offset(429*sx,-5*sy), size=androidx.compose.ui.geometry.Size(520*sx,310*sy))
+            val rays = androidx.compose.ui.graphics.Path().apply {
+                moveTo(390*sx,250*sy); lineTo(900*sx,95*sy)
+                moveTo(430*sx,290*sy); lineTo(900*sx,154*sy)
+                moveTo(450*sx,15*sy); lineTo(900*sx,190*sy)
+            }
+            drawPath(rays, Color(0x2E439AFF), style=Stroke(2*sy))
+            drawRoundRect(Color(0x4062BAFF), topLeft=androidx.compose.ui.geometry.Offset(580*sx,51*sy), size=androidx.compose.ui.geometry.Size(248*sx,168*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(20*sy,20*sy), style=Stroke(12*sy))
+            drawRoundRect(Color(0xFF0A1B32), topLeft=androidx.compose.ui.geometry.Offset(580*sx,51*sy), size=androidx.compose.ui.geometry.Size(248*sx,168*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(20*sy,20*sy))
+            drawRoundRect(Color(0xFF79C7FF), topLeft=androidx.compose.ui.geometry.Offset(580*sx,51*sy), size=androidx.compose.ui.geometry.Size(248*sx,168*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(20*sy,20*sy), style=Stroke(3*sy))
+            drawRoundRect(Color(0xFF12335C), topLeft=androidx.compose.ui.geometry.Offset(592*sx,63*sy), size=androidx.compose.ui.geometry.Size(224*sx,144*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(12*sy,12*sy))
+            drawRoundRect(Color(0xFF3A7FBF), topLeft=androidx.compose.ui.geometry.Offset(592*sx,63*sy), size=androidx.compose.ui.geometry.Size(224*sx,144*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(12*sy,12*sy), style=Stroke(1*sy))
+            val play = androidx.compose.ui.graphics.Path().apply { moveTo(673*sx,113*sy); lineTo(673*sx,161*sy); lineTo(718*sx,137*sy); close() }
+            drawCircle(Color(0x9968BFFF), radius=42*sy, center=androidx.compose.ui.geometry.Offset(695*sx,137*sy), style=Stroke(2*sy))
+            drawPath(play, Color(0xFF75C9FF))
+            drawPath(play, Color(0xFFBDE5FF), style=Stroke(2*sy))
+            drawLine(Color(0xFF75BAFF), androidx.compose.ui.geometry.Offset(695*sx,219*sy), androidx.compose.ui.geometry.Offset(695*sx,239*sy), 5*sy)
+            drawLine(Color(0xFF75BAFF), androidx.compose.ui.geometry.Offset(662*sx,240*sy), androidx.compose.ui.geometry.Offset(728*sx,240*sy), 5*sy)
+            drawRoundRect(Color(0xFF4E9FEA), topLeft=androidx.compose.ui.geometry.Offset(735*sx,85*sy), size=androidx.compose.ui.geometry.Size(65*sx,5*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(2.5f*sy,2.5f*sy))
+            drawRoundRect(Color(0x734E9FEA), topLeft=androidx.compose.ui.geometry.Offset(735*sx,99*sy), size=androidx.compose.ui.geometry.Size(43*sx,5*sy), cornerRadius=androidx.compose.ui.geometry.CornerRadius(2.5f*sy,2.5f*sy))
+            drawCircle(Color(0xFF86CBFF),3*sy,androidx.compose.ui.geometry.Offset(540*sx,66*sy))
+            drawCircle(Color(0xFF86CBFF),4*sy,androidx.compose.ui.geometry.Offset(851*sx,58*sy))
+            drawCircle(Color(0xFF86CBFF),3*sy,androidx.compose.ui.geometry.Offset(850*sx,239*sy))
+            drawCircle(Color(0xFF86CBFF),2*sy,androidx.compose.ui.geometry.Offset(529*sx,224*sy))
+        }
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = w*0.52f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("Πρόγραμμα τηλεόρασης", color = Color(0xFFF6FBFF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Τηλεοπτικό πρόγραμμα · Ταινίες", color = Color(0xFFB8D9F5), fontSize = 11.sp)
+        }
+    }
+}
+
 @Composable
 fun TvGuideFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -359,8 +416,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
     ) {
         item {
             NativeBackButton(onClick = onBack)
-            Text("Πρόγραμμα TV", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Ελληνικά κανάλια · τώρα, επόμενο και ημερήσιο πρόγραμμα", color = tvMuted, fontSize = 12.sp)
+            TvGuideHero()
         }
         item {
             NativeCard() {
