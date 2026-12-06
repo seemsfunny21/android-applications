@@ -116,7 +116,7 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
             Text("Πρόγραμμα TV", color = Color(0xFFF2F8FF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = { refresh(true) }, enabled = !loading) { Text(if (loading) "…" else "↻") }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122743))) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
@@ -138,7 +138,7 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
                 Button(onClick = { selectedDate = LocalDate.now().toString(); expanded.clear() }, modifier = Modifier.fillMaxWidth()) { Text("Σήμερα") }
             }
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFF91AAC4), fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFAEC6E6), fontSize = 10.sp)
         if (loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (error.isNotBlank()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
@@ -146,10 +146,10 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
             }
         }
 
-        Text(if (isToday) "Κανάλια · Τώρα και μετά" else "Πρόγραμμα καναλιών", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(if (isToday) "Κανάλια · Τώρα και μετά" else "Πρόγραμμα καναλιών", color = Color(0xFFF6FBFF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (snapshot == null || rows.isEmpty()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
-                Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη ημερομηνία.", modifier = Modifier.padding(14.dp), color = Color(0xFFB5CDE6), fontSize = 12.sp)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF122743))) {
+                Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη ημερομηνία.", modifier = Modifier.padding(14.dp), color = Color(0xFFAEC6E6), fontSize = 12.sp)
             }
         } else {
             channelIds.forEach { channelId ->
@@ -160,28 +160,28 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
                 val isExpanded = channelId in expanded
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (live != null) Color(0xFF173B61) else Color(0xFF102743))
+                    colors = CardDefaults.cardColors(containerColor = if (live != null) Color(0xFF143358) else Color(0xFF122743))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(channelName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             if (live != null) {
                                 val remaining = ((live.stop - now).coerceAtLeast(0L) / 60_000L).toInt()
-                                Text("● ${if (remaining >= 60) "${remaining / 60}ω ${remaining % 60}λ" else "${remaining}λ"} ακόμη", color = Color(0xFF8FD9B6), fontSize = 10.sp)
+                                Text("● ${if (remaining >= 60) "${remaining / 60}ω ${remaining % 60}λ" else "${remaining}λ"} ακόμη", color = Color(0xFF34A0FF), fontSize = 10.sp)
                             } else {
-                                Text("${channelRows.size} εκπομπές", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                Text("${channelRows.size} εκπομπές", color = Color(0xFFAEC6E6), fontSize = 10.sp)
                             }
                         }
                         if (isToday) {
-                            Text(live?.let { TVGuideRepository.cleanTitle(it.title) } ?: "Χωρίς πρόγραμμα τώρα", color = Color(0xFFEAF5FF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(live?.let { TVGuideRepository.cleanTitle(it.title) } ?: "Χωρίς πρόγραμμα τώρα", color = Color(0xFFF6FBFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             if (live != null) {
                                 val fraction = ((now - live.start).toFloat() / (live.stop - live.start).toFloat()).coerceIn(0f, 1f)
-                                Text("${TVGuideRepository.formatClock(live.start)} – ${TVGuideRepository.formatClock(live.stop)}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF44A7FF))
+                                Text("${TVGuideRepository.formatClock(live.start)} – ${TVGuideRepository.formatClock(live.stop)}", color = Color(0xFFAEC6E6), fontSize = 10.sp)
+                                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF34A0FF))
                             }
                             Column {
-                                Text("ΕΠΟΜΕΝΟ${if (next != null) " · ${TVGuideRepository.formatClock(next.start)}" else ""}", color = Color(0xFF91AAC4), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(next?.let { TVGuideRepository.cleanTitle(it.title) } ?: "—", color = Color(0xFFDCEBFA), fontSize = 12.sp)
+                                Text("ΕΠΟΜΕΝΟ${if (next != null) " · ${TVGuideRepository.formatClock(next.start)}" else ""}", color = Color(0xFFAEC6E6), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(next?.let { TVGuideRepository.cleanTitle(it.title) } ?: "—", color = Color(0xFFAEC6E6), fontSize = 12.sp)
                             }
                         }
                         TextButton(onClick = {
@@ -195,11 +195,11 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
                                 ) {
                                     Text(
                                         "${TVGuideRepository.formatClock(program.start)} – ${TVGuideRepository.formatClock(program.stop)}  ${TVGuideRepository.cleanTitle(program.title)}",
-                                        color = if (active) Color(0xFF8FC8FF) else Color(0xFFD4E7F8),
+                                        color = if (active) Color(0xFF34A0FF) else Color(0xFFD4E7F8),
                                         fontSize = 11.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
                                     )
-                                    if (program.description.isNotBlank()) Text(program.description, color = Color(0xFF91AAC4), fontSize = 10.sp)
+                                    if (program.description.isNotBlank()) Text(program.description, color = Color(0xFFAEC6E6), fontSize = 10.sp)
                                 }
                             }
                         }
@@ -208,24 +208,24 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
             }
         }
 
-        Text("Αξίζει να δεις", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("Αξίζει να δεις", color = Color(0xFFF6FBFF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (filmRows.isEmpty()) {
-            Text("Δεν βρέθηκαν ταινίες για αυτή την ημερομηνία.", color = Color(0xFF91AAC4), fontSize = 11.sp)
+            Text("Δεν βρέθηκαν ταινίες για αυτή την ημερομηνία.", color = Color(0xFFAEC6E6), fontSize = 11.sp)
         } else {
             filmRows.forEach { program ->
                 val meta = movies[TVGuideRepository.movieKey(program)]
                 val recommended = meta != null && meta.rating >= 7.0 && meta.votes >= 20
                 Card(
                     shape = RoundedCornerShape(13.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (recommended) Color(0xFF173B61) else Color(0xFF102743))
+                    colors = CardDefaults.cardColors(containerColor = if (recommended) Color(0xFF143358) else Color(0xFF122743))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (recommended) Text("★ Προτείνεται", color = Color(0xFF8FC8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        if (!TVGuideRepository.isExplicitMovie(program) && meta == null) Text("Πιθανή ταινία", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                        if (recommended) Text("★ Προτείνεται", color = Color(0xFF34A0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        if (!TVGuideRepository.isExplicitMovie(program) && meta == null) Text("Πιθανή ταινία", color = Color(0xFFAEC6E6), fontSize = 9.sp)
                         Text(TVGuideRepository.cleanTitle(program.title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("${snapshot?.channels?.get(program.channelId)} · ${TVGuideRepository.formatClock(program.start)}–${TVGuideRepository.formatClock(program.stop)}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                        Text("${snapshot?.channels?.get(program.channelId)} · ${TVGuideRepository.formatClock(program.start)}–${TVGuideRepository.formatClock(program.stop)}", color = Color(0xFFAEC6E6), fontSize = 10.sp)
                         if (meta != null) {
-                            Text("TMDB ${String.format(Locale.US, "%.1f", meta.rating)}/10 · ${meta.votes} ψήφοι", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+                            Text("TMDB ${String.format(Locale.US, "%.1f", meta.rating)}/10 · ${meta.votes} ψήφοι", color = Color(0xFF34A0FF), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { openTVUrl(context, "https://www.themoviedb.org/movie/${meta.id}") }) { Text("TMDB") }
                                 if (meta.trailer != null) TextButton(onClick = { openTVUrl(context, "https://www.youtube.com/watch?v=${meta.trailer}") }) { Text("▶ Trailer") }
@@ -237,7 +237,7 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
                 }
             }
         }
-        Text("Πηγή EPG: ${snapshot?.source ?: "—"} · Τα στοιχεία ανανεώνονται αυτόματα.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+        Text("Πηγή EPG: ${snapshot?.source ?: "—"} · Τα στοιχεία ανανεώνονται αυτόματα.", color = Color(0xFFAEC6E6), fontSize = 9.sp)
     }
 }
 
