@@ -109,9 +109,35 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
     var statsMonth by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var statsRows by remember { mutableStateOf<List<DromologiaRun>>(emptyList()) }
     var statsLoading by remember { mutableStateOf(false) }
+    var routeBestSeconds by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var routeBaselinesLoaded by remember { mutableStateOf(false) }
+    var routeBaselinesError by remember { mutableStateOf(false) }
     var expandedStatRoute by rememberSaveable { mutableStateOf("") }
     var expandedStatDriver by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    fun loadRouteBaselines() {
+        scope.launch {
+            try {
+                val response = withContext(Dispatchers.IO) { NativeDromologiaRepository.routeBaselines() }
+                val rows = response.optJSONArray("routeBests") ?: org.json.JSONArray()
+                routeBestSeconds = buildMap {
+                    for (i in 0 until rows.length()) {
+                        val row = rows.optJSONObject(i) ?: continue
+                        val code = row.optString("route_code")
+                        val seconds = row.optDouble("best_seconds", Double.NaN)
+                        if (code.isNotBlank() && seconds.isFinite() && seconds > 0) put(code, seconds)
+                    }
+                }
+                routeBaselinesLoaded = true
+                routeBaselinesError = false
+            } catch (_: Exception) {
+                routeBaselinesLoaded = true
+                routeBaselinesError = true
+                routeBestSeconds = emptyMap()
+            }
+        }
+    }
 
     fun refresh() {
         if (loading) return
@@ -289,7 +315,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         editReason = ""
     }
 
-    LaunchedEffect(Unit) { refresh(); loadDromologiaPushStatus() }
+    LaunchedEffect(Unit) { refresh(); loadDromologiaPushStatus(); loadRouteBaselines() }
     LaunchedEffect(tab, isAdmin) {
         if (tab == "history") loadHistory()
         if (tab == "audit" && isAdmin) loadAudit()
@@ -454,17 +480,18 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 }
                 if (statsLoading) Text("Φόρτωση στατιστικών…", color = Color(0xFF80B8FF), fontSize = 11.sp)
                 if (!statsLoading && statsRows.isEmpty()) Text("Χωρίς ολοκληρωμένες διαδρομές αυτόν τον μήνα.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
+                if (routeBaselinesError) Text("Η σύγκριση με τα ρεκόρ δεν είναι διαθέσιμη αυτή τη στιγμή.", color = Color(0xFFFFD7A6), fontSize = 10.sp)
                 snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
                     val routeRuns = statsRows.filter { it.routeCode == route.code }.sortedByDescending { it.departureAt }
                     val routeSeconds = routeRuns.mapNotNull { run -> run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() } }
-                    val best = routeSeconds.minOrNull()
+                    val best = routeBestSeconds[route.code]
                     val average = routeSeconds.takeIf { it.isNotEmpty() }?.average()
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { expandedStatRoute = if (expandedStatRoute == route.code) "" else route.code; expandedStatDriver = "" }) {
                                 Column(Modifier.fillMaxWidth()) {
                                     Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(routeRuns.size.toString() + " διαδρομές · Μ.Ο. " + (average?.let { formatDuration(it) } ?: "—") + " · Ρεκόρ " + (best?.let { formatDuration(it.toDouble()) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
+                                    Text(routeRuns.size.toString() + " διαδρομές · Μ.Ο. " + (average?.let { formatDuration(it) } ?: "—") + " · Ρεκόρ " + (best?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
                                 }
                             }
                             if (expandedStatRoute == route.code) {
@@ -481,8 +508,8 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                                     if (expandedStatDriver == key) {
                                         driverRuns.forEach { run ->
                                             val seconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() }
-                                            val difference = if (seconds != null && best != null) seconds - best else null
-                                            val delta = when { difference == null -> "—"; difference == 0 -> "Ρεκόρ"; difference < 60 -> "+<1λ"; else -> "+" + kotlin.math.round(difference / 60.0).toInt() + "λ" }
+                                            val difference = if (seconds != null && best != null) seconds - best.toInt() else null
+                                            val delta = when { difference == null -> "—"; difference <= 0 -> "Καλύτερος χρόνος"; difference < 60 -> "+<1λ από ρεκόρ"; else -> "+" + kotlin.math.round(difference / 60.0).toInt() + "λ από ρεκόρ" }
                                             Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + "–" + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "—") + " · " + (seconds?.let { formatDuration(it.toDouble()) } ?: "—") + " · " + delta, color = Color(0xFFD7E6FB), fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp))
                                         }
                                     }
