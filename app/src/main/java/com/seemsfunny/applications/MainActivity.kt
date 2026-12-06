@@ -57,6 +57,7 @@ private val appEntries = listOf(
 
 class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
+ private var incomingModule by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -66,12 +67,13 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
+  incomingModule = extractModule(intent)
   checkForUpdate()
   setContent {
    MaterialTheme {
     Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode) { incomingPairCode = null }
+      ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
      }
      val release = availableRelease
      if (release != null) {
@@ -94,7 +96,12 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent)
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingModule = extractModule(intent)
+ }
+ private fun extractModule(intent: Intent?): String? {
+  val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
+  val module = when (raw) { "douleia" -> "dromologia"; "reminder" -> "reminders"; else -> raw }
+  return module.takeIf { id -> appEntries.any { it.id == id } }
  }
  private fun extractPairCode(intent: Intent?): String? {
   val uri = intent?.data ?: return null
@@ -183,10 +190,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
+private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
  val context = LocalContext.current
- var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else null) }
- LaunchedEffect(pairCode) { if(pairCode!=null) selected="activity" }
+ var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
+ LaunchedEffect(pairCode,module) {
+  if(module!=null) selected=module else if(pairCode!=null) selected="activity"
+  if(module!=null) onModuleHandled()
+ }
  if(selected==null) {
   Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
    Column {
