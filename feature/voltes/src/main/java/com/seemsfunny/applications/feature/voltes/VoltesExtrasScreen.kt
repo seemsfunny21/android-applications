@@ -33,6 +33,11 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var amount by remember { mutableStateOf("") }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
     var bikeName by remember { mutableStateOf("") }
+    var odometerValue by remember { mutableStateOf("") }
+    var frameValue by remember { mutableStateOf("") }
+    var tiresValue by remember { mutableStateOf("") }
+    var frontPressure by remember { mutableStateOf("") }
+    var rearPressure by remember { mutableStateOf("") }
     var work by remember { mutableStateOf("Γενικό σέρβις") }
     var serviceDay by remember { mutableStateOf(LocalDate.now().toString()) }
     var km by remember { mutableStateOf("") }
@@ -176,6 +181,42 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                     finally { busy = false }
                                 }
                             }) { Text("Ορισμός προεπιλογής") }
+                        }
+                        val selectedBike = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull()
+                        if (selectedBike != null) {
+                            OutlinedTextField(value = odometerValue, onValueChange = { odometerValue = it }, label = { Text("Συνολικά χιλιόμετρα ποδηλάτου") }, singleLine = true)
+                            Button(enabled = !busy && odometerValue.toDoubleOrNull()?.let { it in 0.0..1000000.0 } == true, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val p = JSONObject().put("bikeId", selectedBike.optString("id")).put("km", odometerValue.toDouble())
+                                        withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "setOdometer", p) }
+                                        loadBike(); message = "Η ένδειξη χιλιομέτρων ενημερώθηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Αποθήκευση οδομέτρου") }
+                            Text("Πληροφορίες ποδηλάτου", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(value = frameValue, onValueChange = { frameValue = it }, label = { Text("Πλαίσιο / μοντέλο") }, singleLine = true)
+                            OutlinedTextField(value = tiresValue, onValueChange = { tiresValue = it }, label = { Text("Ελαστικά") }, singleLine = true)
+                            OutlinedTextField(value = frontPressure, onValueChange = { frontPressure = it }, label = { Text("Πίεση εμπρός (bar)") }, singleLine = true)
+                            OutlinedTextField(value = rearPressure, onValueChange = { rearPressure = it }, label = { Text("Πίεση πίσω (bar)") }, singleLine = true)
+                            Button(enabled = !busy && (frontPressure.isBlank() || frontPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true) && (rearPressure.isBlank() || rearPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true), onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val details = JSONObject()
+                                        if (frameValue.isNotBlank()) details.put("frame", frameValue.trim())
+                                        if (tiresValue.isNotBlank()) details.put("tires", tiresValue.trim())
+                                        if (frontPressure.isNotBlank()) details.put("frontBar", frontPressure.replace(',', '.').toDouble())
+                                        if (rearPressure.isNotBlank()) details.put("rearBar", rearPressure.replace(',', '.').toDouble())
+                                        val p = JSONObject().put("bikeId", selectedBike.optString("id")).put("details", details)
+                                        withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "saveBikeDetails", p) }
+                                        loadBike(); message = "Οι πληροφορίες και οι πιέσεις αποθηκεύτηκαν."
+                                    } catch (e: Exception) { message = e.message ?: "Έλεγξε τις τιμές και δοκίμασε ξανά." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Αποθήκευση πληροφοριών") }
                         }
                     }
                 }
