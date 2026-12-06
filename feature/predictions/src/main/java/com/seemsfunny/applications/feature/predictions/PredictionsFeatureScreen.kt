@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.predictions
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
@@ -521,7 +522,13 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
    text={Text(bankPendingMessage)},
    confirmButton={Button(onClick={val action=JSONObject(payload.toString());bankPending=null;transact("bank",action,"Η τραπεζική ενέργεια καταχωρίστηκε.")},enabled=!busy){Text("Επιβεβαίωση")}},
    dismissButton={TextButton(onClick={bankPending=null}){Text("Άκυρο")}}
-  )
+  ,
+            modifier = Modifier.border(1.dp, Color(0xFF28435E), RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color(0xFF142439),
+            titleContentColor = Color(0xFFEDF5FF),
+            textContentColor = Color(0xFFA0B3CB),
+            tonalElevation = 0.dp)
  }
 }
 private fun casinoCardText(value:Int):String {
