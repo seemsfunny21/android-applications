@@ -51,8 +51,8 @@ import kotlinx.coroutines.withContext
 
 private val panel = Color(0xFF112B50)
 private val reminderBackground=Brush.radialGradient(listOf(Color(0xFF244B7B),Color(0xFF081222)))
-private val accent = Color(0xFF80B8FF)
-private val muted = Color(0xFFE1EDFF)
+private val accent = Color(0xFF4B9CFF)
+private val muted = Color(0xFF98B4D7)
 private val repeats = listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία")
 private val categories = listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά")
 private val reminderFilters = listOf("active" to "Η λίστα μου", "today" to "Σήμερα", "upcoming" to "Προσεχώς", "completed" to "Έγιναν / Πέρασαν")
