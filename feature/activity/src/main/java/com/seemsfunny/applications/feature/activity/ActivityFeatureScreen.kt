@@ -21,9 +21,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
@@ -296,7 +298,7 @@ fun ActivityFeatureScreen(
         NativeBackButton(onClick = onBack)
         Text(
             "Δραστηριότητα",
-            style = MaterialTheme.typography.headlineMedium,
+            fontSize = 22.sp, fontWeight = FontWeight.Bold,
             color = Color.White
         )
         Text(
