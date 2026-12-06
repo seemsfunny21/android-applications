@@ -71,6 +71,9 @@ class NativeSuiteLaunchTest {
                 assertTrue(composeRule.onAllNodesWithText("⦿ Ακολούθηση ενεργή").fetchSemanticsNodes().isNotEmpty())
             }
             if (title == "Ποδηλασία") {
+                val windowBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+                val appsButtonTop = composeRule.onNodeWithText("Εφαρμογές").fetchSemanticsNode().boundsInRoot.top
+                assertTrue(appsButtonTop >= windowBounds.top + windowBounds.height * 0.03f)
                 composeRule.onNodeWithText("Προφίλ").performClick()
                 val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
                 val profileNavBottom = composeRule.onNodeWithText("Προφίλ").fetchSemanticsNode().boundsInRoot.bottom
