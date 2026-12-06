@@ -33,12 +33,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val bg = Color(0xFF0B0F0D)
-private val panel = Color(0xFF19251D)
-private val panelAlt = Color(0xFF19271F)
-private val accent = Color(0xFF4CAF50)
-private val muted = Color(0xFFB3BBB6)
-private val white = Color(0xFFF1F3F2)
+private val bg = Color(0xFF0B1220)
+private val panel = Color(0xFF17365F)
+private val panelAlt = Color(0xFF214D8C)
+private val accent = Color(0xFF307DDD)
+private val muted = Color(0xFFE1EDFF)
+private val white = Color(0xFFFFFFFF)
 
 @Composable
 fun VoltesFeatureScreen(onBack: () -> Unit) {
@@ -185,7 +185,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (tab == key) accent else panel,
-                                contentColor = if (tab == key) Color(0xFF07140A) else white
+                                contentColor = if (tab == key) Color(0xFFFFFFFF) else white
                             )
                         ) { Text(label, fontSize = 12.sp) }
                     }
