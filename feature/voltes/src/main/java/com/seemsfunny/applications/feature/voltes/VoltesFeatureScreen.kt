@@ -277,6 +277,8 @@ fun VoltesFeatureScreen(onBack: () -> Unit, onOpenActivity: () -> Unit = {}) {
                                     items(rankedMembers, key = { it.optString("id").ifBlank { it.optString("name") } }) { person ->
                                         val name = person.optString("name")
                                         val xp = person.optInt("xp")
+                                        val coins = person.optLong("coins")
+                                        val totals = person.optJSONObject("totals") ?: JSONObject()
                                         val value = rankingValue(person)
                                         val unit = when (rankingSport) { "xp" -> "XP"; "bike", "run", "walk" -> "km"; "gym" -> "λεπτά"; else -> "χιλ. βήματα" }
                                         val publicAvatar = state.publicMembers.firstOrNull { it.name == name }?.avatarDataUrl.orEmpty()
@@ -292,9 +294,13 @@ fun VoltesFeatureScreen(onBack: () -> Unit, onOpenActivity: () -> Unit = {}) {
                                                 else Box(Modifier.size(38.dp).background(activeColor, CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) { Text(name.take(1), color = foreground, fontWeight = FontWeight.Bold) }
                                                 Column(Modifier.weight(1f)) {
                                                     Text(name, color = foreground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                                    Text("Επίπεδο " + (1 + xp / 1000), color = muted, fontSize = 10.sp)
+                                                    Text("Επίπεδο " + (1 + xp / 1000) + " · " + coins + " 🪙", color = muted, fontSize = 10.sp)
+                                                    Text("🚴 " + totals.optDouble("bike") + " · 🏃 " + totals.optDouble("run") + " · 🚶 " + totals.optDouble("walk"), color = muted, fontSize = 9.sp)
                                                 }
-                                                Text((if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale("el"), "%.1f", value)) + " " + unit, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                                    Text((if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale("el"), "%.1f", value)) + " " + unit, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                    TextButton(onClick = { selectedDirectoryMember = name }) { Text("Προφίλ", color = accent, fontSize = 10.sp) }
+                                                }
                                             }
                                         }
                                     }
