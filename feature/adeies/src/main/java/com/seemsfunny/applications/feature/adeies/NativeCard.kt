@@ -24,7 +24,7 @@ fun NativeCard(
         modifier = modifier
             .shadow(8.dp, shape)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF173350), Color(0xFF122B44))))
+            .background(Brush.linearGradient(listOf(Color(0xFF173350), Color(0xFF173350))))
             .border(1.dp, Color(0xFF365C84), shape),
         content = content
     )
