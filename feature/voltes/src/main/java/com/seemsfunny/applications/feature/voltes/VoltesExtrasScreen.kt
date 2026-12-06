@@ -149,7 +149,6 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                     }
                 }
             }
-            }
         }
         if (tab == "bike") {
             item {
