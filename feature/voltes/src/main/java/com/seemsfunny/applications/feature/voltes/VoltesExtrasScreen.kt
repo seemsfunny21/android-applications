@@ -26,8 +26,12 @@ private val exText = Color(0xFFE1EDFF)
 private val exAccent = Color(0xFF307DDD)
 
 @Composable
-internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: String, modifier: Modifier = Modifier) {
+internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: String, modifier: Modifier = Modifier, theme: String = "blue") {
     val scope = rememberCoroutineScope()
+    val exPanel = when (theme) { "green" -> Color(0xFF204D32); "white" -> Color.White; "black" -> Color(0xFF191919); else -> Color(0xFF17365F) }
+    val exText = when (theme) { "green" -> Color(0xFFE2F5E8); "white" -> Color(0xFF415970); "black" -> Color(0xFFDDDDDD); else -> Color(0xFFE1EDFF) }
+    val exAccent = when (theme) { "green" -> Color(0xFF267E45); "white" -> Color(0xFF1F64A9); "black" -> Color(0xFF424242); else -> Color(0xFF307DDD) }
+    val exForeground = if (theme == "white") Color(0xFF17283B) else Color.White
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var game by remember { mutableStateOf<JSONObject?>(null) }
@@ -100,7 +104,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
         item {
             Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(if (tab == "sport") "Άθληση" else if (tab == "shop") "Κατάστημα" else "Ποδήλατα και συντήρηση", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (tab == "sport") "Άθληση" else if (tab == "shop") "Κατάστημα" else "Ποδήλατα και συντήρηση", color = exForeground, fontWeight = FontWeight.Bold)
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = exAccent)
                     if (message.isNotBlank()) Text(message, color = exText)
                     if (tab != "bike") {
