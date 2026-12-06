@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,6 +93,7 @@ fun ActivityFeatureScreen(
     var steps by remember { mutableLongStateOf(0L) }
     var localRecords by remember { mutableStateOf(JSONArray()) }
     var selectedSource by remember { mutableStateOf("") }
+    var historyDays by remember { mutableIntStateOf(7) }
     var confirmClear by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }
     var backupConfirm by remember { mutableStateOf("") }
@@ -589,6 +591,12 @@ fun ActivityFeatureScreen(
                         }
                     }
                 }
+                Text("Περίοδος ιστορικού", color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(1, 7, 30, 365).forEach { days ->
+                        FilterChip(selected = historyDays == days, onClick = { historyDays = days }, label = { Text(if (days == 1) "Σήμερα" else "$days ημέρες") })
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActivityMetric("Βήματα σήμερα", if (steps > 0) steps.toString() else sumToday("steps"), Modifier.weight(1f))
                     ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
@@ -661,9 +669,11 @@ fun ActivityFeatureScreen(
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ΠΡΟΣΦΑΤΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                val historyCutoff = Instant.now().minus(Duration.ofDays(historyDays.toLong()))
                 val recent = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
                     .filter { selectedSource.isBlank() || it.optString("source") == selectedSource }
-                    .sortedByDescending { it.optString("end") }.take(12)
+                    .filter { runCatching { Instant.parse(it.optString("start")) >= historyCutoff }.getOrDefault(false) }
+                    .sortedByDescending { it.optString("end") }.take(40)
                 if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
                 recent.forEach { row ->
                     val label = when (row.optString("type")) {
