@@ -1,6 +1,9 @@
 package com.seemsfunny.applications.feature.voltes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -69,15 +72,6 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 Text("Ποδηλασία στα Ιωάννινα", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("Η παρέα μας, οι διαδρομές μας", color = muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("rides" to "Βόλτες", "history" to "Ιστορικό", "profile" to "Προφίλ").forEach { (key, label) ->
-                        Button(onClick = { tab = key }, colors = ButtonDefaults.buttonColors(
-                            containerColor = if (tab == key) accent else panel,
-                            contentColor = if (tab == key) bg else Color.White
-                        )) { Text(label, fontSize = 12.sp) }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
                 Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
 
@@ -176,7 +170,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     else -> {
                         val rides = state.rides.filter { it.done == (tab == "history") }
                             .sortedWith(if (tab == "history") compareByDescending<VoltesRide> { it.date + it.time } else compareBy { it.date + it.time })
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Metric("Βόλτες", state.rides.count { it.done }.toString())
@@ -214,6 +208,27 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xF7122B50), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                        .border(1.dp, Color(0xFF4B7DBF), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    listOf("rides" to ("⌂" to "Βόλτες"), "history" to ("◷" to "Ιστορικό"), "profile" to ("●" to "Προφίλ")).forEach { (key, item) ->
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 54.dp)
+                                .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
+                                .clickable { tab = key }
+                                .padding(vertical = 5.dp),
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(item.first, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 22.sp, lineHeight = 24.sp)
+                            Text(item.second, color = if (tab == key) Color.White else Color(0xFFCEDDF7), fontSize = 11.sp, maxLines = 1)
                         }
                     }
                 }
