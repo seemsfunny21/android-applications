@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.util.UUID
 
 @Composable
 internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -26,6 +30,17 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var state by remember { mutableStateOf<JSONObject?>(null) }
+    var rideState by remember { mutableStateOf<JSONObject?>(null) }
+    var trashItems by remember { mutableStateOf(JSONArray()) }
+    var rideDate by remember { mutableStateOf(LocalDate.now().plusDays(1).toString()) }
+    var rideTime by remember { mutableStateOf("09:00") }
+    var rideTitle by remember { mutableStateOf("Ποδηλατική βόλτα") }
+    var ridePlace by remember { mutableStateOf("") }
+    var rideKm by remember { mutableStateOf("") }
+    var routeName by remember { mutableStateOf("") }
+    var routePoints by remember { mutableStateOf("") }
+    var routeType by remember { mutableStateOf("flat") }
+    var routeKm by remember { mutableStateOf("") }
     var selectedSport by remember { mutableStateOf("bike") }
     var rateValue by remember { mutableStateOf("") }
     var capValue by remember { mutableStateOf("") }
@@ -35,7 +50,52 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var priceValue by remember { mutableStateOf("") }
 
     suspend fun refresh() {
-        state = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "admin_state") }
+        val result = withContext(Dispatchers.IO) {
+            Pair(
+                VoltesRepository.adminGameAction(context, "admin_state"),
+                VoltesRepository.adminRideAction(context, "state")
+            )
+        }
+        state = result.first
+        rideState = result.second
+    }
+
+    suspend fun refreshTrash() {
+        val result = withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "trashList") }
+        trashItems = result.optJSONArray("items") ?: JSONArray()
+    }
+
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            try {
+                val backup = withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "backupExport").optJSONObject("backup") ?: throw IllegalStateException("Δεν δημιουργήθηκε αντίγραφο.") }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(backup.toString().toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                }
+                message = "Το αντίγραφο ασφαλείας αποθηκεύτηκε."
+            } catch (e: Exception) { message = e.message ?: "Η εξαγωγή απέτυχε." }
+            finally { busy = false }
+        }
+    }
+
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            try {
+                val backup = withContext(Dispatchers.IO) {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                    require(bytes.size <= 5 * 1024 * 1024) { "Το αρχείο υπερβαίνει τα 5 MB." }
+                    JSONObject(String(bytes, Charsets.UTF_8)).let { root -> root.optJSONObject("backup") ?: root }
+                }
+                state = withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "backupRestore", JSONObject().put("backup", backup)) }
+                refresh()
+                message = "Η επαναφορά ολοκληρώθηκε."
+            } catch (e: Exception) { message = e.message ?: "Η επαναφορά ακυρώθηκε." }
+            finally { busy = false }
+        }
     }
     LaunchedEffect(Unit) {
         if (loggedIn) {
@@ -254,6 +314,111 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             finally { busy = false }
                         }
                     }) { Text("Αποθήκευση τιμής") }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Προγραμματισμένες βόλτες · " + (rideState?.optJSONArray("rides")?.length() ?: 0), color = Color.White, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = rideTitle, onValueChange = { rideTitle = it }, label = { Text("Τίτλος") }, singleLine = true)
+                    OutlinedTextField(value = rideDate, onValueChange = { rideDate = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                    OutlinedTextField(value = rideTime, onValueChange = { rideTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
+                    OutlinedTextField(value = ridePlace, onValueChange = { ridePlace = it }, label = { Text("Σημείο συνάντησης") }, singleLine = true)
+                    OutlinedTextField(value = rideKm, onValueChange = { rideKm = it }, label = { Text("Εκτιμώμενα χιλιόμετρα") }, singleLine = true)
+                    Button(enabled = !busy && rideTitle.trim().length >= 2 && ridePlace.trim().length >= 2 && runCatching { LocalDate.parse(rideDate) }.isSuccess && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(rideTime) && (rideKm.isBlank() || rideKm.toDoubleOrNull()?.let { it in 0.1..1000.0 } == true), onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val p = JSONObject().put("title", rideTitle.trim()).put("date", rideDate).put("time", rideTime).put("place", ridePlace.trim()).put("estimate", rideKm.toDoubleOrNull() ?: JSONObject.NULL).put("routeType", "flat")
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "create", p) }
+                                refresh(); message = "Η βόλτα δημιουργήθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η δημιουργία απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Δημιουργία βόλτας") }
+                    val rides = rideState?.optJSONArray("rides") ?: JSONArray()
+                    (0 until rides.length()).forEach { index ->
+                        val ride = rides.optJSONObject(index) ?: JSONObject()
+                        if (!ride.optBoolean("done")) {
+                            Text(ride.optString("title") + " · " + ride.optString("date") + " " + ride.optString("time") + " · " + ride.optString("place"), color = Color(0xFFE1EDFF))
+                        }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Αποθηκευμένες διαδρομές", color = Color.White, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = routeName, onValueChange = { routeName = it }, label = { Text("Όνομα διαδρομής") }, singleLine = true)
+                    OutlinedTextField(value = routePoints, onValueChange = { routePoints = it }, label = { Text("Σημεία · χωρισμένα με κόμμα") }, minLines = 2)
+                    OutlinedTextField(value = routeKm, onValueChange = { routeKm = it }, label = { Text("Εκτιμώμενα χιλιόμετρα") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("flat", "mixed", "mountain").forEach { type ->
+                            FilterChip(selected = routeType == type, onClick = { routeType = type }, label = { Text(type) })
+                        }
+                    }
+                    Button(enabled = !busy && routeName.trim().length >= 2 && routePoints.split(",").map { it.trim() }.count { it.length >= 2 } in 2..6 && routeKm.toDoubleOrNull()?.let { it in 0.1..1000.0 } == true, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val points = JSONArray().apply { routePoints.split(",").map { it.trim() }.filter { it.length >= 2 }.forEach { put(it) } }
+                                val p = JSONObject().put("name", routeName.trim()).put("routeType", routeType).put("points", points).put("estimate", routeKm.toDouble())
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "saveRoute", p) }
+                                refresh(); routeName = ""; routePoints = ""; routeKm = ""; message = "Η διαδρομή αποθηκεύτηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Αποθήκευση διαδρομής") }
+                    val templates = rideState?.optJSONArray("templates") ?: JSONArray()
+                    (0 until templates.length()).forEach { index ->
+                        val template = templates.optJSONObject(index) ?: JSONObject()
+                        Text(template.optString("name") + " · " + template.optString("route_type") + " · " + template.optDouble("estimate") + " km", color = Color(0xFFE1EDFF))
+                        TextButton(enabled = !busy, onClick = {
+                            scope.launch {
+                                busy = true
+                                try { withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "deleteRoute", JSONObject().put("id", template.optString("id"))) }; refresh(); message = "Η διαδρομή διαγράφηκε." }
+                                catch (e: Exception) { message = e.message ?: "Η διαγραφή απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Διαγραφή") }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Κάδος διαγραφών · " + trashItems.length(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Button(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            try { refreshTrash(); message = "Ο κάδος ενημερώθηκε." }
+                            catch (e: Exception) { message = e.message ?: "Δεν φορτώθηκε ο κάδος." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Φόρτωση κάδου") }
+                    (0 until trashItems.length()).forEach { index ->
+                        val item = trashItems.optJSONObject(index) ?: JSONObject()
+                        Text(item.optString("label") + " · " + item.optString("kind"), color = Color(0xFFE1EDFF))
+                        TextButton(enabled = !busy, onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "trashRestore", JSONObject().put("id", item.optString("id"))) }
+                                    refreshTrash(); refresh(); message = "Η εγγραφή επαναφέρθηκε."
+                                } catch (e: Exception) { message = e.message ?: "Η επαναφορά απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Επαναφορά") }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Αντίγραφο ασφαλείας", color = Color.White, fontWeight = FontWeight.Bold)
+                    Button(enabled = !busy, onClick = { backupExportLauncher.launch("voltes-backup.json") }) { Text("Εξαγωγή πλήρους backup") }
+                    Button(enabled = !busy, onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/json")) }) { Text("Επαναφορά backup JSON") }
+                    Text("Η επαναφορά είναι ατομική και ελέγχεται από τον server πριν αποθηκευτούν δεδομένα.", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
