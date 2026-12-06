@@ -49,7 +49,7 @@ fun Button(
         shadowElevation = 0.dp
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -79,7 +79,7 @@ fun OutlinedButton(
         border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -109,7 +109,7 @@ fun TextButton(
         border = null
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
