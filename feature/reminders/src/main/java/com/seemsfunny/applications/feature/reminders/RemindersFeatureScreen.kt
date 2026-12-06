@@ -169,7 +169,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            NativeBackButton(onClick = onBack)
             Text("Υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
