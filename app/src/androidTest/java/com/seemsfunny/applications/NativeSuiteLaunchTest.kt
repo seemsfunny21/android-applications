@@ -54,6 +54,9 @@ class NativeSuiteLaunchTest {
 
         entries.forEach { title ->
             openLauncherEntry(title)
+            if (title == "Άδειες" || title == "Προσωπικό") {
+                composeRule.onNodeWithText(title).assertExists()
+            }
             if (title == "Δρομολόγια") {
                 composeRule.onNodeWithText("Ιστορικό").performClick()
                 composeRule.onNodeWithText("Στατιστικά").performClick()
