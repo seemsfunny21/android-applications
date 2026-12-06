@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.tvguide
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
@@ -9,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +45,7 @@ fun Button(
         enabled = enabled,
         modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
-        color = if (enabled) background else background.copy(alpha = 0.55f),
+        color = Color.Transparent,
         contentColor = if (enabled) foreground else foreground.copy(alpha = 0.68f),
         border = BorderStroke(1.dp, if (enabled) selectedBorder else selectedBorder.copy(alpha = 0.45f)),
         shadowElevation = if (true ) 1.dp else 0.dp
@@ -52,7 +54,9 @@ fun Button(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(contentPadding),
+                modifier = Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF193D65).copy(alpha = if (enabled) 1f else 0.55f), Color(0xFF102A48).copy(alpha = if (enabled) 1f else 0.55f))), RoundedCornerShape(NativeButtonRadius))
+                    .padding(contentPadding),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
@@ -82,7 +86,9 @@ fun OutlinedButton(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(contentPadding),
+                modifier = Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF193D65).copy(alpha = if (enabled) 1f else 0.55f), Color(0xFF102A48).copy(alpha = if (enabled) 1f else 0.55f))), RoundedCornerShape(NativeButtonRadius))
+                    .padding(contentPadding),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
