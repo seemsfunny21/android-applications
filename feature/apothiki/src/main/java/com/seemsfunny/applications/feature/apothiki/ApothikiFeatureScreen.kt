@@ -492,13 +492,13 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("picking" to "Μάζεμα", "history" to "Ιστορικό", "stats" to "Στατιστικά", "settings" to "Ρυθμίσεις").forEach { (key, label) ->
-                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF8FC8FF) else Color(0xFFB5CDE6), fontSize = 10.sp) }
+                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF4ADEA4) else Color(0xFFA9BAD0), fontSize = 10.sp) }
             }
         }
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
             Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFF91AAC4), fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFA9BAD0), fontSize = 10.sp)
 
         when (tab) {
             "picking" -> {
@@ -507,20 +507,20 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     Text(date, color = Color.White, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { date = runCatching { LocalDate.parse(date).plusDays(1).toString() }.getOrDefault(today) }, enabled = date < today) { Text("›") }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B61))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF153B39))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Πρόγραμμα ημέρας", color = Color.White, fontWeight = FontWeight.Bold)
                         Text("${routeList.size} δρομολόγια · ${routeTasks.count { entries(currentDay, it.category, it.route).isNotEmpty() }} καταχωρίσεις", color = Color(0xFFB5DFFF), fontSize = 10.sp)
                     }
                 }
-                Text("Δρομολόγια", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Δρομολόγια", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 routeList.forEach { route ->
                     val started = currentDay.optJSONObject("startedAt")?.optString(route).orEmpty()
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Δρομολόγιο $route", color = Color.White, fontWeight = FontWeight.Bold)
-                                if (started.isNotBlank()) Text("Έναρξη ${warehouseClock(started)}", color = Color(0xFF8FC8FF), fontSize = 9.sp)
+                                if (started.isNotBlank()) Text("Έναρξη ${warehouseClock(started)}", color = Color(0xFF4ADEA4), fontSize = 9.sp)
                             }
                             if (started.isBlank()) TextButton(onClick = {
                                 val starts = currentDay.optJSONObject("startedAt") ?: JSONObject().also { currentDay.put("startedAt", it) }
@@ -532,9 +532,9 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                                 val skipped = isSkipped(currentDay, ref.category, ref.route)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(ref.title, color = Color(0xFFE7F3FF), fontSize = 11.sp)
+                                        Text(ref.title, color = Color(0xFFEEF4FC), fontSize = 11.sp)
                                         Text(when { ids.isNotEmpty() -> ids.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }; skipped -> "Δεν χρειάστηκε"; else -> "Εκκρεμεί" },
-                                            color = if (ids.isNotEmpty()) Color(0xFF8FD9B6) else Color(0xFF91AAC4), fontSize = 9.sp)
+                                            color = if (ids.isNotEmpty()) Color(0xFF4ADEA4) else Color(0xFFA9BAD0), fontSize = 9.sp)
                                     }
                                     TextButton(onClick = { task = ref }) { Text(if (ids.isNotEmpty() || skipped) "Διόρθωση" else "Καταχώριση") }
                                 }
@@ -542,15 +542,15 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         }
                     }
                 }
-                Text("Πόστα ημέρας", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Πόστα ημέρας", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 (jobs + putawayTasks).forEach { ref ->
                     val ids = entries(currentDay, ref.category, ref.route)
                     val skipped = isSkipped(currentDay, ref.category, ref.route)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(ref.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(when { ids.isNotEmpty() -> ids.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }; skipped -> "Δεν χρειάστηκε"; else -> "Εκκρεμεί" }, color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                Text(when { ids.isNotEmpty() -> ids.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }; skipped -> "Δεν χρειάστηκε"; else -> "Εκκρεμεί" }, color = Color(0xFFA9BAD0), fontSize = 9.sp)
                             }
                             TextButton(onClick = { task = ref }) { Text(if (ids.isNotEmpty() || skipped) "Διόρθωση" else "Καταχώριση") }
                         }
@@ -559,24 +559,24 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 Button(onClick = { tab = "history" }, modifier = Modifier.fillMaxWidth()) { Text("Ιστορικό ημέρας") }
             }
             "history" -> {
-                Text("Ιστορικό", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Ιστορικό", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 val days = data.optJSONObject("days") ?: JSONObject()
                 val keys = days.keys().asSequence().toList().sortedDescending().take(60)
                 keys.forEach { dayKey ->
                     val day = days.optJSONObject(dayKey) ?: return@forEach
                     val count = countEntries(day)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(dayKey, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("$count εργασίες", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                                Text("$count εργασίες", color = Color(0xFF4ADEA4), fontSize = 10.sp)
                             }
                             (jsonStrings(day.optJSONArray("routes")).flatMap { route -> listOf("freezer" to "Κατάψυξη", "other" to "Άλλοι χώροι", "dry" to "Ξηρό", "chill" to "Συντήρηση").map { (category, title) -> WarehouseTask(category, route, "$title · $route") } } + jobsForDate(dayKey) + putawayTasks).forEach { ref ->
                                 val assigned = entries(day, ref.category, ref.route)
                                 val skipped = isSkipped(day, ref.category, ref.route)
                                 if (assigned.isNotEmpty() || skipped) {
                                     Text("${ref.title}: ${if (skipped) "Δεν χρειάστηκε" else assigned.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }}",
-                                        color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                        color = Color(0xFFA9BAD0), fontSize = 10.sp)
                                 }
                             }
                             TextButton(onClick = { date = dayKey; tab = "picking" }) { Text("Άνοιγμα ημέρας") }
@@ -585,7 +585,7 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 }
             }
             "stats" -> {
-                Text("Στατιστικά προσωπικού", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Στατιστικά προσωπικού", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("week" to "Εβδομάδα", "month" to "Μήνας", "year" to "Έτος", "all" to "Όλα").forEach { (key, label) ->
                         TextButton(onClick = { period = key }) { Text(if (period == key) "● $label" else label, fontSize = 10.sp) }
@@ -620,11 +620,11 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 counts.forEach { (id, values) ->
                     val total = values.values.sum()
                     if (total > 0) {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(people.firstOrNull { it.optString("id") == id }?.optString("name") ?: id, color = Color.White, fontWeight = FontWeight.Bold)
                                 Text("${total} συμμετοχές · ${values.entries.sortedByDescending { it.value }.take(4).joinToString(" · ") { "${it.key}: ${it.value}" }}",
-                                    color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                    color = Color(0xFFA9BAD0), fontSize = 10.sp)
                             }
                         }
                     }
@@ -650,9 +650,9 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     }
                 }
                 Text("Ώρες πρώτης έναρξης ανά εργασία", color = Color.White, fontWeight = FontWeight.Bold)
-                if (startRows.isEmpty()) Text("Δεν υπάρχουν καταγεγραμμένες ώρες για την περίοδο.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                if (startRows.isEmpty()) Text("Δεν υπάρχουν καταγεγραμμένες ώρες για την περίοδο.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
                 startRows.sortedByDescending { it[0] }.take(100).forEach { row ->
-                    Text(row.joinToString(" · "), color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    Text(row.joinToString(" · "), color = Color(0xFFA9BAD0), fontSize = 10.sp)
                 }
                 Button(onClick = {
                     val rows = mutableListOf(listOf("Ημερομηνία", "Κατηγορία", "Δρομολόγιο", "Έναρξη"))
@@ -662,7 +662,7 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 }, enabled = startRows.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή CSV περιόδου") }
             }
             "settings" -> {
-                Text("Ρυθμίσεις Αποθήκης", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Ρυθμίσεις Αποθήκης", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 NativeModulePushCard(
                     title = "🔔 Native ειδοποιήσεις Αποθήκης",
                     enabled = pushEnabled,
@@ -674,14 +674,14 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                     onDisable = { disableApothikiPush() }
                 )
                 if (cloudAdmin) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("Πρόγραμμα ειδοποιήσεων", color = Color.White, fontWeight = FontWeight.Bold)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = pushScheduleEnabled, onCheckedChange = { pushScheduleEnabled = it })
                                 Text("Ενεργές προγραμματισμένες ειδοποιήσεις", color = Color(0xFFB5DFFF), fontSize = 10.sp)
                             }
-                            if (pushScheduleTimes.isEmpty()) Text("Δεν έχουν οριστεί ώρες.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            if (pushScheduleTimes.isEmpty()) Text("Δεν έχουν οριστεί ώρες.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
                             pushScheduleTimes.forEachIndexed { index, value ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(
@@ -699,14 +699,14 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                                 Button(onClick = { loadPushSchedule() }, enabled = !pushScheduleBusy, modifier = Modifier.weight(1f)) { Text("Ανανέωση") }
                             }
                             Button(onClick = { savePushSchedule() }, enabled = !pushScheduleBusy && pushScheduleLoaded, modifier = Modifier.fillMaxWidth()) { Text(if (pushScheduleBusy) "Αποθήκευση…" else "Αποθήκευση προγράμματος") }
-                            if (pushScheduleMessage.isNotBlank()) Text(pushScheduleMessage, color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                            Text("Δευτέρα–Παρασκευή, ώρα Ελλάδας. Αποστέλλεται μόνο όταν υπάρχουν εκκρεμείς καταχωρίσεις.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                            if (pushScheduleMessage.isNotBlank()) Text(pushScheduleMessage, color = Color(0xFFA9BAD0), fontSize = 10.sp)
+                            Text("Δευτέρα–Παρασκευή, ώρα Ελλάδας. Αποστέλλεται μόνο όταν υπάρχουν εκκρεμείς καταχωρίσεις.", color = Color(0xFFA9BAD0), fontSize = 9.sp)
                         }
                     }
                 } else {
-                    Text("Οι ώρες και η συχνότητα ειδοποιήσεων ορίζονται από τον Admin.", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                    Text("Οι ώρες και η συχνότητα ειδοποιήσεων ορίζονται από τον Admin.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Εποχή", color = Color.White, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -715,7 +715,7 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         }
                     }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Εβδομαδιαία δρομολόγια", color = Color.White, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -760,18 +760,18 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         }) { Text("+ Προσθήκη") }
                     }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Προσωπικό και άδειες", color = Color.White, fontWeight = FontWeight.Bold)
                         Text("${people.count { it.optBoolean("active") }} ενεργοί εργαζόμενοι · τελευταία ενημέρωση ${data.optString("staffSyncedAt").take(16).ifBlank { "—" }}",
-                            color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            color = Color(0xFFA9BAD0), fontSize = 10.sp)
                         Button(onClick = { refreshRoster() }, enabled = !rosterBusy, modifier = Modifier.fillMaxWidth()) { Text(if (rosterBusy) "Ενημέρωση…" else "Ανανέωση μητρώου") }
                     }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Κοινό ιστορικό", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(cloudMessage, color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                        Text(cloudMessage, color = Color(0xFFA9BAD0), fontSize = 10.sp)
                         Button(onClick = { refreshCloud() }, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) { Text(if (cloudBusy) "Έλεγχος…" else "Έλεγχος / συγχρονισμός") }
                         if (cloudMode == "initial" && cloudAdmin) Button(onClick = { refreshCloud("init") }, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) { Text("Αρχική μεταφορά στο Supabase") }
                         if (cloudMode == "conflict") {
@@ -780,7 +780,7 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         }
                     }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Αντίγραφο ασφαλείας", color = Color.White, fontWeight = FontWeight.Bold)
                         Button(onClick = { exportBackupLauncher.launch("apothiki-backup.json") }, modifier = Modifier.fillMaxWidth()) { Text("Λήψη πλήρους backup JSON") }
@@ -852,7 +852,7 @@ private fun WarehouseTaskDialog(
         title = { Text(ref.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("Επίλεξε ${ref.minPeople}–${ref.maxPeople} άτομα. Οι άδειες και οι ανενεργοί εργαζόμενοι δεν είναι διαθέσιμοι.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                Text("Επίλεξε ${ref.minPeople}–${ref.maxPeople} άτομα. Οι άδειες και οι ανενεργοί εργαζόμενοι δεν είναι διαθέσιμοι.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
                 OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Αναζήτηση") }, singleLine = true)
                 available.forEach { person ->
                     val id = person.optString("id")
