@@ -118,7 +118,7 @@ object KairosRepository {
             .apply()
     }
 
-    suspend fun refresh(context: Context, place: WeatherPlace = loadPlace()): WeatherForecast {
+    suspend fun refresh(context: Context, place: WeatherPlace = loadPlace(context): WeatherForecast {
         val forecast = withContext(Dispatchers.IO) {
             val query = mapOf(
                 "latitude" to place.latitude.toString(),
@@ -303,7 +303,7 @@ object KairosRepository {
                 val h = hs.getJSONObject(i)
                 add(WeatherHour(h.getString("time"), h.getDouble("temperature"), h.getInt("code"),
                     h.getInt("rainProbability"), h.getDouble("precipitation"), h.getDouble("wind"),
-                    h.getDouble("gust"), h.getDouble("uv"), h.getBoolean("isDay"), h.getInt("humidity"))
+                    h.getDouble("gust"), h.getDouble("uv"), h.getBoolean("isDay"), h.getInt("humidity")))
             }
         }
         val days = buildList {
