@@ -186,6 +186,13 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         listOf("bike" to "Ποδηλασία", "run" to "Τρέξιμο", "walk" to "Περπάτημα", "gym" to "Γυμναστήριο", "steps" to "Βήματα").forEach { (key, label) ->
                             Text(label + ": " + totals.optDouble(key, 0.0), color = exText)
                         }
+                        val activities = game?.optJSONArray("activities") ?: JSONArray()
+                        Text("Πρόσφατες δραστηριότητες", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (activities.length() == 0) Text("Δεν υπάρχουν ακόμη καταχωρίσεις.", color = exText)
+                        (0 until activities.length()).take(15).forEach { index ->
+                            val activity = activities.optJSONObject(index) ?: JSONObject()
+                            Text(activity.optString("day") + " · " + activity.optString("sport") + " · " + activity.optDouble("amount") + " · " + activity.optString("status") + " · " + activity.optInt("reward") + " 🪙", color = exText, fontSize = 11.sp)
+                        }
                         val groups = game?.optJSONArray("groups") ?: JSONArray()
                         (0 until groups.length()).forEach { index ->
                             val group = groups.optJSONObject(index) ?: JSONObject()
