@@ -39,9 +39,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val leavePanel = Color(0xFF102844)
-private val leaveAccent = Color(0xFF75B7FF)
-private val leaveMuted = Color(0xFFB8C7D9)
+private val leavePanel = Color(0xFF17365F)
+private val leaveAccent = Color(0xFF80B8FF)
+private val leaveMuted = Color(0xFFE1EDFF)
 
 private fun leaveDateLabel(value: String): String = try {
     val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(value) ?: Date()
