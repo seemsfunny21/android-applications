@@ -1,6 +1,8 @@
 package com.seemsfunny.applications.feature.voltes
 
 import android.Manifest
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,10 +11,12 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import gr.seemsfunny.activitybridge.NativeModulePushCard
 import gr.seemsfunny.activitybridge.NativeVoltesRepository
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +24,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,6 +56,8 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
     var state by remember { mutableStateOf(VoltesState(emptyList(), 0)) }
     var member by remember { mutableStateOf<VoltesMember?>(null) }
     var tab by remember { mutableStateOf("rides") }
+    var directoryMode by rememberSaveable { mutableStateOf("members") }
+    var selectedDirectoryMember by rememberSaveable { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Φόρτωση δεδομένων…") }
     var pushEnabled by remember { mutableStateOf(false) }
@@ -176,6 +185,66 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
 
                 when (tab) {
+                    "directory" -> {
+                        val orderedMembers = state.publicMembers.sortedWith(compareByDescending<VoltesPublicMember> { it.activityCount }.thenBy { it.name })
+                        val total = orderedMembers.firstOrNull()?.activityTotal ?: 0
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Μέλη & κατάταξη", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            FilterChip(selected = directoryMode == "members", onClick = { directoryMode = "members"; selectedDirectoryMember = null }, label = { Text("Μέλη ομάδας") })
+                                            FilterChip(selected = directoryMode == "ranking", onClick = { directoryMode = "ranking"; selectedDirectoryMember = null }, label = { Text("Κατάταξη") })
+                                        }
+                                        if (directoryMode == "members") Text(if (total > 0) "Κατάταξη βάσει συμμετοχών σε όλες τις " + total + " ολοκληρωμένες βόλτες της ομάδας." else "Η κατάταξη θα εμφανιστεί μετά την πρώτη ολοκληρωμένη βόλτα.", color = muted, fontSize = 11.sp)
+                                        if (directoryMode == "ranking" && member == null) Text("Συνδέσου από το Προφίλ για την αθλητική κατάταξη.", color = muted, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            if (selectedDirectoryMember != null) {
+                                val selected = orderedMembers.firstOrNull { it.name == selectedDirectoryMember }
+                                if (selected != null) item {
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            TextButton(onClick = { selectedDirectoryMember = null }) { Text("← Πίσω", color = accent) }
+                                            Text(selected.name, color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text("Συμμετοχές: " + selected.activityCount + "/" + selected.activityTotal, color = muted)
+                                            Text("Χιλιόμετρα ομάδας: " + selected.activityKm, color = muted)
+                                        }
+                                    }
+                                }
+                            } else if (orderedMembers.isEmpty()) {
+                                item { Text("Δεν έχουν προστεθεί μέλη ακόμη.", color = muted, modifier = Modifier.padding(12.dp)) }
+                            } else {
+                                items(orderedMembers, key = { it.name }) { person ->
+                                    val percent = if (person.activityTotal > 0) (person.activityCount * 100 / person.activityTotal).coerceIn(0, 100) else 0
+                                    val avatar = remember(person.avatarDataUrl) {
+                                        person.avatarDataUrl.substringAfter(",", "").takeIf { it.isNotBlank() }?.let { encoded ->
+                                            runCatching {
+                                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                            }.getOrNull()
+                                        }
+                                    }
+                                    Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            if (avatar != null) Image(bitmap = avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(42.dp).clip(CircleShape))
+                                            else Box(Modifier.size(42.dp).background(activeColor, CircleShape), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                Text(person.name.trim().split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString(""), color = foreground, fontWeight = FontWeight.Bold)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(person.name, color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                Text("Συμμετοχές " + person.activityCount + "/" + person.activityTotal + " · " + percent + "%", color = muted, fontSize = 10.sp)
+                                                Text("Χλμ. ομάδας: " + person.activityKm, color = muted, fontSize = 10.sp)
+                                            }
+                                            TextButton(onClick = { selectedDirectoryMember = person.name }) { Text("Προφίλ", color = accent) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "more" -> {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             item {
@@ -183,6 +252,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Text("Περισσότερα", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                         Button(onClick = { tab = "history" }, modifier = Modifier.fillMaxWidth()) { Text("📜 Ιστορικό βόλτας") }
+                                        Button(onClick = { tab = "directory"; directoryMode = "members"; selectedDirectoryMember = null }, modifier = Modifier.fillMaxWidth()) { Text("👥 Μέλη & κατάταξη") }
                                         Button(onClick = { tab = "bike" }, modifier = Modifier.fillMaxWidth()) { Text("🔧 Ποδήλατα & συντήρηση") }
                                         Button(onClick = { tab = "profile" }, modifier = Modifier.fillMaxWidth()) { Text("⚙️ Ρυθμίσεις & ειδοποιήσεις") }
                                         if (member != null) Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("🛡️ Διαχείριση Ποδηλασίας") }
@@ -378,7 +448,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    val selectedNav = when (tab) { "history", "more", "admin" -> "more"; "bike" -> "profile"; else -> tab }
+                    val selectedNav = when (tab) { "history", "more", "admin", "directory" -> "more"; "bike" -> "profile"; else -> tab }
                     listOf("rides" to ("⌂" to "Αρχική"), "profile" to ("●" to "Προφίλ"), "shop" to ("🛒" to "Κατάστημα"), "sport" to ("🏃" to "Άθληση"), "more" to ("☰" to "Περισσότερα")).forEach { (key, item) ->
                         Column(
                             Modifier.weight(1f).heightIn(min = 54.dp)
