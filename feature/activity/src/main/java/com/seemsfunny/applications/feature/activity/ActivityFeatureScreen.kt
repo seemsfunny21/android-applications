@@ -732,6 +732,29 @@ fun ActivityFeatureScreen(
                 if (heartRateSources.isEmpty()) {
                     Text("Δεν υπάρχουν καταγεγραμμένοι παλμοί στο τοπικό ιστορικό.", color = Color(0xFFB8C7D9))
                 } else {
+                    val cyclingSessions = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+                        .filter { it.optString("type") == "cycling_distance" && it.optString("id").startsWith("ride:") }
+                        .sortedByDescending { it.optString("start") }
+                    if (cyclingSessions.isNotEmpty()) {
+                        Text("Αυτόματες ποδηλατικές συνεδρίες", color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            cyclingSessions.forEach { session ->
+                                val label = runCatching {
+                                    val instant = Instant.parse(session.optString("start"))
+                                    DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault()).format(instant) +
+                                        " · " + String.format(java.util.Locale.US, "%.1f km", session.optDouble("value"))
+                                }.getOrDefault("Ποδηλασία")
+                                FilterChip(selected = rideStartLocal.isNotBlank() && runCatching {
+                                    Instant.parse(session.optString("start")) == LocalDateTime.parse(rideStartLocal).atZone(ZoneId.systemDefault()).toInstant()
+                                }.getOrDefault(false), onClick = {
+                                    val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+                                    rideStartLocal = Instant.parse(session.optString("start")).atZone(ZoneId.systemDefault()).format(formatter)
+                                    rideEndLocal = Instant.parse(session.optString("end")).atZone(ZoneId.systemDefault()).format(formatter)
+                                    rideCompareResult = ""
+                                }, label = { Text(label) })
+                            }
+                        }
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         heartRateSources.forEach { source ->
                             FilterChip(selected = selectedHeartRateSource == source, onClick = { selectedHeartRateSource = source }, label = { Text(source) })
@@ -758,7 +781,7 @@ fun ActivityFeatureScreen(
                                     rideCompareResult = "Δεν βρέθηκαν παλμοί από την επιλεγμένη πηγή στο διάστημα."
                                 } else {
                                     val mean = samples.average()
-                                    rideCompareResult = "Μέσος όρος: \${mean.toInt()} bpm · Ελάχιστος: \${samples.minOrNull()?.toInt()} · Μέγιστος: \${samples.maxOrNull()?.toInt()} · \${samples.size} δείγματα"
+                                    rideCompareResult = "Μέσος όρος: ${mean.toInt()} bpm · Ελάχιστος: ${samples.minOrNull()?.toInt()} · Μέγιστος: ${samples.maxOrNull()?.toInt()} · ${samples.size} δείγματα"
                                 }
                             } catch (e: Exception) { rideCompareResult = e.message ?: "Έλεγξε τις ώρες της διαδρομής." }
                         }) { Text("Σύγκριση παλμών") }
