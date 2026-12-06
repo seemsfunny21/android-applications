@@ -21,7 +21,8 @@ private val NativePrimaryTop = Color(0xFF123F65)
 private val NativePrimaryBottom = Color(0xFF123F65)
 private val NativeSecondaryTop = Color(0xFF112C49)
 private val NativeSecondaryBottom = Color(0xFF112C49)
-private val NativeButtonBorder = Color(0xFF4E90BF)
+private val NativePrimaryBorder = Color(0xFF4E90BF)
+private val NativeSecondaryBorder = Color(0xFF42729E)
 private val NativeButtonForeground = Color(0xFFF3F9FF)
 private val NativeButtonAccent = Color(0xFF6CB9FF)
 private val NativeButtonRadius = 13.dp
@@ -53,9 +54,9 @@ fun Button(
         shape = shape,
         color = Color.Transparent,
         contentColor = if (enabled) color else color.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
+        border = BorderStroke(1.dp, NativePrimaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
-        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
             Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
         }
     }
@@ -77,7 +78,7 @@ fun OutlinedButton(
         shape = shape,
         color = Color.Transparent,
         contentColor = if (enabled) NativeButtonForeground else NativeButtonForeground.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
+        border = BorderStroke(1.dp, NativeSecondaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
             Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
