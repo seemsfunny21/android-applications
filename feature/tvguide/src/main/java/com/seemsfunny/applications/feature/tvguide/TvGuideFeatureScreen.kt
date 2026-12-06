@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -361,7 +359,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
             Text("Ελληνικά κανάλια · τώρα, επόμενο και ημερήσιο πρόγραμμα", color = tvMuted, fontSize = 12.sp)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         OutlinedButton(onClick = { selectedDate = shiftTvDate(selectedDate, -1); expandedChannels = emptySet() }) { Text("‹") }
@@ -383,15 +381,15 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (schedule == null && loading) item { Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) { Text("Λήψη προγράμματος…", color = tvMuted, modifier = Modifier.padding(16.dp)) } }
-        if (schedule == null && !loading) item { Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) { Text(status, color = tvMuted, modifier = Modifier.padding(16.dp)) } }
-        if (dayRows.isEmpty() && schedule != null) item { Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) { Text("Δεν υπάρχουν στοιχεία για αυτή την ημερομηνία.", color = tvMuted, modifier = Modifier.padding(16.dp)) } }
+        if (schedule == null && loading) item { NativeCard() { Text("Λήψη προγράμματος…", color = tvMuted, modifier = Modifier.padding(16.dp)) } }
+        if (schedule == null && !loading) item { NativeCard() { Text(status, color = tvMuted, modifier = Modifier.padding(16.dp)) } }
+        if (dayRows.isEmpty() && schedule != null) item { NativeCard() { Text("Δεν υπάρχουν στοιχεία για αυτή την ημερομηνία.", color = tvMuted, modifier = Modifier.padding(16.dp)) } }
         items(channelIds, key = { it }) { id ->
             val programs = dayRows.filter { it.channel == id }.sortedBy { it.start }
             val live = if (today) programs.firstOrNull { it.start <= now && now < it.stop } else null
             val next = if (today) programs.firstOrNull { it.start > now } else null
             val expanded = id in expandedChannels
-            Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(schedule?.channels?.get(id) ?: id, color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -429,7 +427,7 @@ fun TvGuideFeatureScreen(onBack: () -> Unit) {
             item { Text("Αξίζει να δεις", color = Color.White, style = MaterialTheme.typography.titleLarge) }
             items(filmRows, key = { "movie-${it.channel}-${it.start}" }) { program ->
                 val meta = movies[program.title + "|" + program.year]
-                Card(colors = CardDefaults.cardColors(containerColor = tvPanel)) {
+                NativeCard() {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (!isExplicitTvMovie(program)) Text("Πιθανή ταινία", color = tvMuted, fontSize = 10.sp)
                         Text(cleanTvTitle(program.title), color = Color.White, style = MaterialTheme.typography.titleMedium)
