@@ -71,7 +71,8 @@ private data class NativeReminderItem(
     val enabled: Boolean,
     val repeat: String = "once",
     val category: String = "general",
-    val lastFiredAt: Long? = null
+    val lastFiredAt: Long? = null,
+    val completed: Boolean = false
 )
 
 private object ReminderStore {
@@ -86,7 +87,8 @@ private object ReminderStore {
                 o.getString("id"), o.getString("title"), o.optString("notes"), at,
                 o.optBoolean("enabled", true), o.optString("repeat", "once"),
                 o.optString("category", "general"),
-                if (o.has("lastFiredAt") && !o.isNull("lastFiredAt")) o.optLong("lastFiredAt") else null
+                if (o.has("lastFiredAt") && !o.isNull("lastFiredAt")) o.optLong("lastFiredAt") else null,
+                o.optBoolean("completed", false)
             )
         }.sortedBy { it.atMillis }
     }
@@ -97,7 +99,7 @@ private object ReminderStore {
             array.put(JSONObject().put("id", item.id).put("title", item.title)
                 .put("notes", item.notes).put("at", item.atMillis).put("enabled", item.enabled)
                 .put("repeat", item.repeat).put("category", item.category)
-                .put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL))
+                .put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL).put("completed", item.completed))
         }
         check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ITEMS, array.toString()).commit())
     }
@@ -107,7 +109,8 @@ private object ReminderStore {
             read(context).forEach { item ->
                 put(JSONObject().put("id", item.id).put("title", item.title).put("notes", item.notes)
                     .put("at", item.atMillis).put("enabled", item.enabled).put("repeat", item.repeat)
-                    .put("category", item.category).put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL))
+                    .put("category", item.category).put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL)
+                    .put("completed", item.completed))
             }
         }).toString(2)
 
@@ -131,7 +134,7 @@ private object ReminderStore {
                     repeat !in allowedRepeats || category !in allowedCategories) continue
                 add(NativeReminderItem(id.take(110), title.take(100), row.optString("notes").take(400),
                     at, row.optBoolean("enabled", true), repeat, category,
-                    if (row.isNull("lastFiredAt")) null else row.optLong("lastFiredAt")))
+                    if (row.isNull("lastFiredAt")) null else row.optLong("lastFiredAt"), row.optBoolean("completed", false)))
             }
         }
         write(context, imported)
@@ -142,7 +145,7 @@ private object ReminderStore {
 private object ReminderAlarms {
     fun schedule(context: Context, item: NativeReminderItem) {
         cancel(context, item.id)
-        if (!item.enabled) return
+        if (!item.enabled || item.completed) return
         val nextAt = nextOccurrence(item, System.currentTimeMillis()) ?: return
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = pendingIntent(context, item)
@@ -196,7 +199,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
         val updated = ReminderStore.read(context).map {
             if (it.id != id) it
-            else if (it.repeat == "once") it.copy(enabled = false)
+            else if (it.repeat == "once") it.copy(enabled = false, completed = true)
             else it.copy(lastFiredAt = System.currentTimeMillis())
         }
         ReminderStore.write(context, updated)
@@ -205,7 +208,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 }
 
 private fun nextOccurrence(item: NativeReminderItem, nowMillis: Long): Long? {
-    if (!item.enabled) return null
+    if (!item.enabled || item.completed) return null
     val zone = ZoneId.systemDefault()
     val start = java.time.Instant.ofEpochMilli(item.atMillis).atZone(zone)
     val now = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone)
@@ -293,7 +296,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
         val instant = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (instant <= System.currentTimeMillis()) { error = "Επίλεξε μελλοντική ημερομηνία και ώρα."; return }
         val id = editingId ?: UUID.randomUUID().toString()
-        val item = NativeReminderItem(id, clean, notes.trim(), instant, true, repeat, category, null)
+        val item = NativeReminderItem(id, clean, notes.trim(), instant, true, repeat, category, null, false)
         val updated = reminders.filterNot { it.id == id } + item
         ReminderStore.write(context, updated)
         ReminderAlarms.schedule(context, item)
@@ -354,8 +357,15 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                             Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
                             Text(local.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm")), color = Color(0xFF75B7FF))
                             if (item.notes.isNotBlank()) Text(item.notes, color = Color(0xFFB8C7D9), fontSize = 12.sp)
-                            Text(if (item.enabled) "Ενεργή" else "Ολοκληρώθηκε ή απενεργοποιήθηκε", color = if (item.enabled) Color(0xFF79D6B0) else Color(0xFFB8C7D9), fontSize = 11.sp)
+                            Text(when { item.completed -> "Ολοκληρώθηκε"; item.enabled -> "Ενεργή"; else -> "Απενεργοποιημένη" }, color = if (item.enabled) Color(0xFF79D6B0) else Color(0xFFB8C7D9), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (item.repeat == "once" && item.enabled && !item.completed) {
+                                    TextButton(onClick = {
+                                        ReminderAlarms.cancel(context, item.id)
+                                        val updated = reminders.map { if (it.id == item.id) it.copy(enabled = false, completed = true) else it }
+                                        ReminderStore.write(context, updated); reminders = updated
+                                    }) { Text("Έγινε") }
+                                }
                                 TextButton(onClick = { openEdit(item) }) { Text("Αλλαγή") }
                                 TextButton(onClick = {
                                     ReminderAlarms.cancel(context, item.id)
