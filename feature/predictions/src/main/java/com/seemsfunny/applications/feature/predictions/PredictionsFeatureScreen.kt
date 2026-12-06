@@ -22,9 +22,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val predPanel=Color(0xFF102844)
-private val predAccent=Color(0xFF75B7FF)
-private val predMuted=Color(0xFFB8C7D9)
+private val predPanel=Color(0xFF142439)
+private val predAccent=Color(0xFF70B8FF)
+private val predMuted=Color(0xFFA0B3CB)
 private data class PredOption(val key:String,val label:String,val odds:Double)
 private data class PredEvent(val id:String,val name:String,val kind:String,val date:String,val openDate:String,val alreadyBet:Boolean,val settled:Boolean,val voted:Boolean,val canBet:Boolean,val options:List<PredOption>)
 private fun predToday()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
