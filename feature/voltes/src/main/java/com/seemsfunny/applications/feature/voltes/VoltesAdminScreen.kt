@@ -55,6 +55,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var editingCompletedRideId by remember { mutableStateOf("") }
     var historicalRouteType by remember { mutableStateOf("flat") }
     var historicalPoints by remember { mutableStateOf("") }
+    var historicalTemplateId by remember { mutableStateOf("") }
     val historicalAttendees = remember { mutableStateListOf<String>() }
     var selectedSport by remember { mutableStateOf("bike") }
     var rateValue by remember { mutableStateOf("") }
@@ -487,7 +488,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                     val points = JSONArray().apply { historicalPoints.split(",").map { it.trim() }.filter { it.length >= 2 }.forEach { put(it) } }
                                     val p = JSONObject().put("id", editingCompletedRideId).put("title", historicalTitle.trim())
                                         .put("attendees", attendees).put("points", points).put("routeType", historicalRouteType)
-                                        .put("routeTemplateId", JSONObject.NULL)
+                                         .put("routeTemplateId", if (historicalTemplateId.isBlank()) JSONObject.NULL else historicalTemplateId)
                                     withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "editCompletedRide", p) }
                                     message = "Η ολοκληρωμένη βόλτα ενημερώθηκε."
                                 }
@@ -516,6 +517,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                 historicalKm = ride.optString("km")
                                 historicalMinutes = ride.optString("moving_minutes")
                                 historicalRouteType = ride.optString("route_type", "flat")
+                                historicalTemplateId = ride.optString("route_template_id")
                                 val points = ride.optJSONArray("route_points") ?: JSONArray()
                                 historicalPoints = (0 until points.length()).map { points.optString(it) }.joinToString(", ")
                                 historicalAttendees.clear()
