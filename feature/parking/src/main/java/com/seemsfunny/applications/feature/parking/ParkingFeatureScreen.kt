@@ -66,8 +66,8 @@ import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 private val parkingPanel = Color(0xFF122540)
 private val parkingBackground=Brush.radialGradient(listOf(Color(0xFF0A1D35),Color(0xFF071426)))
-private val parkingAccent = Color(0xFF80B8FF)
-private val parkingMuted = Color(0xFFE1EDFF)
+private val parkingAccent = Color(0xFF34A0FF)
+private val parkingMuted = Color(0xFFAEC6E6)
 private const val PARKING_PREFS = "seemsfunny.parking.native"
 private const val PARKING_HISTORY = "history"
 private const val HISTORY_LIMIT = 5
