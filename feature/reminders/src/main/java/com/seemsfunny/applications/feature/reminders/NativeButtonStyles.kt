@@ -51,7 +51,7 @@ fun Button(
         shadowElevation = if (false ) 1.dp else 0.dp
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF448CFF), Color(0xFF1B58DE))), RoundedCornerShape(NativeButtonRadius)).padding(contentPadding),
@@ -81,7 +81,7 @@ fun OutlinedButton(
         border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
@@ -111,7 +111,7 @@ fun TextButton(
         border = null
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(contentPadding),
