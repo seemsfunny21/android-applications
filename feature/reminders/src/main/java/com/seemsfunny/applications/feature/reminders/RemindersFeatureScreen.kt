@@ -1,0 +1,261 @@
+package com.seemsfunny.applications.feature.reminders
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.DatePickerDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.TimePickerDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.UUID
+
+private const val PREFS = "native-reminders-v1"
+private const val ITEMS = "items"
+private const val CHANNEL = "seemsfunny-reminders-v1"
+
+private data class NativeReminderItem(
+    val id: String,
+    val title: String,
+    val notes: String,
+    val atMillis: Long,
+    val enabled: Boolean
+)
+
+private object ReminderStore {
+    fun read(context: Context): List<NativeReminderItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ITEMS, "[]") ?: "[]"
+        val json = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+        return (0 until json.length()).mapNotNull { i ->
+            val o = json.optJSONObject(i) ?: return@mapNotNull null
+            val at = o.optLong("at", 0L)
+            if (o.optString("id").isBlank() || o.optString("title").isBlank() || at <= 0L) null
+            else NativeReminderItem(o.getString("id"), o.getString("title"), o.optString("notes"), at, o.optBoolean("enabled", true))
+        }.sortedBy { it.atMillis }
+    }
+
+    fun write(context: Context, items: List<NativeReminderItem>) {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(JSONObject().put("id", item.id).put("title", item.title)
+                .put("notes", item.notes).put("at", item.atMillis).put("enabled", item.enabled))
+        }
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ITEMS, array.toString()).commit())
+    }
+}
+
+private object ReminderAlarms {
+    fun schedule(context: Context, item: NativeReminderItem) {
+        cancel(context, item.id)
+        if (!item.enabled || item.atMillis <= System.currentTimeMillis()) return
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = pendingIntent(context, item)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.atMillis, pending)
+            else alarm.set(AlarmManager.RTC_WAKEUP, item.atMillis, pending)
+        }
+    }
+
+    fun cancel(context: Context, id: String) {
+        val intent = Intent(context, ReminderAlarmReceiver::class.java).putExtra("reminderId", id)
+        val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+    }
+
+    private fun pendingIntent(context: Context, item: NativeReminderItem): PendingIntent {
+        val intent = Intent(context, ReminderAlarmReceiver::class.java)
+            .putExtra("reminderId", item.id).putExtra("title", item.title).putExtra("notes", item.notes)
+        return PendingIntent.getBroadcast(context, item.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+}
+
+class ReminderAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra("reminderId") ?: return
+        val saved = ReminderStore.read(context).firstOrNull { it.id == id } ?: return
+        if (!saved.enabled) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (manager.getNotificationChannel(CHANNEL) == null) {
+                manager.createNotificationChannel(NotificationChannel(CHANNEL, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH))
+            }
+        }
+        val allowed = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (allowed && NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            val notification = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(saved.title)
+                .setContentText(saved.notes.ifBlank { "Ήρθε η ώρα της υπενθύμισης" })
+                .setStyle(NotificationCompat.BigTextStyle().bigText(saved.notes.ifBlank { "Ήρθε η ώρα της υπενθύμισης" }))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .build()
+            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+        }
+        ReminderStore.write(context, ReminderStore.read(context).map {
+            if (it.id == id) it.copy(enabled = false) else it
+        })
+    }
+}
+
+@Composable
+fun RemindersFeatureScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reminders by remember { mutableStateOf(ReminderStore.read(context)) }
+    var showEditor by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now().plusDays(1)) }
+    var time by remember { mutableStateOf(LocalTime.of(9, 0)) }
+    var error by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+
+    fun refresh() { reminders = ReminderStore.read(context) }
+    fun openNew() {
+        editingId = null; title = ""; notes = ""; date = LocalDate.now().plusDays(1)
+        time = LocalTime.of(9, 0); error = ""; showEditor = true
+    }
+    fun openEdit(item: NativeReminderItem) {
+        editingId = item.id; title = item.title; notes = item.notes
+        val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
+        date = local.toLocalDate(); time = local.toLocalTime()
+        error = ""; showEditor = true
+    }
+    fun save() {
+        val clean = title.trim()
+        if (clean.isBlank()) { error = "Συμπλήρωσε τίτλο."; return }
+        val instant = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (instant <= System.currentTimeMillis()) { error = "Επίλεξε μελλοντική ημερομηνία και ώρα."; return }
+        val id = editingId ?: UUID.randomUUID().toString()
+        val item = NativeReminderItem(id, clean, notes.trim(), instant, true)
+        val updated = reminders.filterNot { it.id == id } + item
+        ReminderStore.write(context, updated)
+        ReminderAlarms.schedule(context, item)
+        reminders = updated.sortedBy { it.atMillis }
+        showEditor = false
+    }
+
+    LaunchedEffect(Unit) {
+        reminders.filter { it.enabled }.forEach { ReminderAlarms.schedule(context, it) }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onBack) { Text("‹ Εφαρμογές") }
+            Text("Υπενθυμίσεις", color = Color.White, fontSize = 21.sp)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Προσωπικές υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text("Αποθηκεύονται τοπικά στη συσκευή και εμφανίζουν ειδοποίηση την επιλεγμένη ώρα.", color = Color(0xFFB8C7D9), fontSize = 12.sp)
+                Button(onClick = ::openNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+            }
+        }
+        if (reminders.isEmpty()) {
+            Text("Δεν υπάρχουν ακόμη υπενθυμίσεις.", color = Color(0xFFB8C7D9))
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(reminders, key = { it.id }) { item ->
+                    val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text(local.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm")), color = Color(0xFF75B7FF))
+                            if (item.notes.isNotBlank()) Text(item.notes, color = Color(0xFFB8C7D9), fontSize = 12.sp)
+                            Text(if (item.enabled) "Ενεργή" else "Ολοκληρώθηκε ή απενεργοποιήθηκε", color = if (item.enabled) Color(0xFF79D6B0) else Color(0xFFB8C7D9), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { openEdit(item) }) { Text("Αλλαγή") }
+                                TextButton(onClick = {
+                                    ReminderAlarms.cancel(context, item.id)
+                                    val updated = reminders.filterNot { it.id == item.id }
+                                    ReminderStore.write(context, updated); reminders = updated
+                                }) { Text("Διαγραφή", color = Color(0xFFFF9EAA)) }
+                                if (!item.enabled && item.atMillis > System.currentTimeMillis()) {
+                                    TextButton(onClick = {
+                                        val updated = item.copy(enabled = true)
+                                        val list = reminders.map { if (it.id == item.id) updated else it }
+                                        ReminderStore.write(context, list); ReminderAlarms.schedule(context, updated); refresh()
+                                    }) { Text("Ενεργοποίηση") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            title = { Text(if (editingId == null) "Νέα υπενθύμιση" else "Αλλαγή υπενθύμισης") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it.take(100) }, label = { Text("Τίτλος") }, singleLine = true)
+                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(400) }, label = { Text("Σημειώσεις") }, minLines = 2)
+                    TextButton(onClick = {
+                        DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
+                            date.year, date.monthValue - 1, date.dayOfMonth).show()
+                    }) { Text("Ημερομηνία: $date") }
+                    TextButton(onClick = {
+                        TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) },
+                            time.hour, time.minute, true).show()
+                    }) { Text("Ώρα: $time") }
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFFF9EAA), fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = ::save) { Text("Αποθήκευση") } },
+            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Άκυρο") } }
+        )
+    }
+}
