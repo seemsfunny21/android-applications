@@ -535,7 +535,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    val selectedNav = when (tab) { "history", "more", "admin", "directory" -> "more"; "bike" -> "profile"; else -> tab }
+                    val selectedNav = when (tab) { "history", "more", "admin", "directory", "awards" -> "more"; "bike" -> "profile"; else -> tab }
                     listOf("rides" to ("⌂" to "Αρχική"), "profile" to ("●" to "Προφίλ"), "shop" to ("🛒" to "Κατάστημα"), "sport" to ("🏃" to "Άθληση"), "more" to ("☰" to "Περισσότερα")).forEach { (key, item) ->
                         Column(
                             Modifier.weight(1f).heightIn(min = 54.dp)
