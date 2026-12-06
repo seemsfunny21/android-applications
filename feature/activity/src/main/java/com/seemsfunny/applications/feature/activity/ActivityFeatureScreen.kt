@@ -593,6 +593,27 @@ fun ActivityFeatureScreen(
                 )
             }
         }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = activityPanel)
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("ΣΥΝΟΨΗ ΣΗΜΕΡΑΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
+                    ActivityMetric("Παλμοί ηρεμίας", latestValue("resting_heart_rate"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Οξυγόνο SpO₂", latestValue("spo2"), Modifier.weight(1f))
+                    ActivityMetric("Ύπνος · λεπτά", sumToday("sleep"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActivityMetric("Ενεργές θερμίδες", sumToday("active_calories"), Modifier.weight(1f))
+                    ActivityMetric("Ποδηλασία · km", sumToday("cycling_distance"), Modifier.weight(1f))
+                }
+                Button(onClick = { selectedTab = "settings" }, modifier = Modifier.fillMaxWidth()) { Text("Σύνδεση και συγχρονισμός") }
+            }
+        }
         }
         if (selectedTab == "history") {
         Card(
