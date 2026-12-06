@@ -82,7 +82,7 @@ fun AdeiesFeatureScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            NativeBackButton(onClick = onBack)
             Text("Άδειες", color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text("Σήμερα · " + leaveDateLabel(serverDate), color = leaveMuted)
             if (data.syncPending) Text("Ο συγχρονισμός με τις Προβλέψεις εκκρεμεί. Πάτησε Ανανέωση.", color = Color(0xFFFFB36B), fontSize = 12.sp)
