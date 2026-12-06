@@ -176,6 +176,21 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                 Text(message, color = muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
 
                 when (tab) {
+                    "more" -> {
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("Περισσότερα", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Button(onClick = { tab = "history" }, modifier = Modifier.fillMaxWidth()) { Text("📜 Ιστορικό βόλτας") }
+                                        Button(onClick = { tab = "bike" }, modifier = Modifier.fillMaxWidth()) { Text("🔧 Ποδήλατα & συντήρηση") }
+                                        Button(onClick = { tab = "profile" }, modifier = Modifier.fillMaxWidth()) { Text("⚙️ Ρυθμίσεις & ειδοποιήσεις") }
+                                        if (member != null) Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("🛡️ Διαχείριση Ποδηλασίας") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "admin" -> {
                         VoltesAdminScreen(context, onBack = { tab = "profile" }, theme = theme, modifier = Modifier.weight(1f))
                     }
@@ -207,6 +222,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                             }, label = { Text(label, color = foreground, fontSize = 10.sp) })
                                         }
                                     }
+                                    Button(onClick = { tab = "bike" }, modifier = Modifier.fillMaxWidth()) { Text("Ποδήλατα & συντήρηση") }
                                     Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("Διαχείριση Ποδηλασίας") }
                                     Button(enabled = !loading, onClick = {
                                         scope.launch {
@@ -362,17 +378,18 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    listOf("rides" to ("⌂" to "Βόλτες"), "history" to ("◷" to "Ιστορικό"), "sport" to ("🏃" to "Άθληση"), "shop" to ("🛒" to "Κατάστημα"), "bike" to ("🔧" to "Ποδήλατο"), "profile" to ("●" to "Προφίλ")).forEach { (key, item) ->
+                    val selectedNav = when (tab) { "history", "more", "admin" -> "more"; "bike" -> "profile"; else -> tab }
+                    listOf("rides" to ("⌂" to "Αρχική"), "profile" to ("●" to "Προφίλ"), "shop" to ("🛒" to "Κατάστημα"), "sport" to ("🏃" to "Άθληση"), "more" to ("☰" to "Περισσότερα")).forEach { (key, item) ->
                         Column(
                             Modifier.weight(1f).heightIn(min = 54.dp)
-                                .background(if (tab == key) activeColor else Color.Transparent, RoundedCornerShape(12.dp))
+                                .background(if (selectedNav == key) activeColor else Color.Transparent, RoundedCornerShape(12.dp))
                                 .clickable { tab = key }
                                 .padding(vertical = 5.dp),
                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(item.first, color = if (tab == key) foreground else muted, fontSize = 22.sp, lineHeight = 24.sp)
-                            Text(item.second, color = if (tab == key) foreground else muted, fontSize = 11.sp, maxLines = 1)
+                            Text(item.first, color = if (selectedNav == key) foreground else muted, fontSize = 22.sp, lineHeight = 24.sp)
+                            Text(item.second, color = if (selectedNav == key) foreground else muted, fontSize = 10.sp, maxLines = 1)
                         }
                     }
                 }
