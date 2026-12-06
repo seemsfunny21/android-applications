@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -156,6 +158,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     var time by remember { mutableStateOf(LocalTime.of(9, 0)) }
     var error by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun refresh() { reminders = ReminderStore.read(context) }
     fun openNew() {
@@ -199,6 +202,9 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 Text("Προσωπικές υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text("Αποθηκεύονται τοπικά στη συσκευή και εμφανίζουν ειδοποίηση την επιλεγμένη ώρα.", color = Color(0xFFB8C7D9), fontSize = 12.sp)
                 Button(onClick = ::openNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Ενεργοποίηση ειδοποιήσεων") }
+                }
             }
         }
         if (reminders.isEmpty()) {
