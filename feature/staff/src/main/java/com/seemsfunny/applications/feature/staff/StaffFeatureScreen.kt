@@ -45,7 +45,7 @@ import java.text.Normalizer
 
 private val workPanel = Color(0xFF173350)
 private val workAccent = Color(0xFF8DC8FF)
-private val workMuted = Color(0xFFB8CDE6)
+private val workMuted = Color(0xFFE5EFFF)
 private val workRoles = listOf("driver" to "Οδηγοί", "warehouse" to "Αποθήκη", "accounting" to "Λογιστήριο", "other" to "Λοιπό προσωπικό")
 
 @Composable
