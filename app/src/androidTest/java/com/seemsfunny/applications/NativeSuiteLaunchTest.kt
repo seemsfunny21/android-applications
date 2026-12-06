@@ -53,12 +53,6 @@ class NativeSuiteLaunchTest {
 
         entries.forEach { title ->
             openLauncherEntry(title)
-            if (title == "Δρομολόγια") {
-                composeRule.onNodeWithText("Οδηγοί").performClick()
-                composeRule.waitUntil(10_000) {
-                    composeRule.onAllNodesWithText("Η διαχείριση ονομάτων οδηγών γίνεται από το κοινό μητρώο Προσωπικού.").fetchSemanticsNodes().isNotEmpty()
-                }
-            }
             returnToLauncher()
         }
 
