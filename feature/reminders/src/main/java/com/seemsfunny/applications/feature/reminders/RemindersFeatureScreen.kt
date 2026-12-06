@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -177,10 +178,10 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
             Text("Προβολή", color = muted, style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                reminderFilters.take(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }) }
+                reminderFilters.take(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF))) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                reminderFilters.drop(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }) }
+                reminderFilters.drop(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF))) }
             }
             NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -320,11 +321,11 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                     }) { Text("Ώρα: $timeText") }
                     Text("Επανάληψη", color = muted)
                     repeats.forEach { (key, label) ->
-                        FilterChip(selected = repeat == key, onClick = { repeat = key }, label = { Text(label) })
+                        FilterChip(selected = repeat == key, onClick = { repeat = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF)))
                     }
                     Text("Κατηγορία", color = muted)
                     categories.forEach { (key, label) ->
-                        FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) })
+                        FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF)))
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFB36B))
                 }
