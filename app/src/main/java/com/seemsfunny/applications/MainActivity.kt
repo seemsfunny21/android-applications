@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
 import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
@@ -91,6 +93,11 @@ class MainActivity : ComponentActivity() {
   incomingPairCode = extractPairCode(intent)
   incomingModule = extractModule(intent)
   checkForUpdate()
+  WindowCompat.setDecorFitsSystemWindows(window, false)
+  WindowInsetsControllerCompat(window, window.decorView).apply {
+   isAppearanceLightStatusBars = false
+   isAppearanceLightNavigationBars = false
+  }
   setContent {
    MaterialTheme(colorScheme = darkColorScheme(
     primary = Color(0xFF286BB2),
@@ -105,7 +112,7 @@ class MainActivity : ComponentActivity() {
     onSurfaceVariant = Color(0xFFBED8F2),
     outline = Color(0xFF4576A1)
    )) {
-    Box {
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
       ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
      }
