@@ -487,36 +487,36 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             predictionTabs.forEach { (key, label) ->
                 TextButton(onClick = { tab = key }) {
-                    Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF8FC8FF) else Color(0xFFB5CDE6), fontSize = 9.sp)
+                    Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF70B8FF) else Color(0xFFA0B3CB), fontSize = 9.sp)
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
             Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text(player.optString("nickname", "Παίκτης"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("${formatCoins(player.optLong("chips"))} 🪙 · ${if (game.optBoolean("sync_ok")) "Συγχρονισμός OK" else "Συγχρονισμός σε αναμονή"}",
-                        color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                        color = Color(0xFFA0B3CB), fontSize = 10.sp)
                 }
-                Text("${game.optString("season", "Χειμερινή")}", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                Text("${game.optString("season", "Χειμερινή")}", color = Color(0xFF70B8FF), fontSize = 10.sp)
             }
         }
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
             Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
         }
-        if (message.isNotBlank()) Text(message, color = Color(0xFF8FD9B6), fontSize = 10.sp)
+        if (message.isNotBlank()) Text(message, color = Color(0xFF6CE0AC), fontSize = 10.sp)
 
         when (tab) {
             "events" -> {
                 state.optJSONObject("announcement")?.optString("body")?.takeIf { it.isNotBlank() }?.let {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D473B))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                         Column(Modifier.padding(11.dp)) {
-                            Text("📢 Ανακοίνωση Admin", color = Color(0xFFB4FFDB), fontWeight = FontWeight.Bold)
+                            Text("📢 Ανακοίνωση Admin", color = Color(0xFF6CE0AC), fontWeight = FontWeight.Bold)
                             Text(it, color = Color.White, fontSize = 12.sp)
                         }
                     }
                 }
-                Text("Γεγονότα · ${openDate.ifBlank { "—" }}", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Γεγονότα · ${openDate.ifBlank { "—" }}", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
                         !state.optBoolean("economy_enabled") -> "Η οικονομία δεν έχει ενεργοποιηθεί."
@@ -524,21 +524,21 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         phase == "open" -> "Ποντάρισμα 12:00–00:00 · μέχρι 6 επιλογές ανά δελτίο."
                         else -> "Οι νέες ερωτήσεις εμφανίζονται στις 10:00 και τα στοιχήματα ανοίγουν στις 12:00."
                     },
-                    color = Color(0xFFB5CDE6), fontSize = 10.sp
+                    color = Color(0xFFA0B3CB), fontSize = 10.sp
                 )
                 if ((casino.optJSONArray("draws")?.length() ?: 0) > 0) {
                     val draw = casino.optJSONArray("draws")!!.optJSONObject(0)!!
                     Text("🎁 Ημερήσια κλήρωση · ${draw.optString("day")} · ${draw.optString("winner_name")}", color = Color(0xFFFFD28A), fontSize = 11.sp)
                 }
-                if (currentEvents.isEmpty()) Text("Δεν υπάρχουν διαθέσιμες ερωτήσεις.", color = Color(0xFFB5CDE6), fontSize = 12.sp)
+                if (currentEvents.isEmpty()) Text("Δεν υπάρχουν διαθέσιμες ερωτήσεις.", color = Color(0xFFA0B3CB), fontSize = 12.sp)
                 currentEvents.forEach { event ->
                     val id = event.optString("id")
                     val options = marketOptions(event)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(eventName(event.optString("name")), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             if (event.optBoolean("settled") || event.optBoolean("already_bet")) {
-                                Text(if (event.optBoolean("settled")) "Ακυρώθηκε / ολοκληρώθηκε" else "✓ Έχεις ήδη ποντάρει", color = Color(0xFF8FD9B6), fontSize = 10.sp)
+                                Text(if (event.optBoolean("settled")) "Ακυρώθηκε / ολοκληρώθηκε" else "✓ Έχεις ήδη ποντάρει", color = Color(0xFF6CE0AC), fontSize = 10.sp)
                             } else if (phase == "open" && event.optBoolean("can_bet", true) && game.optBoolean("sync_ok")) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     options.forEach { option ->
@@ -556,7 +556,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                     }
                                 }
                             } else {
-                                Text(options.joinToString(" · ") { "${it.optString("label")} ${formatOdds(it.optDouble("odds"))}" }, color = Color(0xFF91AAC4), fontSize = 10.sp)
+                                Text(options.joinToString(" · ") { "${it.optString("label")} ${formatOdds(it.optDouble("odds"))}" }, color = Color(0xFFA0B3CB), fontSize = 10.sp)
                             }
                         }
                     }
@@ -587,11 +587,11 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                 Button(onClick = { tab = "more"; moreTab = "results" }, modifier = Modifier.fillMaxWidth()) { Text("Τι έγινε σήμερα;") }
                 val todayNet = jsonObjects(game.optJSONArray("tickets")).filter { it.optString("settled_at").startsWith(openDate) }
                     .sumOf { it.optLong("paid") - it.optLong("stake") }
-                Text("Κέρδη ημέρας: ${if (todayNet > 0) "+" else ""}${formatCoins(todayNet)} 🪙", color = if (todayNet >= 0) Color(0xFF8FD9B6) else Color(0xFFFFA8B5), fontWeight = FontWeight.Bold)
+                Text("Κέρδη ημέρας: ${if (todayNet > 0) "+" else ""}${formatCoins(todayNet)} 🪙", color = if (todayNet >= 0) Color(0xFF6CE0AC) else Color(0xFFFFA8B5), fontWeight = FontWeight.Bold)
             }
             "ticket" -> {
-                Text("Το δελτίο μου · ${selectedEvents.size} επιλογές", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                if (selectedEvents.isEmpty()) Text("Επίλεξε τουλάχιστον μία απάντηση από τα Γεγονότα.", color = Color(0xFFB5CDE6))
+                Text("Το δελτίο μου · ${selectedEvents.size} επιλογές", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (selectedEvents.isEmpty()) Text("Επίλεξε τουλάχιστον μία απάντηση από τα Γεγονότα.", color = Color(0xFFA0B3CB))
                 else {
                     if (selectedEvents.size >= 2) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -608,7 +608,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(eventName(event.optString("name")), color = Color.White, fontSize = 11.sp)
-                                Text(marketOptions(event).firstOrNull { it.optString("key") == picks[id] }?.optString("label").orEmpty(), color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                                Text(marketOptions(event).firstOrNull { it.optString("key") == picks[id] }?.optString("label").orEmpty(), color = Color(0xFF70B8FF), fontSize = 10.sp)
                             }
                             if (ticketCount > 1) {
                                 var menu by remember(id) { mutableStateOf(false) }
@@ -630,7 +630,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                             acc * (marketOptions(event).firstOrNull { it.optString("key") == picks[event.optString("id")] }?.optDouble("odds") ?: 1.0)
                         }
                         val amount = ticketStake.toLongOrNull() ?: 0L
-                        Text("Συνολική απόδοση ${formatOdds(totalOdds)} · Πιθανή επιστροφή ${formatCoins(cappedReturn(amount, totalOdds))} 🪙", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+                        Text("Συνολική απόδοση ${formatOdds(totalOdds)} · Πιθανή επιστροφή ${formatCoins(cappedReturn(amount, totalOdds))} 🪙", color = Color(0xFF70B8FF), fontSize = 11.sp)
                         Button(onClick = {
                             if (amount !in 10..1000 || amount > available || !game.optBoolean("sync_ok") || phase != "open") error = "Μη έγκυρο ποντάρισμα ή ανεπαρκές υπόλοιπο."
                             else action("place", JSONObject().put("ids", JSONArray(selectedEvents.map { it.optString("id") })).put("sides", JSONArray(selectedEvents.map { picks[it.optString("id")] })).put("stake", amount), "Το δελτίο καταχωρίστηκε οριστικά.")
@@ -645,7 +645,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                 singleLine = true
                             )
                             val groupOdds = group.fold(1.0) { acc, e -> acc * (marketOptions(e).firstOrNull { it.optString("key") == picks[e.optString("id")] }?.optDouble("odds") ?: 1.0) }
-                            Text("${group.size} επιλογές · ${formatOdds(groupOdds)} απόδοση · επιστροφή ${formatCoins(cappedReturn(ticketStakes[index].toLong(), groupOdds))}", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                            Text("${group.size} επιλογές · ${formatOdds(groupOdds)} απόδοση · επιστροφή ${formatCoins(cappedReturn(ticketStakes[index].toLong(), groupOdds))}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                         }
                         val total = (0 until ticketCount).sumOf { ticketStakes[it].toLong() }
                         Button(onClick = {
@@ -663,21 +663,21 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         }, enabled = !busy && total <= available, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση ${ticketCount} δελτίων · ${formatCoins(total)} 🪙") }
                     }
                 }
-                Text("Ιστορικό δελτίων", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Ιστορικό δελτίων", color = Color(0xFFEDF5FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 jsonObjects(game.optJSONArray("tickets")).forEachIndexed { index, ticket ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                         Column(Modifier.padding(10.dp)) {
                             Text("Δελτίο #${index + 1} · ${if (ticket.isNull("settled_at")) "Εκκρεμεί" else "Ολοκληρώθηκε"}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("Ποντάρισμα ${formatCoins(ticket.optLong("stake"))} · Επιστροφή ${formatCoins(ticket.optLong("paid"))} 🪙", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text("Ποντάρισμα ${formatCoins(ticket.optLong("stake"))} · Επιστροφή ${formatCoins(ticket.optLong("paid"))} 🪙", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                             jsonObjects(ticket.optJSONArray("picks")).forEach { pick ->
-                                Text("${pick.optString("name")} · ${pick.optString("label")} · ${formatOdds(pick.optDouble("odds"))}", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                Text("${pick.optString("name")} · ${pick.optString("label")} · ${formatOdds(pick.optDouble("odds"))}", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                             }
                         }
                     }
                 }
             }
             "bank" -> {
-                Text("Τράπεζα", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Τράπεζα", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 listOf(
                     "Υπόλοιπο" to formatCoins(player.optLong("chips")),
                     "Διαθέσιμες μάρκες" to formatCoins(available),
@@ -699,26 +699,26 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         else action("bank", JSONObject().put("operation", "request").put("amount", n), "Το αίτημα δημοσιεύθηκε.")
                     }, enabled = !busy && bank.optBoolean("borrow_available") && maxBorrow >= 50) { Text("Ζήτησε δάνειο") }
                 }
-                Text("Αιτήματα παικτών", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold)
+                Text("Αιτήματα παικτών", color = Color(0xFFEDF5FF), fontWeight = FontWeight.Bold)
                 jsonObjects(bank.optJSONArray("requests")).filter { it.optString("borrower") != player.optString("id") }.forEach { request ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                         Column(Modifier.padding(9.dp)) {
                             Text(request.optString("name"), color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("${formatCoins(request.optLong("principal"))} 🪙", color = Color(0xFF8FC8FF))
+                            Text("${formatCoins(request.optLong("principal"))} 🪙", color = Color(0xFF70B8FF))
                             Button(onClick = { confirm("Να δανείσεις ${formatCoins(request.optLong("principal"))} μάρκες στον ${request.optString("name")};") {
                                 action("bank", JSONObject().put("operation", "accept").put("id", request.optString("id")), "Το δάνειο ολοκληρώθηκε.")
                             } }, enabled = !busy && bank.optLong("lend_available") >= request.optLong("principal")) { Text("Δάνεισε") }
                         }
                     }
                 }
-                Text("Τα δάνειά μου", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold)
+                Text("Τα δάνειά μου", color = Color(0xFFEDF5FF), fontWeight = FontWeight.Bold)
                 jsonObjects(bank.optJSONArray("loans")).forEach { loan ->
                     val borrowing = loan.optString("borrower") == player.optString("id")
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                         Column(Modifier.padding(9.dp)) {
                             Text(if (borrowing) "Οφείλεις στον ${loan.optString("lender_name")}" else "Δάνεισες στον ${loan.optString("borrower_name")}", color = Color.White)
-                            Text(if (loan.optString("status") == "paid") "Εξοφλήθηκε · τόκος ${formatCoins(loan.optLong("interest_paid"))}" else "Υπόλοιπο ${formatCoins(loan.optLong("outstanding"))} · ${loan.optString("status")}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                            if (loan.optString("status") == "active") Text("Λήξη ${loan.optString("due_date")} · τόκος 10% αν δεν εξοφληθεί: ${formatCoins(ceil(loan.optLong("outstanding") / 10.0).toLong())} 🪙", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                            Text(if (loan.optString("status") == "paid") "Εξοφλήθηκε · τόκος ${formatCoins(loan.optLong("interest_paid"))}" else "Υπόλοιπο ${formatCoins(loan.optLong("outstanding"))} · ${loan.optString("status")}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
+                            if (loan.optString("status") == "active") Text("Λήξη ${loan.optString("due_date")} · τόκος 10% αν δεν εξοφληθεί: ${formatCoins(ceil(loan.optLong("outstanding") / 10.0).toLong())} 🪙", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                             if (borrowing && loan.optString("status") == "active") {
                                 val maxRepay = minOf(loan.optLong("outstanding"), available).coerceAtLeast(0L)
                                 OutlinedTextField(value = repayAmount, onValueChange = { repayAmount = it.filter(Char::isDigit).take(7) }, label = { Text("Ποσό εξόφλησης έως ${formatCoins(maxRepay)}") }, singleLine = true)
@@ -733,10 +733,10 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         }
                     }
                 }
-                Text("Εξόφληση πριν τη Δευτέρα: χωρίς τόκο. Στη λήξη αφαιρείται τόκος 10%. Μόνο ο τόκος μετρά στην κατάταξη.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                Text("Εξόφληση πριν τη Δευτέρα: χωρίς τόκο. Στη λήξη αφαιρείται τόκος 10%. Μόνο ο τόκος μετρά στην κατάταξη.", color = Color(0xFFA0B3CB), fontSize = 9.sp)
             }
             "ranking" -> {
-                Text("Κατάταξη μελών", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Κατάταξη μελών", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     listOf("wealth" to "Περιουσία", "net" to "Κέρδη", "season_net" to "Σεζόν", "weekly_net" to "Εβδομάδα", "monthly_net" to "Μήνας").forEach { (key, label) ->
                         TextButton(onClick = { rankingPeriod = key }) { Text(if (rankingPeriod == key) "● $label" else label, fontSize = 9.sp) }
@@ -755,22 +755,22 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                 }
                 sorted.forEachIndexed { index, person ->
                     val stat = stats.firstOrNull { it.optString("id") == person.optString("id") } ?: JSONObject()
-                    Card(colors = CardDefaults.cardColors(containerColor = if (index < 3) Color(0xFF173B61) else Color(0xFF102743))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = if (index < 3) Color(0xFF142439) else Color(0xFF142439))) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("${index + 1}. ${person.optString("nickname")}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("${stat.optInt("wins")} νίκες · ${stat.optInt("losses")} ήττες", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                Text("${stat.optInt("wins")} νίκες · ${stat.optInt("losses")} ήττες", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                             }
-                            Text("${formatCoins(if (rankingPeriod == "wealth") person.optLong("chips") + assetValue(person.optString("id")) else stat.optLong(rankingPeriod))} 🪙", color = Color(0xFF8FC8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("${formatCoins(if (rankingPeriod == "wealth") person.optLong("chips") + assetValue(person.optString("id")) else stat.optLong(rankingPeriod))} 🪙", color = Color(0xFF70B8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             TextButton(onClick = { profileTarget = person.optString("id"); tab = "profile" }) { Text("Προφίλ") }
                         }
                     }
                 }
             }
             "casino" -> {
-                Text("Καζίνο · μόνο εικονικές μάρκες", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Καζίνο · μόνο εικονικές μάρκες", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Διαθέσιμες ${formatCoins(casino.optLong("available"))} 🪙 · Ποντάρισμα ${casino.optInt("wagered")}/500 · Blackjack ${casino.optInt("blackjack_count")}/10 · Φρουτάκια ${casino.optInt("slot_count")}/20 · Άλλα ${casino.optInt("extra_count")}/20",
-                    color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    color = Color(0xFFA0B3CB), fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     listOf("blackjack" to "Blackjack", "slots" to "Φρουτάκια", "roulette" to "Ρουλέτα", "dice" to "Ζάρια", "coin" to "Νόμισμα", "scratch" to "Ξυστό", "hilo" to "Hi-Lo", "wheel" to "Τροχός").forEach { (key, label) ->
                         TextButton(onClick = { casinoMode = key }) { Text(if (casinoMode == key) "● $label" else label, fontSize = 9.sp) }
@@ -781,10 +781,10 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                     if (round.optString("status") == "open" && round.optString("kind") == "blackjack") {
                         Text("Blackjack · ${round.optString("day")}", color = Color.White, fontWeight = FontWeight.Bold)
                         jsonObjects(round.optJSONArray("hands")).forEachIndexed { index, hand ->
-                            Text("Χέρι ${index + 1} · ${hand.optInt("bet")} μάρκες · ${hand.optString("status")}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text("Χέρι ${index + 1} · ${hand.optInt("bet")} μάρκες · ${hand.optString("status")}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                             Text("Φύλλα: ${jsonInts(hand.optJSONArray("cards")).joinToString(" · ") { cardName(it) }}", color = Color.White, fontSize = 12.sp)
                         }
-                        Text("Dealer: ${jsonInts(round.optJSONArray("dealer")).joinToString(" · ") { cardName(it) }}", color = Color(0xFFB5CDE6))
+                        Text("Dealer: ${jsonInts(round.optJSONArray("dealer")).joinToString(" · ") { cardName(it) }}", color = Color(0xFFA0B3CB))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(onClick = { casinoAction("hit", JSONObject().put("round_id", round.optString("id")).put("version", round.optInt("version"))) }, enabled = !busy) { Text("Φύλλο") }
                             Button(onClick = { casinoAction("stand", JSONObject().put("round_id", round.optString("id")).put("version", round.optInt("version"))) }, enabled = !busy) { Text("Μένω") }
@@ -817,27 +817,27 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         Text(when (casinoMode) { "slots" -> "SPIN"; "scratch" -> "Νέο ξυστό"; "wheel" -> "Περιστροφή"; else -> "Παίξε" })
                     }
                 }
-                if (round.optString("status") == "settled" && round.optString("kind") == casinoMode) Text("Τελευταίο αποτέλεσμα · Ποντάρισμα ${formatCoins(round.optLong("stake"))} · Επιστροφή ${formatCoins(round.optLong("paid"))} 🪙", color = Color(0xFF8FC8FF), fontSize = 11.sp)
+                if (round.optString("status") == "settled" && round.optString("kind") == casinoMode) Text("Τελευταίο αποτέλεσμα · Ποντάρισμα ${formatCoins(round.optLong("stake"))} · Επιστροφή ${formatCoins(round.optLong("paid"))} 🪙", color = Color(0xFF70B8FF), fontSize = 11.sp)
                 Button(onClick = { casinoMode = "blackjack"; refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Ανανέωση κατάστασης") }
             }
             "profile" -> {
                 val target = currentProfile
                 val own = target.optString("id") == player.optString("id")
-                Text(if (own) "Το προφίλ μου" else "Προφίλ μέλους", color = Color(0xFFE7F3FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(if (own) "Το προφίλ μου" else "Προφίλ μέλους", color = Color(0xFFEDF5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PredictionAvatar(target)
                     Column {
                         Text(target.optString("nickname"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("${formatCoins(target.optLong("chips"))} 🪙", color = Color(0xFF8FC8FF))
+                        Text("${formatCoins(target.optLong("chips"))} 🪙", color = Color(0xFF70B8FF))
                     }
                 }
                 val stat = jsonObjects(game.optJSONArray("stats")).firstOrNull { it.optString("id") == target.optString("id") } ?: JSONObject()
-                Text("Νίκες ${stat.optInt("wins")} · Ήττες ${stat.optInt("losses")} · Καθαρά ${formatCoins(stat.optLong("net"))} 🪙", color = Color(0xFFB5CDE6), fontSize = 11.sp)
+                Text("Νίκες ${stat.optInt("wins")} · Ήττες ${stat.optInt("losses")} · Καθαρά ${formatCoins(stat.optLong("net"))} 🪙", color = Color(0xFFA0B3CB), fontSize = 11.sp)
                 val appearance = cosmetics.optJSONObject("appearance") ?: JSONObject()
-                Text("Εμφάνιση προφίλ", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("Πλαίσιο: ${cosmetics.optString("frame", "Προεπιλογή")} · Τρόπαιο: ${cosmetics.optString("trophy", "—")}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                Text("Χρώμα: ${appearance.optString("color", "Προεπιλογή")} · Φόντο: ${appearance.optString("background", "—")} · Εφέ: ${appearance.optString("effect", "—")}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                Text("Συλλογή: ${jsonStrings(cosmetics.optJSONArray("collection")).size} αντικείμενα", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                Text("Εμφάνιση προφίλ", color = Color(0xFFEDF5FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Πλαίσιο: ${cosmetics.optString("frame", "Προεπιλογή")} · Τρόπαιο: ${cosmetics.optString("trophy", "—")}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
+                Text("Χρώμα: ${appearance.optString("color", "Προεπιλογή")} · Φόντο: ${appearance.optString("background", "—")} · Εφέ: ${appearance.optString("effect", "—")}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
+                Text("Συλλογή: ${jsonStrings(cosmetics.optJSONArray("collection")).size} αντικείμενα", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                 if (!own) Button(onClick = { profileTarget = player.optString("id") }) { Text("Το προφίλ μου") }
                 if (own) {
                     Button(onClick = { avatarLauncher.launch("image/*") }) { Text("Αλλαγή φωτογραφίας") }
@@ -872,7 +872,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                     PredictionAvatar(person)
                                     Column(Modifier.weight(1f)) {
                                         Text(person.optString("nickname"), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                        Text("${formatCoins(person.optLong("chips"))} 🪙", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                        Text("${formatCoins(person.optLong("chips"))} 🪙", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                                     }
                                     TextButton(onClick = { profileTarget = person.optString("id"); tab = "profile" }) { Text("Προφίλ") }
                                 }
@@ -890,11 +890,11 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         chatMessages.let { rows ->
                             for (i in 0 until rows.length()) {
                                 val m = rows.optJSONObject(i) ?: continue
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                                     Column(Modifier.padding(8.dp)) {
-                                        Text(m.optString("sender_name"), color = Color(0xFF8FC8FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                        Text(m.optString("sender_name"), color = Color(0xFF70B8FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                         Text(m.optString("body"), color = Color.White, fontSize = 12.sp)
-                                        Text(m.optString("created_at").replace("T", " ").take(16), color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                        Text(m.optString("created_at").replace("T", " ").take(16), color = Color(0xFFA0B3CB), fontSize = 9.sp)
                                     }
                                 }
                             }
@@ -907,7 +907,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                     }
                     "departures" -> {
                         Text("Μακροχρόνιες προβλέψεις", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Μπόνους σωστής πρόβλεψης +2.000 μάρκες. Επιστροφή 2× ποντάρισμα + μπόνους.", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                        Text("Μπόνους σωστής πρόβλεψης +2.000 μάρκες. Επιστροφή 2× ποντάρισμα + μπόνους.", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                         val subjects = jsonObjects(departure.optJSONArray("subjects")).filter { !it.optBoolean("already") }
                         if (subjects.isNotEmpty()) {
                             subjects.forEach { worker ->
@@ -929,9 +929,9 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                     action("departure", JSONObject().put("operation", "place").put("worker_id", departureWorker).put("bucket", departureBucket).put("stake", n), "Η πρόβλεψη καταχωρίστηκε.")
                                 }
                             }, enabled = !busy && departureWorker.isNotBlank()) { Text("Οριστική πρόβλεψη") }
-                        } else Text("Δεν υπάρχουν διαθέσιμες προβλέψεις.", color = Color(0xFFB5CDE6))
+                        } else Text("Δεν υπάρχουν διαθέσιμες προβλέψεις.", color = Color(0xFFA0B3CB))
                         jsonObjects(departure.optJSONArray("picks")).forEach { pick ->
-                            Text("${pick.optString("worker_name")} · ${pick.optString("status")} · ${formatCoins(pick.optLong("stake"))} 🪙", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                            Text("${pick.optString("worker_name")} · ${pick.optString("status")} · ${formatCoins(pick.optLong("stake"))} 🪙", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                         }
                         if (isAdmin) {
                             Text("Συγκαταθέσεις εργαζομένων", color = Color.White, fontWeight = FontWeight.Bold)
@@ -942,7 +942,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                 DatePickerDialog(context, { _, y, m, day -> departureDate = LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
                             }) { Text("Επιλογή ημερομηνίας") }
                             jsonObjects(departure.optJSONArray("admin_subjects")).forEach { worker ->
-                                Text("${worker.optString("name")} · ${if (worker.optBoolean("enabled")) "Ενεργή" else "Ανενεργή"} · ${if (worker.optBoolean("confirmed")) "Επιβεβαιωμένη" else "Σε εκκρεμότητα"}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                Text("${worker.optString("name")} · ${if (worker.optBoolean("enabled")) "Ενεργή" else "Ανενεργή"} · ${if (worker.optBoolean("confirmed")) "Επιβεβαιωμένη" else "Σε εκκρεμότητα"}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                                 Row {
                                     if (!worker.optBoolean("enabled")) TextButton(onClick = {
                                         if (adminPin.isBlank()) error = "Συμπλήρωσε PIN Admin."
@@ -1004,13 +1004,13 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                     TextButton(onClick = { giftGroup = key }) { Text(if (giftGroup == key) "● $label" else label, fontSize = 10.sp) }
                                 }
                             }
-                            Text("Το δώρο εμφανίζεται μόνο στον παραλήπτη και στον αποστολέα.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                            Text("Το δώρο εμφανίζεται μόνο στον παραλήπτη και στον αποστολέα.", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                         }
                         if (shopCategory == "achievements") {
                             val achievements = jsonObjects(cosmetics.optJSONArray("achievements"))
-                            if (achievements.isEmpty()) Text("Δεν έχουν ξεκλειδωθεί ακόμη επιτεύγματα.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
+                            if (achievements.isEmpty()) Text("Δεν έχουν ξεκλειδωθεί ακόμη επιτεύγματα.", color = Color(0xFFA0B3CB), fontSize = 11.sp)
                             achievements.forEach { item ->
-                                Text("✓ ${item.optString("name", item.optString("code"))}", color = Color(0xFF8FD9B6), fontSize = 11.sp)
+                                Text("✓ ${item.optString("name", item.optString("code"))}", color = Color(0xFF6CE0AC), fontSize = 11.sp)
                             }
                         } else {
                             val appearance = shopCategory in setOf("frame", "trophy", "color", "background", "title", "effect")
@@ -1018,14 +1018,14 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                 it.optString("category") == shopCategory && it.optBoolean("active", true) && !(shopCategory == "title" && it.optString("code") == "title_custom") &&
                                     (shopCategory != "gift" || it.optString("gift_group", "general") == giftGroup)
                             }.sortedBy { it.optLong("price") }
-                            if (items.isEmpty()) Text("Δεν υπάρχουν διαθέσιμα αντικείμενα σε αυτή την κατηγορία.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
+                            if (items.isEmpty()) Text("Δεν υπάρχουν διαθέσιμα αντικείμενα σε αυτή την κατηγορία.", color = Color(0xFFA0B3CB), fontSize = 11.sp)
                             items.forEach { item ->
                                 val code = item.optString("code")
                                 val owned = code in shopOwned
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                                     Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("${item.optString("icon")} ${item.optString("name")}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(if (owned) "✓ Αποκτήθηκε" else "${formatCoins(item.optLong("price"))} 🪙", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                        Text(if (owned) "✓ Αποκτήθηκε" else "${formatCoins(item.optLong("price"))} 🪙", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                                         when {
                                             shopCategory == "gift" && !owned -> Button(
                                                 onClick = {
@@ -1056,14 +1056,14 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
 
                     "settings" -> {
                         Text("Ρυθμίσεις λογαριασμού", color = Color.White, fontWeight = FontWeight.Bold)
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("Native ειδοποιήσεις Android", color = Color.White, fontWeight = FontWeight.Bold)
                                 Text(
                                     if (fcmPredictionsEnabled) "Ενεργές για τον λογαριασμό Προβλέψεων."
                                     else if (fcmEnabled) "Η συσκευή είναι εγγεγραμμένη, αλλά οι ειδοποιήσεις Προβλέψεων είναι απενεργοποιημένες."
                                     else "Δεν έχει ενεργοποιηθεί native FCM σε αυτή τη συσκευή.",
-                                    color = if (fcmPredictionsEnabled) Color(0xFF65D6A4) else Color(0xFFB5CDE6), fontSize = 10.sp
+                                    color = if (fcmPredictionsEnabled) Color(0xFF6CE0AC) else Color(0xFFA0B3CB), fontSize = 10.sp
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Button(onClick = { requestNativeFcm() }, enabled = !fcmBusy, modifier = Modifier.weight(1f)) {
@@ -1072,16 +1072,16 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                     TextButton(onClick = { testNativeFcm() }, enabled = !fcmBusy && fcmPredictionsEnabled) { Text("Δοκιμή") }
                                     TextButton(onClick = { disableNativeFcm() }, enabled = !fcmBusy && fcmPredictionsEnabled) { Text("Off") }
                                 }
-                                if (fcmBusy) Text("Ενημέρωση ειδοποιήσεων…", color = Color(0xFF8FC8FF), fontSize = 10.sp)
-                                if (fcmMessage.isNotBlank()) Text(fcmMessage, color = Color(0xFFB5CDE6), fontSize = 10.sp)
-                                Text("Απαιτείται Firebase Android configuration για το package gr.seemsfunny.applications.native.", color = Color(0xFF91AAC4), fontSize = 9.sp)
+                                if (fcmBusy) Text("Ενημέρωση ειδοποιήσεων…", color = Color(0xFF70B8FF), fontSize = 10.sp)
+                                if (fcmMessage.isNotBlank()) Text(fcmMessage, color = Color(0xFFA0B3CB), fontSize = 10.sp)
+                                Text("Απαιτείται Firebase Android configuration για το package gr.seemsfunny.applications.native.", color = Color(0xFFA0B3CB), fontSize = 9.sp)
                             }
                         }
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("Κατηγορίες ειδοποιήσεων", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("Οι επιλογές ισχύουν για Web Push και native FCM.", color = Color(0xFF91AAC4), fontSize = 9.sp)
-                                if (!pushPrefsLoaded || pushPrefsBusy) Text("Φόρτωση προτιμήσεων…", color = Color(0xFF8FC8FF), fontSize = 10.sp)
+                                Text("Οι επιλογές ισχύουν για Web Push και native FCM.", color = Color(0xFFA0B3CB), fontSize = 9.sp)
+                                if (!pushPrefsLoaded || pushPrefsBusy) Text("Φόρτωση προτιμήσεων…", color = Color(0xFF70B8FF), fontSize = 10.sp)
                                 predictionsPushKinds.forEach { (kind, label) ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
@@ -1091,7 +1091,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                             },
                                             enabled = pushPrefsLoaded && !pushPrefsBusy
                                         )
-                                        Text(label, color = Color(0xFFE7F3FF), fontSize = 10.sp)
+                                        Text(label, color = Color(0xFFEDF5FF), fontSize = 10.sp)
                                     }
                                 }
                                 Button(onClick = { savePushPreferences() }, enabled = pushPrefsLoaded && !pushPrefsBusy, modifier = Modifier.fillMaxWidth()) {
@@ -1099,7 +1099,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                 }
                             }
                         }
-                        Text("Η αλλαγή PIN δεν υποστηρίζεται από το τρέχον endpoint λογαριασμού. Το PIN δεν αποθηκεύεται στη συσκευή· μόνο το session token φυλάσσεται κρυπτογραφημένο.", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                        Text("Η αλλαγή PIN δεν υποστηρίζεται από το τρέχον endpoint λογαριασμού. Το PIN δεν αποθηκεύεται στη συσκευή· μόνο το session token φυλάσσεται κρυπτογραφημένο.", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                         Button(onClick = { refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Ανανέωση στοιχείων λογαριασμού") }
                     }
 
@@ -1118,13 +1118,13 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                         if (adminPanel == "requests") it.optString("status") == "pending"
                                         else it.optString("status") == "approved" || it.optString("status") == "suspended"
                                     }
-                                    if (list.isEmpty()) Text("Δεν υπάρχουν μέλη σε αυτή την κατηγορία.", color = Color(0xFFB5CDE6), fontSize = 11.sp)
+                                    if (list.isEmpty()) Text("Δεν υπάρχουν μέλη σε αυτή την κατηγορία.", color = Color(0xFFA0B3CB), fontSize = 11.sp)
                                     list.forEach { account ->
                                         val target = account.optString("id")
-                                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                                             Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Text(account.optString("nickname"), color = Color.White, fontWeight = FontWeight.Bold)
-                                                Text("${account.optString("status")} · ${if (account.optBoolean("is_admin")) "Admin" else "Μέλος"}", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                                Text("${account.optString("status")} · ${if (account.optBoolean("is_admin")) "Admin" else "Μέλος"}", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     if (account.optString("status") == "pending") {
                                                         TextButton(onClick = { action("manage", JSONObject().put("target", target).put("operation", "approve"), "Το μέλος εγκρίθηκε.") }) { Text("Έγκριση") }
@@ -1196,7 +1196,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                             adminRequest("admin_economy", JSONObject().put("weekly", weekly).put("pace", pace).put("casino_limit", casinoLimit).put("apply", true).put("expected", adminExpected).put("admin_pin", adminPin))
                                         }
                                     }, enabled = !adminBusy && adminExpected.isNotBlank()) { Text("Εφαρμογή") }
-                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFB5CDE6), fontSize = 9.sp) }
+                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFA0B3CB), fontSize = 9.sp) }
                                 }
                                 "season" -> {
                                     Text("Σεζόν παιχνιδιού", color = Color.White, fontWeight = FontWeight.Bold)
@@ -1211,7 +1211,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                             adminRequest("admin_game_season", JSONObject().put("apply", true).put("expected", adminGameExpected).put("admin_pin", adminPin))
                                         }
                                     }, enabled = !adminBusy && adminGameExpected > 0) { Text("Εφαρμογή μετάβασης") }
-                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFB5CDE6), fontSize = 9.sp) }
+                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFA0B3CB), fontSize = 9.sp) }
                                 }
                                 "tools" -> {
                                     Text("Εργαλεία Admin", color = Color.White, fontWeight = FontWeight.Bold)
@@ -1223,7 +1223,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                             action("admin_announcement", JSONObject().put("body", adminAnnouncement.trim()).put("admin_pin", adminPin).put("request_id", UUID.randomUUID().toString()), "Η ανακοίνωση στάλθηκε.")
                                         }
                                     }, enabled = !busy) { Text("Αποστολή ανακοίνωσης") }
-                                    Text("Ακύρωση ερώτησης", color = Color(0xFFE7F3FF), fontWeight = FontWeight.Bold)
+                                    Text("Ακύρωση ερώτησης", color = Color(0xFFEDF5FF), fontWeight = FontWeight.Bold)
                                     events.filter { !it.optBoolean("settled") }.forEach { event ->
                                         TextButton(onClick = {
                                             if (adminPin.isBlank()) error = "Συμπλήρωσε PIN Admin."
@@ -1245,11 +1245,11 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                         }
                                     }
                                     Button(onClick = { adminRequest("admin_stats", JSONObject().put("days", adminStatsDays).put("season", adminStatsSeason)) }, enabled = !adminBusy) { Text("Φόρτωση στατιστικών") }
-                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFB5CDE6), fontSize = 9.sp) }
+                                    adminResult?.let { Text(it.toString(2), color = Color(0xFFA0B3CB), fontSize = 9.sp) }
                                 }
                             }
                             adminResult?.takeIf { adminPanel == "tools" }?.let {
-                                Text(it.toString(2), color = Color(0xFFB5CDE6), fontSize = 9.sp)
+                                Text(it.toString(2), color = Color(0xFFA0B3CB), fontSize = 9.sp)
                             }
                         }
                     }
@@ -1261,11 +1261,11 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                         val prior = events.filter { it.optString("date") == today || (!it.optBoolean("settled") && it.optString("date") < today) }
                         Text("Πραγματικά αποτελέσματα", color = Color.White, fontWeight = FontWeight.Bold)
                         prior.forEach { event ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
                                 Column(Modifier.fillMaxWidth().padding(9.dp)) {
                                     Text(eventName(event.optString("name")), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                                     when {
-                                        event.optBoolean("settled") -> Text("Αποτέλεσμα: ${event.optString("result", "Ολοκληρώθηκε")}", color = Color(0xFF8FD9B6), fontSize = 10.sp)
+                                        event.optBoolean("settled") -> Text("Αποτέλεσμα: ${event.optString("result", "Ολοκληρώθηκε")}", color = Color(0xFF6CE0AC), fontSize = 10.sp)
                                         isAdmin && (event.optString("date") < today || minuteOfDay >= 17 * 60) -> {
                                             Text("Καταχώριση αποτελέσματος Admin", color = Color(0xFFFFD28A), fontSize = 10.sp)
                                             marketOptions(event).forEach { option ->
@@ -1273,12 +1273,12 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                                             }
                                         }
                                         event.optBoolean("can_vote") && minuteOfDay < 17 * 60 + 30 -> {
-                                            Text("Ψήφισε τι συνέβη", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                            Text("Ψήφισε τι συνέβη", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                                             marketOptions(event).forEach { option ->
                                                 TextButton(onClick = { action("vote", JSONObject().put("event_id", event.optString("id")).put("side", option.optString("key")), "Η ψήφος καταχωρίστηκε.") }) { Text(option.optString("label")) }
                                             }
                                         }
-                                        else -> Text("Η ψηφοφορία δεν είναι διαθέσιμη.", color = Color(0xFF91AAC4), fontSize = 10.sp)
+                                        else -> Text("Η ψηφοφορία δεν είναι διαθέσιμη.", color = Color(0xFFA0B3CB), fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -1309,9 +1309,9 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
 
 @Composable
 private fun PredictionRow(label: String, value: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102743))) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142439))) {
         Row(Modifier.fillMaxWidth().padding(9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color(0xFFB5CDE6), fontSize = 10.sp)
+            Text(label, color = Color(0xFFA0B3CB), fontSize = 10.sp)
             Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -1330,7 +1330,7 @@ private fun PredictionAvatar(person: JSONObject) {
     }
     if (bitmap != null) Image(bitmap, null, modifier = Modifier.size(52.dp).clip(CircleShape))
     else Box(Modifier.size(52.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-        Text(person.optString("nickname").take(1).uppercase(), color = Color(0xFF8FC8FF), fontWeight = FontWeight.Bold)
+        Text(person.optString("nickname").take(1).uppercase(), color = Color(0xFF70B8FF), fontWeight = FontWeight.Bold)
     }
 }
 
