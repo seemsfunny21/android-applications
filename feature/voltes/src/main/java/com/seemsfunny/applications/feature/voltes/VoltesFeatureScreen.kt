@@ -337,6 +337,9 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
                                         Text("Περισσότερα", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                         Button(onClick = { tab = "history" }, modifier = Modifier.fillMaxWidth()) { Text("📜 Ιστορικό βόλτας") }
                                         Button(onClick = { tab = "directory"; directoryMode = "members"; selectedDirectoryMember = null }, modifier = Modifier.fillMaxWidth()) { Text("👥 Μέλη & κατάταξη") }
+                                        Button(onClick = { tab = "awards" }, modifier = Modifier.fillMaxWidth()) { Text("🏅 Επιτεύγματα") }
+                                        Button(onClick = { tab = "sport" }, modifier = Modifier.fillMaxWidth()) { Text("📅 Ομαδικά & δραστηριότητες") }
+                                        Button(onClick = { tab = "shop" }, modifier = Modifier.fillMaxWidth()) { Text("🎁 Δώρα & κατάστημα") }
                                         Button(onClick = { tab = "bike" }, modifier = Modifier.fillMaxWidth()) { Text("🔧 Ποδήλατα & συντήρηση") }
                                         Button(onClick = { tab = "profile" }, modifier = Modifier.fillMaxWidth()) { Text("⚙️ Ρυθμίσεις & ειδοποιήσεις") }
                                         if (member != null) Button(onClick = { tab = "admin" }, modifier = Modifier.fillMaxWidth()) { Text("🛡️ Διαχείριση Ποδηλασίας") }
