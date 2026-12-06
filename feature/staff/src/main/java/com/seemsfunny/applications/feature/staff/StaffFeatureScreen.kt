@@ -108,8 +108,7 @@ fun WorkDirectoryLoginScreen(onBack: () -> Unit, onAuthenticated: () -> Unit) {
                 pin = if (credentialType == "pin") value.filter(Char::isDigit).take(8) else value.take(15)
             }, modifier = Modifier.fillMaxWidth(),
             label = { Text(if (credentialType == "pin") "PIN (4–8 ψηφία)" else "Κωδικός (5–15 χαρακτήρες)") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation()
-        ,
+            singleLine = true, visualTransformation = PasswordVisualTransformation(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFE5EFFF), unfocusedTextColor = Color(0xFFE5EFFF),
                     focusedContainerColor = Color(0xFF203E61), unfocusedContainerColor = Color(0xFF203E61),
