@@ -94,7 +94,7 @@ object VoltesRepository {
     fun adminToken(context: Context): String? = readSecret(context, ADMIN_TOKEN)
 
     fun adminLogin(context: Context, pin: String): JSONObject {
-        require(pin.length in 4..12) { "Συμπλήρωσε το PIN διαχειριστή." }
+        require(pin.length in 4..256) { "Συμπλήρωσε το PIN διαχειριστή." }
         val result = post("rapid-responder", JSONObject().put("action", "login").put("pin", pin))
         val token = result.optString("adminToken")
         check(token.isNotBlank()) { "Δεν δημιουργήθηκε συνεδρία διαχειριστή." }
