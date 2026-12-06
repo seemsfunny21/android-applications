@@ -536,6 +536,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit, onOpenActivity: () -> Unit = {}) {
                         }
                     }
                 }
+                Spacer(Modifier.weight(1f))
                 Row(
                     Modifier.fillMaxWidth().background(navColor, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                         .border(1.dp, if (theme == "white") Color(0xFFB9CADB) else Color(0xFF4B7DBF), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
