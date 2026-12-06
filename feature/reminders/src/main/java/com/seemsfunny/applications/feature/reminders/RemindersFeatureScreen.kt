@@ -10,6 +10,8 @@ import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -145,8 +147,13 @@ private object ReminderAlarms {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = pendingIntent(context, item)
         runCatching {
-            if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
-            else alarm.set(AlarmManager.RTC_WAKEUP, nextAt, pending)
+            if (Build.VERSION.SDK_INT >= 31 && alarm.canScheduleExactAlarms()) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
+            } else {
+                alarm.set(AlarmManager.RTC_WAKEUP, nextAt, pending)
+            }
         }
     }
 
@@ -318,6 +325,13 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 if (transferMessage.isNotBlank()) Text(transferMessage, color = Color(0xFF79D6B0), fontSize = 12.sp)
                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Ενεργοποίηση ειδοποιήσεων") }
+                }
+                if (Build.VERSION.SDK_INT >= 31 && !(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                        }
+                    }) { Text("Ενεργοποίηση ακριβούς ώρας") }
                 }
             }
         }
