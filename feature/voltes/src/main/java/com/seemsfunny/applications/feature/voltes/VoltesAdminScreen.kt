@@ -25,6 +25,13 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var state by remember { mutableStateOf<JSONObject?>(null) }
+    var selectedSport by remember { mutableStateOf("bike") }
+    var rateValue by remember { mutableStateOf("") }
+    var capValue by remember { mutableStateOf("") }
+    var multiplierPeople by remember { mutableStateOf("2") }
+    var multiplierValue by remember { mutableStateOf("1.0") }
+    var priceItemId by remember { mutableStateOf("") }
+    var priceValue by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         state = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "admin_state") }
@@ -160,6 +167,87 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                         }
                     }
                     if (groups.length() == 0) Text("Δεν υπάρχουν εκκρεμείς ομαδικές δραστηριότητες.", color = Color(0xFFE1EDFF))
+                }
+            }
+
+            val rates = state?.optJSONArray("rates") ?: JSONArray()
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Ρυθμίσεις ανταμοιβών", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("bike", "run", "walk", "gym", "steps").forEach { sport ->
+                            FilterChip(selected = selectedSport == sport, onClick = {
+                                selectedSport = sport
+                                val rate = (0 until rates.length()).mapNotNull { rates.optJSONObject(it) }.firstOrNull { it.optString("sport") == sport }
+                                rateValue = rate?.optInt("rate")?.toString().orEmpty()
+                                capValue = rate?.optInt("daily_cap")?.toString().orEmpty()
+                            }, label = { Text(sport) })
+                        }
+                    }
+                    val selectedRate = (0 until rates.length()).mapNotNull { rates.optJSONObject(it) }.firstOrNull { it.optString("sport") == selectedSport }
+                    if (rateValue.isBlank()) rateValue = selectedRate?.optInt("rate")?.toString().orEmpty()
+                    if (capValue.isBlank()) capValue = selectedRate?.optInt("daily_cap")?.toString().orEmpty()
+                    Text("Τρέχουσα τιμή: " + (selectedRate?.optInt("rate") ?: 0) + " · όριο: " + (selectedRate?.optInt("daily_cap") ?: 0), color = Color(0xFFE1EDFF))
+                    OutlinedTextField(value = rateValue, onValueChange = { rateValue = it }, label = { Text("Μάρκες ανά μονάδα") }, singleLine = true)
+                    OutlinedTextField(value = capValue, onValueChange = { capValue = it }, label = { Text("Ημερήσιο όριο") }, singleLine = true)
+                    Button(enabled = !busy && rateValue.toIntOrNull()?.let { it in 1..100000 } == true && capValue.toIntOrNull()?.let { it in 1..100000 } == true, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val p = JSONObject().put("sport", selectedSport).put("rate", rateValue.toInt()).put("cap", capValue.toInt())
+                                state = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "set_rate", p) }
+                                message = "Η ανταμοιβή ενημερώθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η ενημέρωση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Αποθήκευση ανταμοιβής") }
+                }
+            }
+
+            val multipliers = state?.optJSONArray("multipliers") ?: JSONArray()
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Πολλαπλασιαστές ομάδας", color = Color.White, fontWeight = FontWeight.Bold)
+                    (0 until multipliers.length()).forEach { index ->
+                        val row = multipliers.optJSONObject(index) ?: JSONObject()
+                        Text(row.optInt("people").toString() + " άτομα · x" + row.optDouble("multiplier"), color = Color(0xFFE1EDFF))
+                    }
+                    OutlinedTextField(value = multiplierPeople, onValueChange = { multiplierPeople = it }, label = { Text("Αριθμός συμμετεχόντων") }, singleLine = true)
+                    OutlinedTextField(value = multiplierValue, onValueChange = { multiplierValue = it }, label = { Text("Πολλαπλασιαστής") }, singleLine = true)
+                    Button(enabled = !busy && multiplierPeople.toIntOrNull()?.let { it in 2..50 } == true && multiplierValue.toDoubleOrNull()?.let { it in 0.1..10.0 } == true, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val p = JSONObject().put("people", multiplierPeople.toInt()).put("multiplier", multiplierValue.toDouble())
+                                state = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "set_multiplier", p) }
+                                message = "Ο πολλαπλασιαστής ενημερώθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η ενημέρωση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Αποθήκευση πολλαπλασιαστή") }
+                }
+            }
+
+            val catalog = state?.optJSONArray("catalog") ?: JSONArray()
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Τιμές καταστήματος", color = Color.White, fontWeight = FontWeight.Bold)
+                    (0 until catalog.length()).forEach { index ->
+                        val item = catalog.optJSONObject(index) ?: JSONObject()
+                        Text(item.optString("name") + " · " + item.optInt("price") + " 🪙 · id: " + item.optString("id"), color = Color(0xFFE1EDFF), fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                    }
+                    OutlinedTextField(value = priceItemId, onValueChange = { priceItemId = it }, label = { Text("ID αντικειμένου") }, singleLine = true)
+                    OutlinedTextField(value = priceValue, onValueChange = { priceValue = it }, label = { Text("Νέα τιμή") }, singleLine = true)
+                    Button(enabled = !busy && priceItemId.isNotBlank() && priceValue.toIntOrNull()?.let { it >= 0 } == true, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                state = withContext(Dispatchers.IO) { VoltesRepository.adminGameAction(context, "set_price", JSONObject().put("item", priceItemId.trim()).put("price", priceValue.toInt())) }
+                                message = "Η τιμή ενημερώθηκε."
+                            } catch (e: Exception) { message = e.message ?: "Η ενημέρωση απέτυχε." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Αποθήκευση τιμής") }
                 }
             }
         }
