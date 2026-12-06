@@ -21,7 +21,8 @@ private val NativePrimaryTop = Color(0xFF205189)
 private val NativePrimaryBottom = Color(0xFF205189)
 private val NativeSecondaryTop = Color(0xFF1A487E)
 private val NativeSecondaryBottom = Color(0xFF1A487E)
-private val NativeButtonBorder = Color(0xFF74B4F2)
+private val NativePrimaryBorder = Color(0x7777B6FF)
+private val NativeSecondaryBorder = Color(0xA074B4F2)
 private val NativeButtonForeground = Color(0xFFF5FAFF)
 private val NativeButtonAccent = Color(0xFF56BDFF)
 private val NativeButtonRadius = 12.dp
@@ -53,7 +54,7 @@ fun Button(
         shape = shape,
         color = Color.Transparent,
         contentColor = if (enabled) color else color.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
+        border = BorderStroke(1.dp, NativePrimaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)) {
             Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
@@ -77,7 +78,7 @@ fun OutlinedButton(
         shape = shape,
         color = Color.Transparent,
         contentColor = if (enabled) NativeButtonForeground else NativeButtonForeground.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, NativeButtonBorder.copy(alpha = if (enabled) 1f else 0.45f))
+        border = BorderStroke(1.dp, NativeSecondaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) {
             Row(Modifier.fillMaxWidth().padding(contentPadding), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
