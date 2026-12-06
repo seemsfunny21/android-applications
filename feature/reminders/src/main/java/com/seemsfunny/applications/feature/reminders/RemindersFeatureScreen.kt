@@ -99,6 +99,42 @@ private object ReminderStore {
         }
         check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ITEMS, array.toString()).commit())
     }
+
+    fun export(context: Context): String =
+        JSONObject().put("version", 1).put("items", JSONArray().apply {
+            read(context).forEach { item ->
+                put(JSONObject().put("id", item.id).put("title", item.title).put("notes", item.notes)
+                    .put("at", item.atMillis).put("enabled", item.enabled).put("repeat", item.repeat)
+                    .put("category", item.category).put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL))
+            }
+        }).toString(2)
+
+    fun import(context: Context, raw: String): List<NativeReminderItem> {
+        require(raw.length <= 5_000_000) { "Το αρχείο είναι πολύ μεγάλο." }
+        val root = JSONObject(raw)
+        require(root.optInt("version") == 1) { "Μη υποστηριζόμενη έκδοση αντιγράφου." }
+        val rows = root.optJSONArray("items") ?: error("Δεν βρέθηκε λίστα υπενθυμίσεων.")
+        require(rows.length() <= 10000) { "Υπερβολικά πολλές υπενθυμίσεις." }
+        val allowedRepeats = setOf("once", "daily", "weekdays", "weekly", "monthly")
+        val allowedCategories = setOf("general", "bike", "work", "home", "health")
+        val imported = buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val id = row.optString("id")
+                val title = row.optString("title").trim()
+                val at = row.optLong("at", 0L)
+                val repeat = row.optString("repeat", "once")
+                val category = row.optString("category", "general")
+                if (id.isBlank() || title.isBlank() || at <= 0L ||
+                    repeat !in allowedRepeats || category !in allowedCategories) continue
+                add(NativeReminderItem(id.take(110), title.take(100), row.optString("notes").take(400),
+                    at, row.optBoolean("enabled", true), repeat, category,
+                    if (row.isNull("lastFiredAt")) null else row.optLong("lastFiredAt")))
+            }
+        }
+        write(context, imported)
+        return imported
+    }
 }
 
 private object ReminderAlarms {
@@ -196,10 +232,41 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
     var date by remember { mutableStateOf(LocalDate.now().plusDays(1)) }
     var time by remember { mutableStateOf(LocalTime.of(9, 0)) }
     var error by remember { mutableStateOf("") }
+    var transferMessage by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     var repeat by remember { mutableStateOf("once") }
     var category by remember { mutableStateOf("general") }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(ReminderStore.export(context).toByteArray(Charsets.UTF_8)) }
+                        ?: error("Δεν άνοιξε το αρχείο εξαγωγής.")
+                }
+            }.onSuccess { transferMessage = "Το αντίγραφο ασφαλείας αποθηκεύτηκε." }
+                .onFailure { transferMessage = it.message ?: "Αποτυχία εξαγωγής." }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                }
+                val oldIds = reminders.map { it.id }.toSet()
+                val imported = withContext(Dispatchers.IO) { ReminderStore.import(context, raw) }
+                val newIds = imported.map { it.id }.toSet()
+                (oldIds - newIds).forEach { ReminderAlarms.cancel(context, it) }
+                imported.forEach { ReminderAlarms.schedule(context, it) }
+                refresh()
+                transferMessage = "Εισήχθησαν ${imported.size} υπενθυμίσεις."
+            } catch (e: Exception) {
+                transferMessage = e.message ?: "Το αρχείο δεν είναι έγκυρο αντίγραφο."
+            }
+        }
+    }
 
     fun refresh() { reminders = ReminderStore.read(context) }
     fun openNew() {
@@ -244,6 +311,11 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                 Text("Προσωπικές υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text("Αποθηκεύονται τοπικά στη συσκευή και εμφανίζουν ειδοποίηση την επιλεγμένη ώρα.", color = Color(0xFFB8C7D9), fontSize = 12.sp)
                 Button(onClick = ::openNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { exportLauncher.launch("seemsfunny-reminders.json") }) { Text("Εξαγωγή") }
+                    TextButton(onClick = { importLauncher.launch("application/json") }) { Text("Εισαγωγή") }
+                }
+                if (transferMessage.isNotBlank()) Text(transferMessage, color = Color(0xFF79D6B0), fontSize = 12.sp)
                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Ενεργοποίηση ειδοποιήσεων") }
                 }
