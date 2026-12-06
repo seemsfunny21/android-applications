@@ -94,7 +94,8 @@ fun ActivityFeatureScreen(
         historyRecords = localRecords.length().toLong()
         val sources = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it)?.optString("source") }
             .filter { it.isNotBlank() }.distinct().sorted()
-        if (selectedSource.isBlank() && sources.isNotEmpty()) selectedSource = sources.first()
+        if (sources.isEmpty()) selectedSource = ""
+        else if (selectedSource !in sources) selectedSource = sources.first()
     }
 
     fun latestValue(type: String): String {
@@ -284,6 +285,7 @@ fun ActivityFeatureScreen(
                         coins
                     )
                 }
+                refreshLocalRecords()
                 historyRecords = summary.first.toLong()
                 message = "Αυτόματος συγχρονισμός ολοκληρώθηκε: " +
                     "${summary.second} ημερήσια σύνολα, ${summary.third} νέα νομίσματα."
