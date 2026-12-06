@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +85,7 @@ fun WorkDirectoryScreen(
     var deleteLeave by remember { mutableStateOf<WorkLeave?>(null) }
     val scope = rememberCoroutineScope()
     val isStaffMode = mode == "staff"
+    val gridColumns = if (LocalConfiguration.current.screenWidthDp >= 650) 5 else 3
 
     fun reload() {
         if (loading) return
@@ -168,20 +170,64 @@ fun WorkDirectoryScreen(
                 }
             }
             workRoles.forEach { (role, label) ->
-                val staff = snapshot.staff.filter { it.role == role && normalizeWorkSearch(it.name).contains(normalizedSearch) }
+                val staff = snapshot.staff.filter {
+                    it.active && it.role == role && normalizeWorkSearch(it.name).contains(normalizedSearch)
+                }
                 if (staff.isNotEmpty()) {
                     Text("${label} · ${staff.size}", color = Color(0xFFE5EFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    staff.forEach { person ->
-                        Card(colors = CardDefaults.cardColors(containerColor = if (person.active) Color(0xFF173350) else Color(0xFF173350))) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                WorkAvatar(person.name, photos[person.id])
-                                Column(Modifier.weight(1f)) {
-                                    Text(person.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                    Text(if (person.active) label else "Ανενεργός", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                    staff.chunked(gridColumns).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            group.forEach { person ->
+                                Card(
+                                    modifier = Modifier.weight(1f),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF203E61))
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        WorkAvatar(person.name, photos[person.id])
+                                        Text(person.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2)
+                                        if (snapshot.isAdmin) TextButton(onClick = { openEdit(person) }) { Text("Επεξεργασία") }
+                                    }
                                 }
-                                if (snapshot.isAdmin) TextButton(onClick = { openEdit(person) }) { Text("Αλλαγή") }
+                            }
+                            repeat(gridColumns - group.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+            val inactive = snapshot.staff.filter {
+                !it.active && normalizeWorkSearch(it.name).contains(normalizedSearch)
+            }
+            Text("Ανενεργοί · ${inactive.size}", color = Color(0xFFE5EFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            if (inactive.isEmpty()) {
+                Text(
+                    if (search.isBlank()) "Δεν υπάρχουν ανενεργοί εργαζόμενοι." else "Δεν βρέθηκαν ανενεργοί με αυτό το όνομα.",
+                    color = Color(0xFFB5CDE6), fontSize = 11.sp
+                )
+            } else {
+                inactive.chunked(gridColumns).forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        group.forEach { person ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF173350))
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    WorkAvatar(person.name, photos[person.id])
+                                    Text(person.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2)
+                                    Text("Ανενεργός", color = Color(0xFFB5CDE6), fontSize = 10.sp)
+                                    if (snapshot.isAdmin) TextButton(onClick = { openEdit(person) }) { Text("Αλλαγή") }
+                                }
                             }
                         }
+                        repeat(gridColumns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -326,9 +372,9 @@ private fun WorkAvatar(name: String, dataUrl: String?) {
         }.getOrNull()
     }
     if (bitmap != null) {
-        Image(bitmap, contentDescription = null, modifier = Modifier.size(42.dp).clip(CircleShape))
+        Image(bitmap, contentDescription = null, modifier = Modifier.size(53.dp).clip(CircleShape))
     } else {
-        Box(Modifier.size(42.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(53.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
             Text(name.take(1).uppercase(), color = Color(0xFFAFDBFF), fontWeight = FontWeight.Bold)
         }
     }
