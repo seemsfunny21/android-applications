@@ -179,7 +179,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
  }
  Column(Modifier.fillMaxSize().background(adminBackground).verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column{Text("Διαχείριση συστήματος",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Υγεία εφαρμογών · Συντήρηση",color=adminMuted,fontSize=11.sp)}
+   Column{Text("Διαχείριση συστήματος",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,fontWeight=FontWeight.Bold);Text("Υγεία εφαρμογών · Συντήρηση",color=adminMuted,fontSize=11.sp)}
    NativeBackButton(onClick = onBack)
   }
   if(token.isBlank()){
