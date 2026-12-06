@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 
-private val NativePrimaryTop = Color(0xFF286BB2)
-private val NativePrimaryBottom = Color(0xFF286BB2)
+private val NativePrimaryTop = Color(0xFF203E61)
+private val NativePrimaryBottom = Color(0xFF203E61)
 private val NativeSecondaryTop = Color(0xFF203E61)
 private val NativeSecondaryBottom = Color(0xFF203E61)
-private val NativePrimaryBorder = Color(0xFF76AEF0)
+private val NativePrimaryBorder = Color(0xFF5278A3)
 private val NativeSecondaryBorder = Color(0xFF5278A3)
 private val NativeButtonForeground = Color(0xFFE5EFFF)
 private val NativeButtonAccent = Color(0xFF9DCBFF)
