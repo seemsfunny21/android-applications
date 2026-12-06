@@ -702,8 +702,10 @@ private fun VoltesField(label: String, value: String, change: (String) -> Unit, 
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = white, unfocusedTextColor = white,
-            focusedLabelColor = accent, unfocusedLabelColor = muted,
-            focusedBorderColor = accent, unfocusedBorderColor = muted
+            focusedContainerColor = Color(0xFF101E32), unfocusedContainerColor = Color(0xFF101E32),
+            focusedLabelColor = Color(0xFF80B8FF), unfocusedLabelColor = muted,
+            focusedBorderColor = Color(0xFF80B8FF), unfocusedBorderColor = Color(0xFF5079AA),
+            cursorColor = Color(0xFF80B8FF)
         )
     )
 }
