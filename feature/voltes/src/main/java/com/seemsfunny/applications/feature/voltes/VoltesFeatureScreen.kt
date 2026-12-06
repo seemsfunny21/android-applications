@@ -56,7 +56,7 @@ fun VoltesFeatureScreen(onBack: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = bg) {
             Column(Modifier.fillMaxSize().background(bg).padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Button(onClick = onBack) { Text("‹ Εφαρμογές", color = Color.White) }
+                    gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
                     TextButton(enabled = !loading, onClick = {
                         scope.launch {
                             loading = true
