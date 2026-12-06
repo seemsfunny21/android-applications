@@ -23,7 +23,7 @@ fun GamesFeatureScreen(context: Context, onBack: () -> Unit) {
         "sudoku" -> NativeSudokuScreen(context, onBack = { selected = null })
         "reversi" -> NativeReversiScreen(context, onBack = { selected = null })
         else -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("‹ Εφαρμογές", color = Color(0xFF75B7FF), modifier = Modifier.clickable(onClick = onBack))
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Παιχνίδια", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Card(Modifier.clickable { selected = "sudoku" }, colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
                 Text("Sudoku", color = Color.White, modifier = Modifier.padding(18.dp), fontSize = 17.sp)
