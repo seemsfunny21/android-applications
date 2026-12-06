@@ -1,5 +1,6 @@
 package com.seemsfunny.applications
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -51,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
 import java.io.File
@@ -300,6 +302,8 @@ private fun AppGlyph(id: String) {
 @Composable
 private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
  val context = LocalContext.current
+ val configuration = LocalConfiguration.current
+ val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenHeightDp <= 500
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
  var editOrder by rememberSaveable { mutableStateOf(false) }
@@ -393,7 +397,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     )
    }
    LazyVerticalGrid(
-    columns=GridCells.Fixed(3),
+    columns=GridCells.Fixed(if (compactLandscape) 4 else 3),
     modifier=Modifier.fillMaxWidth().weight(1f),
     contentPadding=PaddingValues(bottom=10.dp),
     horizontalArrangement=Arrangement.spacedBy(10.dp),
@@ -401,7 +405,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
    ) {
     items(orderedEntries,key={it.id}) { entry ->
      Column(
-      Modifier.fillMaxWidth().heightIn(min=112.dp)
+      Modifier.fillMaxWidth().heightIn(min=if (compactLandscape) 100.dp else 112.dp)
        .shadow(7.dp,cardShape)
        .clip(cardShape)
        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
