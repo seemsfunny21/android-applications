@@ -19,13 +19,13 @@ fun NativeCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = modifier
-            .shadow(12.dp, shape)
+            .shadow(4.dp, shape)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF132F50), Color(0xFF0E2440))))
-            .border(1.dp, Color(0x3D74A5FF), shape),
+            .background(Brush.linearGradient(listOf(Color(0xFF193B60), Color(0xFF0D2440))))
+            .border(1.dp, Color(0x526AA8FF), shape),
         content = content
     )
 }
