@@ -53,6 +53,10 @@ class NativeSuiteLaunchTest {
 
         entries.forEach { title ->
             openLauncherEntry(title)
+            if (title == "Δρομολόγια") {
+                composeRule.onNodeWithText("Ιστορικό").performClick()
+                composeRule.onNodeWithText("Στατιστικά").performClick()
+            }
             returnToLauncher()
         }
 
