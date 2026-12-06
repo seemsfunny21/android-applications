@@ -17,6 +17,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +57,7 @@ private val appEntries = listOf(
  AppEntry("admin","Admin","⚙️"), AppEntry("voltes","Ποδηλασία","🚴"),
  AppEntry("activity","Δραστηριότητα","🏃"), AppEntry("dromologia","Δρομολόγια","🚌"),
  AppEntry("reminders","Υπενθυμίσεις","⏰"), AppEntry("parking","Πάρκινγκ","🅿️"),
- AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα TV","📺"),
+ AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα τηλεόρασης","📺"),
  AppEntry("predictions","Προβλέψεις","🎯"), AppEntry("apothiki","Αποθήκη","📦"),
  AppEntry("adeies","Άδειες","📅"), AppEntry("staff","Προσωπικό","👥"),
  AppEntry("games","Παιχνίδια","🎮")
@@ -208,22 +213,64 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
   }
  }
  if(selected==null) {
-  Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-   Column {
-    Text("SeemsFunny",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
-    Text("Εφαρμογές",color=Color(0xFF9FB4CC),fontSize=15.sp)
-   }
-   LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=20.dp),
-    horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-    items(appEntries,key={it.id}) { entry ->
-     Card(Modifier.fillMaxWidth().clickable { selected=entry.id },colors=CardDefaults.cardColors(containerColor=Color(0xFF102844))) {
-      Column(Modifier.fillMaxWidth().padding(vertical=22.dp,horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)) {
-       Text(entry.icon,fontSize=29.sp)
-       Text(entry.title,color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+  val bg = Color(0xFF071426)
+  val cardShape = RoundedCornerShape(17.dp)
+  Column(
+   Modifier.fillMaxSize()
+    .background(Brush.verticalGradient(listOf(Color(0xFF193D68), Color(0xFF0D2542), bg)))
+    .padding(horizontal=14.dp, vertical=22.dp),
+   horizontalAlignment=Alignment.CenterHorizontally
+  ) {
+   Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.padding(bottom=22.dp)) {
+    Box(
+     Modifier.size(58.dp).shadow(12.dp, RoundedCornerShape(17.dp))
+      .clip(RoundedCornerShape(17.dp))
+      .background(Color(0xFF071426)).padding(6.dp)
+    ) {
+     Column(Modifier.fillMaxSize(), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+      Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF164067)), contentAlignment=Alignment.Center) { Text("🚴",fontSize=15.sp) }
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF123A69)), contentAlignment=Alignment.Center) { Text("🚌",fontSize=15.sp) }
+      }
+      Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF4B3928)), contentAlignment=Alignment.Center) { Text("⏰",fontSize=15.sp) }
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF362A62)), contentAlignment=Alignment.Center) { Text("✕",color=Color(0xFFDCACFF),fontSize=17.sp,fontWeight=FontWeight.Bold) }
       }
      }
     }
+    Spacer(Modifier.height(13.dp))
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=28.sp,fontWeight=FontWeight.Bold)
    }
+   LazyVerticalGrid(
+    columns=GridCells.Fixed(3),
+    modifier=Modifier.fillMaxWidth().weight(1f),
+    contentPadding=PaddingValues(bottom=10.dp),
+    horizontalArrangement=Arrangement.spacedBy(10.dp),
+    verticalArrangement=Arrangement.spacedBy(10.dp)
+   ) {
+    items(appEntries,key={it.id}) { entry ->
+     Column(
+      Modifier.fillMaxWidth().heightIn(min=112.dp)
+       .shadow(7.dp,cardShape)
+       .clip(cardShape)
+       .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
+       .border(1.dp,Color(0x7A5DA8F2),cardShape)
+       .clickable { selected=entry.id }
+       .padding(horizontal=3.dp,vertical=13.dp),
+      horizontalAlignment=Alignment.CenterHorizontally,
+      verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
+     ) {
+      Box(
+       Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
+        .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
+       contentAlignment=Alignment.Center
+      ) { Text(entry.icon,fontSize=26.sp) }
+      Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+     }
+    }
+   }
+   Text("© 2026  seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,modifier=Modifier.padding(top=10.dp))
   }
  } else if(selected=="activity") {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
