@@ -2,6 +2,8 @@ package com.seemsfunny.applications.feature.activity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -318,10 +320,12 @@ fun ActivityFeatureScreen(
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(19.dp),
+            border = BorderStroke(1.dp, Color(0xFF293D5B)),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
         ) {
             Column(
-                Modifier.padding(18.dp),
+                Modifier.padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -389,7 +393,7 @@ fun ActivityFeatureScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     "ΣΗΜΕΡΙΝΑ ΒΗΜΑΤΑ",
                     color = Color(0xFF9FB4CC),
