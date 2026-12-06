@@ -226,7 +226,7 @@ fun AdminFeatureScreen(context: Context, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Admin", color = Color(0xFFF2F8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             if (authenticated) TextButton(onClick = {
                 scope.launch { runCatching { withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "adminBackupEnabled", enabled = false) } }; withContext(Dispatchers.IO) { NativeAuthRepository.adminLogout(context) }; authenticated = false; adminPushEnabled = false; result = null }
