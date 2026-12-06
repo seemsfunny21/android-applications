@@ -68,6 +68,16 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var paceFactor by remember { mutableStateOf("1.00") }
     var economyPreview by remember { mutableStateOf<JSONObject?>(null) }
     var seasonState by remember { mutableStateOf<JSONObject?>(null) }
+    var finishRideId by remember { mutableStateOf("") }
+    var finishKm by remember { mutableStateOf("") }
+    var finishSpeed by remember { mutableStateOf("") }
+    var finishElevation by remember { mutableStateOf("0") }
+    var finishMovingTime by remember { mutableStateOf("") }
+    var finishStrava by remember { mutableStateOf("") }
+    var finishNotes by remember { mutableStateOf("") }
+    val finishAttendees = remember { mutableStateListOf<String>() }
+    val finishSlowed = remember { mutableStateListOf<String>() }
+    var confirmDeleteRideId by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         val result = withContext(Dispatchers.IO) {
@@ -423,6 +433,88 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             finally { busy = false }
                         }
                     }) { Text(if (editingRideId.isBlank()) "Δημιουργία βόλτας" else "Ενημέρωση βόλτας") }
+                    if (finishRideId.isNotBlank()) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102B4C))) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("Ολοκλήρωση βόλτας", color = Color.White, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(value = finishKm, onValueChange = { finishKm = it }, label = { Text("Πραγματική απόσταση (km)") }, singleLine = true)
+                                OutlinedTextField(value = finishSpeed, onValueChange = { finishSpeed = it }, label = { Text("Κοινή μέση ταχύτητα (km/h)") }, singleLine = true)
+                                OutlinedTextField(value = finishElevation, onValueChange = { finishElevation = it }, label = { Text("Υψομετρική ανάβαση (m)") }, singleLine = true)
+                                OutlinedTextField(value = finishMovingTime, onValueChange = { finishMovingTime = it }, label = { Text("Χρόνος κίνησης (ώρες:λεπτά, π.χ. 1:40)") }, singleLine = true)
+                                OutlinedTextField(value = finishStrava, onValueChange = { finishStrava = it }, label = { Text("Σύνδεσμος Strava (προαιρετικά)") }, singleLine = true)
+                                OutlinedTextField(value = finishNotes, onValueChange = { if (it.length <= 2000) finishNotes = it }, label = { Text("Ιδιωτική παρατήρηση Admin") }, minLines = 2)
+                                val ride = (0 until (rideState?.optJSONArray("rides")?.length() ?: 0))
+                                    .mapNotNull { rideState?.optJSONArray("rides")?.optJSONObject(it) }
+                                    .firstOrNull { it.optString("id") == finishRideId }
+                                val signups = ride?.optJSONArray("signups") ?: JSONArray()
+                                val riders = rideState?.optJSONArray("riders") ?: JSONArray()
+                                val eligible = buildList {
+                                    (0 until signups.length()).forEach { i -> signups.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { add(it) } }
+                                    (0 until riders.length()).forEach { i -> riders.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }?.let { add(it) } }
+                                }.distinct()
+                                Text("Πραγματικοί συμμετέχοντες", color = Color(0xFFE1EDFF), fontWeight = FontWeight.SemiBold)
+                                eligible.forEach { person ->
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = person in finishAttendees, onCheckedChange = { checked ->
+                                            if (checked && person !in finishAttendees) finishAttendees.add(person)
+                                            if (!checked) { finishAttendees.remove(person); finishSlowed.remove(person) }
+                                        })
+                                        Text(person, color = Color(0xFFE1EDFF))
+                                    }
+                                }
+                                Text("Ποιος δυσκολεύτηκε να ακολουθήσει;", color = Color(0xFFE1EDFF), fontWeight = FontWeight.SemiBold)
+                                finishAttendees.forEach { person ->
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = person in finishSlowed, onCheckedChange = { checked ->
+                                            if (checked && person !in finishSlowed) finishSlowed.add(person)
+                                            if (!checked) finishSlowed.remove(person)
+                                        })
+                                        Text(person, color = Color(0xFFE1EDFF))
+                                    }
+                                }
+                                val kmValue = finishKm.toDoubleOrNull()
+                                val speedValue = finishSpeed.toDoubleOrNull()
+                                val elevationValue = finishElevation.toIntOrNull()
+                                val timeMatch = Regex("^([0-9]{1,3}):([0-5][0-9])$").matchEntire(finishMovingTime.trim())
+                                val minutes = timeMatch?.groupValues?.get(1)?.toIntOrNull()?.times(60)
+                                    ?.plus(timeMatch.groupValues[2].toIntOrNull() ?: 0)
+                                val stravaValid = finishStrava.isBlank() || runCatching {
+                                    val uri = java.net.URI(finishStrava.trim())
+                                    uri.scheme == "https" && uri.host in setOf("strava.com", "www.strava.com") &&
+                                        uri.userInfo == null && (uri.port == -1 || uri.port == 443)
+                                }.getOrDefault(false)
+                                val valid = kmValue != null && kmValue in 0.1..1000.0 &&
+                                    speedValue != null && speedValue in 1.0..100.0 &&
+                                    elevationValue != null && elevationValue in 0..50000 &&
+                                    minutes != null && minutes > 0 && finishAttendees.isNotEmpty() &&
+                                    finishSlowed.all { it in finishAttendees } &&
+                                    finishNotes.length <= 2000 && stravaValid
+                                Button(enabled = !busy && valid, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            val payload = JSONObject()
+                                                .put("id", finishRideId)
+                                                .put("km", kmValue!!)
+                                                .put("speed", speedValue!!)
+                                                .put("elevationGain", elevationValue!!)
+                                                .put("movingMinutes", minutes!!)
+                                                .put("attendees", JSONArray().apply { finishAttendees.forEach { put(it) } })
+                                                .put("slowed", JSONArray().apply { finishSlowed.forEach { put(it) } })
+                                                .put("slowdownNotes", finishNotes.trim())
+                                                .put("strava", finishStrava.trim())
+                                            withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "finish", payload) }
+                                            finishRideId = ""; finishAttendees.clear(); finishSlowed.clear()
+                                            finishKm = ""; finishSpeed = ""; finishElevation = "0"; finishMovingTime = ""; finishStrava = ""; finishNotes = ""
+                                            refresh(); message = "Η βόλτα ολοκληρώθηκε και μεταφέρθηκε στο ιστορικό."
+                                        } catch (e: Exception) { message = e.message ?: "Η ολοκλήρωση απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Αποθήκευση στο ιστορικό") }
+                                TextButton(enabled = !busy, onClick = { finishRideId = "" }) { Text("Ακύρωση") }
+                            }
+                        }
+                    }
                     val rides = rideState?.optJSONArray("rides") ?: JSONArray()
                     (0 until rides.length()).forEach { index ->
                         val ride = rides.optJSONObject(index) ?: JSONObject()
@@ -439,6 +531,23 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                 rideTemplateId = ride.optString("route_template_id")
                                 message = "Επεξεργασία προγραμματισμένης βόλτας."
                             }) { Text("Επεξεργασία βόλτας") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(enabled = !busy, onClick = {
+                                    finishRideId = ride.optString("id")
+                                    finishKm = ride.optString("estimate")
+                                    finishSpeed = ""; finishElevation = "0"; finishMovingTime = ""; finishStrava = ""; finishNotes = ""
+                                    finishAttendees.clear(); finishSlowed.clear()
+                                    val signups = ride.optJSONArray("signups") ?: JSONArray()
+                                    (0 until signups.length()).forEach { i ->
+                                        val n = signups.optJSONObject(i)?.optString("name").orEmpty()
+                                        if (n.isNotBlank() && n !in finishAttendees) finishAttendees.add(n)
+                                    }
+                                    message = "Συμπλήρωσε τα πραγματικά στοιχεία ολοκλήρωσης."
+                                }) { Text("Ολοκλήρωση") }
+                                TextButton(enabled = !busy, onClick = { confirmDeleteRideId = ride.optString("id") }) {
+                                    Text("Διαγραφή", color = Color(0xFFFFB4B4))
+                                }
+                            }
                         }
                     }
                 }
@@ -529,7 +638,39 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                                 (0 until attendees.length()).forEach { historicalAttendees.add(attendees.optString(it)) }
                                 message = "Επεξεργασία ολοκληρωμένης βόλτας."
                             }) { Text("Επεξεργασία ολοκληρωμένης") }
+                            TextButton(enabled = !busy, onClick = { confirmDeleteRideId = ride.optString("id") }) {
+                                Text("Διαγραφή ολοκληρωμένης", color = Color(0xFFFFB4B4))
+                            }
                         }
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Στατιστικά ποδηλατών", color = Color.White, fontWeight = FontWeight.Bold)
+                    val completed = (0 until (rideState?.optJSONArray("rides")?.length() ?: 0))
+                        .mapNotNull { rideState?.optJSONArray("rides")?.optJSONObject(it) }
+                        .filter { it.optBoolean("done") }
+                    val ridersForStats = rideState?.optJSONArray("riders") ?: JSONArray()
+                    val rows = (0 until ridersForStats.length()).mapNotNull { ridersForStats.optJSONObject(it) }
+                        .map { rider ->
+                            val riderName = rider.optString("name")
+                            val ridesForPerson = completed.filter { ride ->
+                                val attendees = ride.optJSONArray("attendees") ?: JSONArray()
+                                (0 until attendees.length()).any { attendees.optString(it) == riderName }
+                            }
+                            val km = ridesForPerson.sumOf { it.optDouble("km", 0.0) }
+                            val elevation = ridesForPerson.sumOf { it.optDouble("elevation_gain", it.optDouble("elevationGain", 0.0)) }
+                            val moving = ridesForPerson.sumOf { it.optInt("moving_minutes", 0) }
+                            Triple(riderName, ridesForPerson.size, km) to Pair(elevation, moving)
+                        }.sortedByDescending { it.first.third }
+                    if (rows.isEmpty()) Text("Δεν υπάρχουν ακόμη στοιχεία ποδηλατών.", color = Color(0xFFE1EDFF))
+                    rows.forEachIndexed { index, row ->
+                        val (name, count, km) = row.first
+                        val (elevation, moving) = row.second
+                        Text("\${index + 1}. $name", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("$count βόλτες · \${"%.1f".format(java.util.Locale.US, km)} km · \${elevation.toInt()} m ανάβαση · \${moving / 60}:\${(moving % 60).toString().padStart(2, '0')} χρόνος κίνησης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -699,5 +840,27 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                 }
             }
         }
+    }
+    if (confirmDeleteRideId.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmDeleteRideId = "" },
+            title = { Text("Διαγραφή βόλτας;") },
+            text = { Text("Η εγγραφή θα διαγραφεί από την ενεργή λίστα και θα ακολουθήσει τους κανόνες διατήρησης του κάδου του server.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "delete", JSONObject().put("id", confirmDeleteRideId)) }
+                            if (finishRideId == confirmDeleteRideId) finishRideId = ""
+                            confirmDeleteRideId = ""
+                            refresh(); message = "Η βόλτα διαγράφηκε."
+                        } catch (e: Exception) { message = e.message ?: "Η διαγραφή απέτυχε." }
+                        finally { busy = false }
+                    }
+                }) { Text("Διαγραφή", color = Color(0xFFB3261E)) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { confirmDeleteRideId = "" }) { Text("Ακύρωση") } }
+        )
     }
 }
