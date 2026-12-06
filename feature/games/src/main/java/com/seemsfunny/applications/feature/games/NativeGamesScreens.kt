@@ -248,7 +248,7 @@ fun NativeSudokuScreen(context: Context, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(GameBg).padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack) { Text("‹ Εφαρμογές") }
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Sudoku", color=GameText, fontSize=22.sp, fontWeight=FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick={showHelp=true}) { Text("?") }
@@ -498,7 +498,7 @@ fun NativeReversiScreen(context: Context, onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(GameBg).padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Reversi",color=GameText,fontSize=22.sp,fontWeight=FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick={showHelp=true}){Text("?")}
