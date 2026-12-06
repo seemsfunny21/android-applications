@@ -1,6 +1,7 @@
 package com.seemsfunny.applications.feature.predictions
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -179,6 +180,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       item{NativeCard(){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
        Text(selected.size.toString()+" επιλογές στο δελτίο",color=Color.White,fontWeight=FontWeight.Bold)
        OutlinedTextField(value=stakeText,onValueChange={stakeText=it.filter(Char::isDigit).take(4)},label={Text("Ποντάρισμα σε μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
                     focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
@@ -253,6 +255,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
        NativeCard(){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(3)},label={Text("Ποσό 50–"+borrowMax+" μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
                     focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
@@ -406,6 +409,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Νέα παρτίδα Blackjack",color=Color.White,fontWeight=FontWeight.Bold)
           OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
                     focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
@@ -425,6 +429,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
          Text("Φρουτάκια",color=Color.White,fontWeight=FontWeight.Bold)
          Text("Τρία ίδια σύμβολα: 8× · τρία 7: 16× · δύο ίδια: 2×",color=predMuted,fontSize=11.sp)
          OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
                     focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
@@ -458,6 +463,7 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
           }
          }
          OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
                     focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
