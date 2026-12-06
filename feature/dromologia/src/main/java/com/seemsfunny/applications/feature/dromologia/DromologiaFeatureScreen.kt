@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
 import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val API_BASE = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/dromologia/"
-private val panel = Color(0xFF17365F)
+private val panel = Color(0xFF102B4B)
+private val dromologiaBackground=Brush.radialGradient(listOf(Color(0xFF153D68),Color(0xFF061428)))
 private val accent = Color(0xFF80B8FF)
 private val muted = Color(0xFFE1EDFF)
 
@@ -200,7 +203,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+        modifier = Modifier.fillMaxSize().background(dromologiaBackground).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
