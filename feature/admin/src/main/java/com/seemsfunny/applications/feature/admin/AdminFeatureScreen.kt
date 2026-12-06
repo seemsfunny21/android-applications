@@ -3,6 +3,7 @@ package com.seemsfunny.applications.feature.admin
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -187,6 +188,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
      Text("Σύνδεση διαχειριστή",color=Color.White,style=MaterialTheme.typography.titleMedium)
      Text("Σύνδεση με τον προσωπικό κωδικό διαχείρισης. Το διακριτικό παραμένει μόνο στη μνήμη της εφαρμογής.",color=adminMuted,fontSize=11.sp)
      OutlinedTextField(value=password,onValueChange={password=it.take(15)},label={Text("PIN ή κωδικός")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFF4F9FF), unfocusedTextColor = Color(0xFFF4F9FF),
                     focusedContainerColor = Color(0xFF071A31), unfocusedContainerColor = Color(0xFF071A31),
