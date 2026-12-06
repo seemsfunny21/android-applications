@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-internal fun VoltesAdminScreen(context: Context, modifier: Modifier = Modifier) {
+internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var loggedIn by remember { mutableStateOf(VoltesRepository.adminToken(context) != null) }
@@ -38,6 +38,7 @@ internal fun VoltesAdminScreen(context: Context, modifier: Modifier = Modifier) 
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        TextButton(onClick = onBack) { Text("← Προφίλ", color = Color(0xFFE1EDFF)) }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Διαχείριση Ποδηλασίας", color = Color.White, fontWeight = FontWeight.Bold)
