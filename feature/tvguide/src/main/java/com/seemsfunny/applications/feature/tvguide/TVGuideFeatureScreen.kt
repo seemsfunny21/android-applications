@@ -114,7 +114,7 @@ private fun TVGuideScreenContent(context: Context, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onBack) { Text("‹ Εφαρμογές") }
+            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
             Text("Πρόγραμμα TV", color = Color(0xFFF2F8FF), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = { refresh(true) }, enabled = !loading) { Text(if (loading) "…" else "↻") }
         }
