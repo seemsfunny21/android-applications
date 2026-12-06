@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
@@ -379,6 +380,12 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    text={Text("Να ακυρωθεί η υπάρχουσα ανάθεση και να σημειωθεί ότι δεν χρειάστηκε;")},
    confirmButton={Button(onClick={skipTask(true)}){Text("Επιβεβαίωση")}},
    dismissButton={TextButton(onClick={confirmSkip=false}){Text("Άκυρο")}}
-  )
+  ,
+            modifier = Modifier.border(1.dp, Color(0xFF5796D4), RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color(0xFF123A64),
+            titleContentColor = Color(0xFFF4F9FF),
+            textContentColor = Color(0xFFC2DEF9),
+            tonalElevation = 0.dp)
  }
 }
