@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -20,7 +19,6 @@ private val NativeButtonBackground = Color(0xFF153652)
 private val NativeButtonBorder = Color(0xFF4576A1)
 private val NativeButtonForeground = Color(0xFFE9F5FF)
 private val NativeButtonAccent = Color(0xFF9DDCFF)
-private val NativeButtonSelectedBackground = Color(0xFF153652)
 private val NativeButtonSelectedBorder = Color(0xFF4576A1)
 private val NativeButtonRadius = 10.dp
 private val NativeButtonMinHeight = 40.dp
@@ -102,7 +100,7 @@ fun TextButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 32.dp),
+        modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
         color = Color.Transparent,
         contentColor = NativeButtonAccent,
