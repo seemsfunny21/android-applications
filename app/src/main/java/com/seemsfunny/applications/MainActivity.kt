@@ -8,6 +8,10 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
@@ -309,27 +313,32 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
  var editOrder by rememberSaveable { mutableStateOf(false) }
  var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
+ var draggedEntryId by remember { mutableStateOf<String?>(null) }
+ var dragPosition by remember { mutableStateOf(Offset.Zero) }
+ val itemBounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
  var orderedEntries by remember {
   val saved = context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
    .getString("app_order", null)?.split(",").orEmpty()
   val byId = appEntries.associateBy { it.id }
   mutableStateOf((saved.mapNotNull { byId[it] } + appEntries.filter { entry -> saved.none { it == entry.id } }))
  }
+ fun moveEntry(fromId: String, toId: String) {
+  val from = orderedEntries.indexOfFirst { it.id == fromId }
+  val to = orderedEntries.indexOfFirst { it.id == toId }
+  if (from < 0 || to < 0 || from == to) return
+  val next = orderedEntries.toMutableList()
+  val item = next.removeAt(from)
+  next.add(to, item)
+  orderedEntries = next
+  context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
+   .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
+ }
  fun handleEntryTap(entry: AppEntry) {
   if (!editOrder) { selected = entry.id; return }
   val first = firstOrderPick
   if (first == null) { firstOrderPick = entry.id; return }
   if (first == entry.id) { firstOrderPick = null; return }
-  val from = orderedEntries.indexOfFirst { it.id == first }
-  val to = orderedEntries.indexOfFirst { it.id == entry.id }
-  if (from >= 0 && to >= 0) {
-   val next = orderedEntries.toMutableList()
-   val item = next.removeAt(from)
-   next.add(to, item)
-   orderedEntries = next
-   context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
-    .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
-  }
+  moveEntry(first, entry.id)
   firstOrderPick = null
  }
  LaunchedEffect(pairCode,module) {
@@ -393,7 +402,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
    }
    if (editOrder) {
     Text(
-     if (firstOrderPick == null) "Επίλεξε δύο εφαρμογές διαδοχικά για αλλαγή σειράς."
+     if (firstOrderPick == null) "Σύρε μια εφαρμογή στη νέα θέση ή επίλεξε δύο διαδοχικά."
      else "Επίλεξε τη θέση της εφαρμογής «" + (orderedEntries.firstOrNull { it.id == firstOrderPick }?.title.orEmpty()) + "».",
      color = Color(0xFFC7E4FF), fontSize = 11.sp,
      modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -410,6 +419,22 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     items(orderedEntries,key={it.id}) { entry ->
      Column(
       Modifier.fillMaxWidth().heightIn(min=if (compactLandscape) 100.dp else if (wideLayout) 150.dp else 112.dp)
+       .onGloballyPositioned { itemBounds[entry.id] = it.boundsInRoot() }
+       .then(
+        if (editOrder) Modifier.pointerInput(entry.id, editOrder) {
+         detectDragGesturesAfterLongPress(
+          onDragStart = { local -> draggedEntryId = entry.id; dragPosition = (itemBounds[entry.id]?.topLeft ?: Offset.Zero) + local },
+          onDrag = { change, amount -> change.consume(); dragPosition += amount },
+          onDragEnd = {
+           val from = draggedEntryId
+           val target = itemBounds.entries.firstOrNull { (id, bounds) -> id != from && bounds.contains(dragPosition) }?.key
+           if (from != null && target != null) moveEntry(from, target)
+           draggedEntryId = null
+          },
+          onDragCancel = { draggedEntryId = null }
+         )
+        } else Modifier
+       )
        .shadow(7.dp,cardShape)
        .clip(cardShape)
        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
