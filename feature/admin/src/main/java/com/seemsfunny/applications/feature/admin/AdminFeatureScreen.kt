@@ -3,6 +3,7 @@ package com.seemsfunny.applications.feature.admin
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -48,7 +50,8 @@ private fun adminGitHubRepos():List<AdminRepo>{
  }finally{connection.disconnect()}
 }
 
-private val adminPanel=Color(0xFF17365F)
+private val adminPanel=Color(0xFF163C68)
+private val adminBackground=Brush.radialGradient(listOf(Color(0xFF193D68),Color(0xFF071426)))
 private val adminAccent=Color(0xFF80B8FF)
 private val adminMuted=Color(0xFFE1EDFF)
 private val adminBases=listOf("https://zrbmsziipzabnniqcpav.supabase.co","https://oikcdjnxkmgrpyedxera.supabase.co")
@@ -172,7 +175,7 @@ fun AdminFeatureScreen(onBack:()->Unit){
    }catch(e:Exception){message=e.message?:"Αποτυχία σύνδεσης.";loading=false}
   }
  }
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+ Column(Modifier.fillMaxSize().background(adminBackground).verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column{Text("Διαχείριση συστήματος",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Υγεία εφαρμογών · Συντήρηση",color=adminMuted,fontSize=11.sp)}
    TextButton(onClick=onBack){Text("‹ Εφαρμογές")}
