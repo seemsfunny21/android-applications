@@ -282,7 +282,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    if(data.isAdmin){if(section=="stats")Button(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}else OutlinedButton(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}}
   }}
   if(section=="picking"){
-  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
+  item{NativeCard(){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
   if(task.area){
    item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routeOptions.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
@@ -295,7 +295,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
   }
   item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
   items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
-  item{Card(colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+  item{NativeCard(){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else if(task.key=="putaway")"Ποιοι τακτοποίησαν: "+putawayKey.removePrefix(PUTAWAY_PREFIX) else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
    if(!taskAvailable)Text(if(task.area&&day>today())"Η επιλεγμένη ημέρα δεν έχει έρθει ακόμη." else if(task.area&&day==today()&&athensClock(clockTick)<"09:00")"Η επιλογή δρομολογίων ανοίγει στις 09:00." else if(task.area)"Δεν υπάρχουν προγραμματισμένα δρομολόγια για αυτή την ημερομηνία." else if(weekday !in 1..5)"Οι εργασίες προσωπικού δεν προγραμματίζονται τα Σαββατοκύριακα." else if(task.key=="ioniki")"Η Ιονική προγραμματίζεται μόνο Τετάρτη." else "Η Creta Farm προγραμματίζεται μόνο Δευτέρα έως Πέμπτη.",color=muted,fontSize=11.sp)
    Text(selectedIds.size.toString()+" επιλεγμένοι · "+availablePeople.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
@@ -318,7 +318,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    items(historyDays,key={it.first}){entry->
     val date=entry.first
     val lines=warehouseHistoryLines(entry.second,snapshot,data.staff)
-    Card(colors=CardDefaults.cardColors(containerColor=panel)){
+    NativeCard(){
      Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
       Text(dateLabel(date),color=Color.White,style=MaterialTheme.typography.titleMedium)
       if(lines.isEmpty())Text("Δεν υπάρχουν αναλυτικές καταχωρίσεις.",color=muted,fontSize=11.sp)
@@ -346,7 +346,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
     if(statsRows.none{it.counts.values.sum()>0})item{Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη περίοδο.",color=muted)}
     items(statsRows.filter{it.counts.values.sum()>0},key={it.person.id}){row->
      val total=row.counts.values.sum()
-     Card(colors=CardDefaults.cardColors(containerColor=panel)){
+     NativeCard(){
       Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(row.person.name,color=Color.White,fontWeight=FontWeight.SemiBold);Text("Σύνολο "+total,color=accent,fontWeight=FontWeight.Bold)}
        Text(statsTasks.joinToString("  ·  "){task->task.title+": "+(row.counts[task.key]?:0)},color=muted,fontSize=10.sp)
