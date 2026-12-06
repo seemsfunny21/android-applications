@@ -221,8 +221,8 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun AppGlyph(id: String) {
-    Canvas(Modifier.size(27.dp)) {
+private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp) {
+    Canvas(Modifier.size(iconSize)) {
         val scale = size.width / 24f
         val ink = Color(0xFFA6DCFF)
         val stroke = Stroke(width = 1.7f * scale, cap = StrokeCap.Round)
@@ -425,7 +425,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
         .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
         .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
        contentAlignment=Alignment.Center
-      ) { AppGlyph(entry.id) }
+      ) { AppGlyph(entry.id, if (wideLayout && !compactLandscape) 32.dp else 27.dp) }
       Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=if (wideLayout) 15.sp else if (configuration.screenWidthDp <= 360) 11.sp else 13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
      }
     }
