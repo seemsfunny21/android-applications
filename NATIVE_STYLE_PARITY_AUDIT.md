@@ -33,7 +33,7 @@ The web repositories are the read-only source of truth. No web file, stylesheet,
 - Icon tile: 48px square, `#205A89 → #10375D`, border `#82C6FF66`.
 - Three columns on portrait; four columns in short landscape; compact-width and tablet breakpoints.
 - Tile label typography: `clamp(11px, 3.1vw, 15px)`; launcher title: `clamp(24px, 6vw, 32px)`.
-- Native implementation: responsive Compose grid, line icons drawn from the web icon paths, custom four-quadrant brand mark, and matching launcher back control.
+- Native implementation: responsive Compose grid, line icons redrawn to match the web icon silhouettes, custom four-quadrant brand mark, and matching launcher back control.
 
 ### Admin
 
@@ -112,10 +112,10 @@ The web repositories are the read-only source of truth. No web file, stylesheet,
 
 ### Games Hub, Sudoku and Reversi
 
-- Games Hub: background radial `#183D6D → #071426`; hero banner 3:1 ratio; game choices gradient `#163C68 → #0A2442`, border `#5DA8F284`, 18px radius; game marks 65×46px.
+- Games Hub: background radial `#183D6D → #071426`; hero banner 3:1 ratio (native illustration is a Compose recreation, not a byte-for-byte SVG render); game choices gradient `#163C68 → #0A2442`, border `#5DA8F284`, 18px radius; game marks 65×46px.
 - Sudoku: background radial `#133C74 → #071426`; panel `#0C233B`; edge `#274A6D); accent `#2489FF`; muted `#AAC9E9`.
 - Reversi: background radial `#174678 → #071426`; panel `#0C233B`; edge `#274A6D); green board surface `#176B4B`.
-- Native implementation: only SudokuFunny and ReversiFunny remain in the native hub; hub cards/hero, game panels, and button variants updated.
+- Native implementation: only SudokuFunny and ReversiFunny remain in the native hub; hub cards and a native-drawn approximation of the web hero composition, game panels, and button variants updated.
 
 ## Native files changed in this pass
 
