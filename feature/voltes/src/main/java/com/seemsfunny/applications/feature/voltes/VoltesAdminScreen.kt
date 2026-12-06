@@ -41,6 +41,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var routePoints by remember { mutableStateOf("") }
     var routeType by remember { mutableStateOf("flat") }
     var routeKm by remember { mutableStateOf("") }
+    var editingRouteId by remember { mutableStateOf("") }
     var riderName by remember { mutableStateOf("") }
     var riderIsMember by remember { mutableStateOf(true) }
     var selectedSport by remember { mutableStateOf("bike") }
@@ -414,16 +415,27 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             try {
                                 val points = JSONArray().apply { routePoints.split(",").map { it.trim() }.filter { it.length >= 2 }.forEach { put(it) } }
                                 val p = JSONObject().put("name", routeName.trim()).put("routeType", routeType).put("points", points).put("estimate", routeKm.toDouble())
-                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "saveRoute", p) }
-                                refresh(); routeName = ""; routePoints = ""; routeKm = ""; message = "Η διαδρομή αποθηκεύτηκε."
+                                val action = if (editingRouteId.isBlank()) "saveRoute" else "editRoute"
+                                if (editingRouteId.isNotBlank()) p.put("id", editingRouteId)
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, action, p) }
+                                refresh(); routeName = ""; routePoints = ""; routeKm = ""; editingRouteId = ""; message = "Η διαδρομή αποθηκεύτηκε."
                             } catch (e: Exception) { message = e.message ?: "Η αποθήκευση απέτυχε." }
                             finally { busy = false }
                         }
-                    }) { Text("Αποθήκευση διαδρομής") }
+                    }) { Text(if (editingRouteId.isBlank()) "Αποθήκευση διαδρομής" else "Ενημέρωση διαδρομής") }
                     val templates = rideState?.optJSONArray("templates") ?: JSONArray()
                     (0 until templates.length()).forEach { index ->
                         val template = templates.optJSONObject(index) ?: JSONObject()
                         Text(template.optString("name") + " · " + template.optString("route_type") + " · " + template.optDouble("estimate") + " km", color = Color(0xFFE1EDFF))
+                        TextButton(enabled = !busy, onClick = {
+                            editingRouteId = template.optString("id")
+                            routeName = template.optString("name")
+                            routeType = template.optString("route_type")
+                            routeKm = template.optString("estimate")
+                            val points = template.optJSONArray("points") ?: JSONArray()
+                            routePoints = (0 until points.length()).map { points.optString(it) }.joinToString(", ")
+                            message = "Επεξεργασία αποθηκευμένης διαδρομής."
+                        }) { Text("Επεξεργασία") }
                         TextButton(enabled = !busy, onClick = {
                             scope.launch {
                                 busy = true
