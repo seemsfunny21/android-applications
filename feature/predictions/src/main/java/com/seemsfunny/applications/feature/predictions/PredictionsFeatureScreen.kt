@@ -925,7 +925,7 @@ fun PredictionsFeatureScreen(context: Context, onBack: () -> Unit, onLogout: () 
                             Button(onClick = {
                                 val n = departureStake.toIntOrNull() ?: 0
                                 if (departureWorker.isBlank() || n !in 10..100 || n > departure.optLong("available")) error = "Έλεγξε εργαζόμενο και ποντάρισμα."
-                                else confirm("Οριστική πρόβλεψη · ${formatCoins(n)} μάρκες;") {
+                                else confirm("Οριστική πρόβλεψη · ${formatCoins(n.toLong())} μάρκες;") {
                                     action("departure", JSONObject().put("operation", "place").put("worker_id", departureWorker).put("bucket", departureBucket).put("stake", n), "Η πρόβλεψη καταχωρίστηκε.")
                                 }
                             }, enabled = !busy && departureWorker.isNotBlank()) { Text("Οριστική πρόβλεψη") }
