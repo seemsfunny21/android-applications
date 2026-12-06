@@ -63,6 +63,10 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Ρυθμίσεις").performClick()
                 composeRule.onNodeWithText("Σήμερα").performClick()
             }
+            if (title == "Πάρκινγκ") {
+                composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performClick()
+                composeRule.onNodeWithText("⦿ Ακολούθηση ενεργή").assertExists()
+            }
             if (title == "Ποδηλασία") {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
