@@ -142,6 +142,25 @@ private object ReminderStore {
     }
 }
 
+private fun sendReminderTestNotification(context: Context) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    if (Build.VERSION.SDK_INT >= 26) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL) == null) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH))
+        }
+    }
+    val notification = NotificationCompat.Builder(context, CHANNEL)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("Δοκιμή υπενθύμισης")
+        .setContentText("Οι ειδοποιήσεις λειτουργούν σωστά.")
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .build()
+    NotificationManagerCompat.from(context).notify(Int.MAX_VALUE - 1, notification)
+}
+
 private object ReminderAlarms {
     fun schedule(context: Context, item: NativeReminderItem) {
         cancel(context, item.id)
@@ -336,6 +355,11 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
                         }
                     }) { Text("Ενεργοποίηση ακριβούς ώρας") }
                 }
+                TextButton(
+                    onClick = { sendReminderTestNotification(context) },
+                    enabled = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+                        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                ) { Text("Δοκιμή ειδοποίησης") }
             }
         }
         if (reminders.isEmpty()) {
