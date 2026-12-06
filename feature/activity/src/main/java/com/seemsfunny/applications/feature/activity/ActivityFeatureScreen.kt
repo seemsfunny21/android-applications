@@ -2,6 +2,7 @@ package com.seemsfunny.applications.feature.activity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
@@ -36,8 +38,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val activityPanel = Color(0xFF17365F)
-private val activityAccent = Color(0xFF65C7B5)
+private val activityPanel = Color(0xFF102541)
+private val activityBackground = Brush.radialGradient(listOf(Color(0xFF183E68), Color(0xFF07111F)))
+private val activityAccent = Color(0xFF59E6A5)
 private const val backgroundReadPermission =
     "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
@@ -287,7 +290,7 @@ fun ActivityFeatureScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(activityBackground).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Button(onClick = onBack) { Text("‹ Εφαρμογές") }
