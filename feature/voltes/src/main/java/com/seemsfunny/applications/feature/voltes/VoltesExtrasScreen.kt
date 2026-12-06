@@ -50,9 +50,26 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
         game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "state") }
     }
     suspend fun loadBike() {
-        bike = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             VoltesRepository.bikeAction(context, "state", JSONObject().put("memberName", memberName))
         }
+        bike = loaded
+        val rows = loaded.optJSONArray("bikes") ?: JSONArray()
+        val chosen = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.firstOrNull { it.optBoolean("is_default") }
+            ?: (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.firstOrNull()
+        if (chosen != null) {
+            if (odometerValue.isBlank()) odometerValue = chosen.optString("odometer_km")
+            val details = chosen.optJSONObject("bike_details") ?: JSONObject()
+            if (frameValue.isBlank()) frameValue = details.optString("frame")
+            if (tiresValue.isBlank()) tiresValue = details.optString("tires")
+            if (frontPressure.isBlank()) frontPressure = details.optString("frontBar")
+            if (rearPressure.isBlank()) rearPressure = details.optString("rearBar")
+        }
+    }
+
+    fun defaultBike(rows: JSONArray): JSONObject? {
+        val all = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+        return all.firstOrNull { it.optBoolean("is_default") } ?: all.firstOrNull()
     }
     LaunchedEffect(tab, memberName) {
         busy = true
@@ -182,7 +199,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 }
                             }) { Text("Ορισμός προεπιλογής") }
                         }
-                        val selectedBike = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull()
+                        val selectedBike = defaultBike(bikes)
                         if (selectedBike != null) {
                             OutlinedTextField(value = odometerValue, onValueChange = { odometerValue = it }, label = { Text("Συνολικά χιλιόμετρα ποδηλάτου") }, singleLine = true)
                             Button(enabled = !busy && odometerValue.toDoubleOrNull()?.let { it in 0.0..1000000.0 } == true, onClick = {
@@ -201,7 +218,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                             OutlinedTextField(value = tiresValue, onValueChange = { tiresValue = it }, label = { Text("Ελαστικά") }, singleLine = true)
                             OutlinedTextField(value = frontPressure, onValueChange = { frontPressure = it }, label = { Text("Πίεση εμπρός (bar)") }, singleLine = true)
                             OutlinedTextField(value = rearPressure, onValueChange = { rearPressure = it }, label = { Text("Πίεση πίσω (bar)") }, singleLine = true)
-                            Button(enabled = !busy && (frontPressure.isBlank() || frontPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true) && (rearPressure.isBlank() || rearPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true), onClick = {
+                            Button(enabled = !busy && (frontPressure.isBlank() || frontPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 } == true) && (rearPressure.isBlank() || rearPressure.replace(',', '.').toDoubleOrNull()?.let { it in 0.5..10.0 && it * 10 % 1.0 == 0.0 } == true), onClick = {
                                 scope.launch {
                                     busy = true
                                     try {
@@ -234,7 +251,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 busy = true
                                 try {
                                     val bikes = bike?.optJSONArray("bikes") ?: JSONArray()
-                                    val b = (0 until bikes.length()).mapNotNull { bikes.optJSONObject(it) }.firstOrNull() ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
+                                    val b = defaultBike(bikes) ?: throw IllegalStateException("Πρόσθεσε πρώτα ποδήλατο.")
                                     val p = JSONObject().put("bikeId", b.optString("id")).put("date", serviceDay).put("work", work.trim()).put("notes", notes.trim()).put("km", if (km.isBlank()) JSONObject.NULL else km.toInt())
                                     withContext(Dispatchers.IO) { VoltesRepository.bikeAction(context, "addService", p) }
                                     loadBike(); notes = ""; km = ""; message = "Το σέρβις αποθηκεύτηκε."
