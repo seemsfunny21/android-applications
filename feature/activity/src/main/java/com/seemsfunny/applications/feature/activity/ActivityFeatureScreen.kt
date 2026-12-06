@@ -790,6 +790,14 @@ fun ActivityFeatureScreen(
                         "cycling_power" -> "Ισχύς ποδηλασίας · W"
                         "activity_speed" -> "Ταχύτητα · m/s"
                         "steps_cadence" -> "Ρυθμός βημάτων"
+                        "sleep_stage_awake" -> "Ύπνος · ξύπνιος"
+                        "sleep_stage_awake_in_bed" -> "Ύπνος · ξύπνιος στο κρεβάτι"
+                        "sleep_stage_out_of_bed" -> "Ύπνος · εκτός κρεβατιού"
+                        "sleep_stage_sleeping" -> "Ύπνος · μη καθορισμένο στάδιο"
+                        "sleep_stage_light" -> "Ύπνος · ελαφρύς"
+                        "sleep_stage_deep" -> "Ύπνος · βαθύς"
+                        "sleep_stage_rem" -> "Ύπνος · REM"
+                        "sleep_stage_unknown" -> "Ύπνος · άγνωστο στάδιο"
                         else -> row.optString("type")
                     }
                     Text(label + " · " + row.optDouble("value") + " · " + row.optString("source"), color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
@@ -938,9 +946,19 @@ private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
         "cycling_cadence" to (0.0..10000.0),
         "cycling_power" to (0.0..5000.0),
         "activity_speed" to (0.0..200.0),
-        "steps_cadence" to (0.0..1000.0)
+        "steps_cadence" to (0.0..1000.0),
+        "sleep_stage_awake" to (0.0..1440.0),
+        "sleep_stage_awake_in_bed" to (0.0..1440.0),
+        "sleep_stage_out_of_bed" to (0.0..1440.0),
+        "sleep_stage_sleeping" to (0.0..1440.0),
+        "sleep_stage_light" to (0.0..1440.0),
+        "sleep_stage_deep" to (0.0..1440.0),
+        "sleep_stage_rem" to (0.0..1440.0),
+        "sleep_stage_unknown" to (0.0..1440.0)
     )
-    val totals = setOf("steps", "sleep", "active_calories", "cycling_distance", "total_calories", "floors_climbed", "elevation_gained")
+    val totals = setOf("steps", "sleep", "active_calories", "cycling_distance", "total_calories", "floors_climbed", "elevation_gained",
+        "sleep_stage_awake", "sleep_stage_awake_in_bed", "sleep_stage_out_of_bed", "sleep_stage_sleeping",
+        "sleep_stage_light", "sleep_stage_deep", "sleep_stage_rem", "sleep_stage_unknown")
     val rows = JSONArray()
     var skipped = 0
 
