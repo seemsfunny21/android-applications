@@ -59,6 +59,9 @@ class NativeSuiteLaunchTest {
             }
             if (title == "Ποδηλασία") {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
+                composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
+                composeRule.onNodeWithText("Μέλη & κατάταξη").assertExists()
+                composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("Ιστορικό βόλτας").performClick()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("Ποδήλατα & συντήρηση").performClick()
