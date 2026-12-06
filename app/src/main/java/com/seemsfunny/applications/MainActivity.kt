@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,7 +80,19 @@ class MainActivity : ComponentActivity() {
   incomingModule = extractModule(intent)
   checkForUpdate()
   setContent {
-   MaterialTheme {
+   MaterialTheme(colorScheme = darkColorScheme(
+    primary = Color(0xFF8B5CF6),
+    onPrimary = Color.White,
+    secondary = Color(0xFF65C7B5),
+    onSecondary = Color(0xFF071426),
+    background = Color(0xFF071426),
+    onBackground = Color(0xFFF4F9FF),
+    surface = Color(0xFF102844),
+    onSurface = Color(0xFFF4F9FF),
+    surfaceVariant = Color(0xFF163C68),
+    onSurfaceVariant = Color(0xFFBED8F2),
+    outline = Color(0xFF4576A1)
+   )) {
     Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
       ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
