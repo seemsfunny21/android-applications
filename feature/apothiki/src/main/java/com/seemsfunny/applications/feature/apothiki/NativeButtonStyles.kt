@@ -15,10 +15,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 
-private val NativeButtonBackground = Color(0xFF20334C)
-private val NativeButtonBorder = Color(0xFF405672)
+private val NativeButtonBackground = Color(0xFF17694E)
+private val NativeButtonBorder = Color(0xFF42B78F)
 private val NativeButtonForeground = Color(0xFFF1F6FC)
 private val NativeButtonAccent = Color(0xFF9DB9D6)
+private val NativeButtonSecondaryBackground = Color(0xFF20334C)
+private val NativeButtonSecondaryBorder = Color(0xFF405672)
 private val NativeButtonSelectedBorder = Color(0xFF42B78F)
 private val NativeButtonRadius = 9.dp
 private val NativeButtonMinHeight = 40.dp
@@ -72,9 +74,9 @@ fun OutlinedButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
-        color = Color(0xFF20334C),
+        color = NativeButtonSecondaryBackground,
         contentColor = NativeButtonForeground,
-        border = BorderStroke(1.dp, if (enabled) NativeButtonBorder else NativeButtonBorder.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, if (enabled) NativeButtonSecondaryBorder else NativeButtonSecondaryBorder.copy(alpha = 0.45f))
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
