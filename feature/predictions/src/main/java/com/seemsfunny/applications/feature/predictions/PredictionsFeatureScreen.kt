@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,7 +178,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
      if(selected.isNotEmpty()){
       item{NativeCard(){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
        Text(selected.size.toString()+" επιλογές στο δελτίο",color=Color.White,fontWeight=FontWeight.Bold)
-       OutlinedTextField(value=stakeText,onValueChange={stakeText=it.filter(Char::isDigit).take(4)},label={Text("Ποντάρισμα σε μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
+       OutlinedTextField(value=stakeText,onValueChange={stakeText=it.filter(Char::isDigit).take(4)},label={Text("Ποντάρισμα σε μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
+                    focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
+                    focusedBorderColor = Color(0xFF70B8FF), unfocusedBorderColor = Color(0xFF466887),
+                    focusedLabelColor = Color(0xFF70B8FF), unfocusedLabelColor = Color(0xFF70B8FF),
+                    cursorColor = Color(0xFF70B8FF)
+                ))
        Text("Ελάχιστο 10 · μέγιστο 1.000 · διαθέσιμα "+money(available),color=predMuted,fontSize=11.sp)
        Button(onClick={
         val ids=JSONArray(selected.map{it.id});val sides=JSONArray(selected.map{picks[it.id]})
@@ -244,7 +252,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
       }else if(bank.optBoolean("borrow_available")&&borrowMax>=50){
        NativeCard(){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-         OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(3)},label={Text("Ποσό 50–"+borrowMax+" μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(value=bankAmount,onValueChange={bankAmount=it.filter(Char::isDigit).take(3)},label={Text("Ποσό 50–"+borrowMax+" μάρκες")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
+                    focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
+                    focusedBorderColor = Color(0xFF70B8FF), unfocusedBorderColor = Color(0xFF466887),
+                    focusedLabelColor = Color(0xFF70B8FF), unfocusedLabelColor = Color(0xFF70B8FF),
+                    cursorColor = Color(0xFF70B8FF)
+                ))
          Button(onClick={
           val amount=bankAmount.toIntOrNull()?:0
           if(amount<50||amount>borrowMax)message="Μη έγκυρο ποσό."
@@ -390,7 +405,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
         NativeCard(){
          Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
           Text("Νέα παρτίδα Blackjack",color=Color.White,fontWeight=FontWeight.Bold)
-          OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
+          OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
+                    focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
+                    focusedBorderColor = Color(0xFF70B8FF), unfocusedBorderColor = Color(0xFF466887),
+                    focusedLabelColor = Color(0xFF70B8FF), unfocusedLabelColor = Color(0xFF70B8FF),
+                    cursorColor = Color(0xFF70B8FF)
+                ))
           Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation","start").put("stake",n),"Η παρτίδα ξεκίνησε.")},enabled=!busy&&casino.optBoolean("enabled")&&blackjackCount<10&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text("Μοίρασε")}
          }
         }
@@ -402,7 +424,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
          Text("Φρουτάκια",color=Color.White,fontWeight=FontWeight.Bold)
          Text("Τρία ίδια σύμβολα: 8× · τρία 7: 16× · δύο ίδια: 2×",color=predMuted,fontSize=11.sp)
-         OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
+                    focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
+                    focusedBorderColor = Color(0xFF70B8FF), unfocusedBorderColor = Color(0xFF466887),
+                    focusedLabelColor = Color(0xFF70B8FF), unfocusedLabelColor = Color(0xFF70B8FF),
+                    cursorColor = Color(0xFF70B8FF)
+                ))
          Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation","slots").put("stake",n),"Η περιστροφή ολοκληρώθηκε.")},enabled=!busy&&casino.optBoolean("enabled")&&slotCount<20&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text("SPIN")}
         }
        }
@@ -428,7 +457,14 @@ fun PredictionsFeatureScreen(onBack:()->Unit){
            else OutlinedButton(onClick={casinoChoice=op},modifier=Modifier.weight(1f)){Text(label,fontSize=11.sp)}
           }
          }
-         OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth())
+         OutlinedTextField(value=casinoStake,onValueChange={casinoStake=it.filter(Char::isDigit).take(3)},label={Text("Ποντάρισμα 10–100")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEDF5FF), unfocusedTextColor = Color(0xFFEDF5FF),
+                    focusedContainerColor = Color(0xFF0E1929), unfocusedContainerColor = Color(0xFF0E1929),
+                    focusedBorderColor = Color(0xFF70B8FF), unfocusedBorderColor = Color(0xFF466887),
+                    focusedLabelColor = Color(0xFF70B8FF), unfocusedLabelColor = Color(0xFF70B8FF),
+                    cursorColor = Color(0xFF70B8FF)
+                ))
          val operation=if(canChoose)casinoChoice else mode
          Button(onClick={val n=casinoStake.toIntOrNull()?:0;if(n !in 10..100||n>casinoAvailable||n>remaining)message="Μη διαθέσιμο ποντάρισμα." else transact("casino",JSONObject().put("operation",operation).put("stake",n),"Το αποτέλεσμα καταχωρίστηκε.")},enabled=!busy&&casino.optBoolean("enabled")&&extraCount<20&&remaining>=10,modifier=Modifier.fillMaxWidth()){Text(when(mode){"roulette"->"Περιστροφή";"dice"->"Ρίξε τα ζάρια";"coin"->"Ρίξε το νόμισμα";"scratch"->"Νέο ξυστό";"hilo"->"Τράβηξε φύλλο";else->"Περιστροφή"})}
         }
