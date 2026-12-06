@@ -57,6 +57,12 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Ιστορικό").performClick()
                 composeRule.onNodeWithText("Στατιστικά").performClick()
             }
+            if (title == "Δραστηριότητα") {
+                composeRule.onNodeWithText("Ιστορικό").performClick()
+                composeRule.onNodeWithText("Στατιστικά").performClick()
+                composeRule.onNodeWithText("Ρυθμίσεις").performClick()
+                composeRule.onNodeWithText("Σήμερα").performClick()
+            }
             if (title == "Ποδηλασία") {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
