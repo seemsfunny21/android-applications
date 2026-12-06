@@ -32,6 +32,7 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
     var state by remember { mutableStateOf<JSONObject?>(null) }
     var rideState by remember { mutableStateOf<JSONObject?>(null) }
     var trashItems by remember { mutableStateOf(JSONArray()) }
+    var editingRideId by remember { mutableStateOf("") }
     var rideDate by remember { mutableStateOf(LocalDate.now().plusDays(1).toString()) }
     var rideTime by remember { mutableStateOf("09:00") }
     var rideTitle by remember { mutableStateOf("Ποδηλατική βόλτα") }
@@ -382,17 +383,28 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                             busy = true
                             try {
                                 val p = JSONObject().put("title", rideTitle.trim()).put("date", rideDate).put("time", rideTime).put("place", ridePlace.trim()).put("estimate", rideKm.toDoubleOrNull() ?: JSONObject.NULL).put("routeType", "flat")
-                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, "create", p) }
-                                refresh(); message = "Η βόλτα δημιουργήθηκε."
+                                val action = if (editingRideId.isBlank()) "create" else "editPlannedRide"
+                                if (editingRideId.isNotBlank()) p.put("id", editingRideId).put("keepRoute", true)
+                                withContext(Dispatchers.IO) { VoltesRepository.adminRideAction(context, action, p) }
+                                refresh(); editingRideId = ""; message = if (action == "create") "Η βόλτα δημιουργήθηκε." else "Η βόλτα ενημερώθηκε."
                             } catch (e: Exception) { message = e.message ?: "Η δημιουργία απέτυχε." }
                             finally { busy = false }
                         }
-                    }) { Text("Δημιουργία βόλτας") }
+                    }) { Text(if (editingRideId.isBlank()) "Δημιουργία βόλτας" else "Ενημέρωση βόλτας") }
                     val rides = rideState?.optJSONArray("rides") ?: JSONArray()
                     (0 until rides.length()).forEach { index ->
                         val ride = rides.optJSONObject(index) ?: JSONObject()
                         if (!ride.optBoolean("done")) {
                             Text(ride.optString("title") + " · " + ride.optString("date") + " " + ride.optString("time") + " · " + ride.optString("place"), color = Color(0xFFE1EDFF))
+                            TextButton(enabled = !busy, onClick = {
+                                editingRideId = ride.optString("id")
+                                rideTitle = ride.optString("title")
+                                rideDate = ride.optString("date")
+                                rideTime = ride.optString("time")
+                                ridePlace = ride.optString("place")
+                                rideKm = ride.optString("estimate")
+                                message = "Επεξεργασία προγραμματισμένης βόλτας."
+                            }) { Text("Επεξεργασία βόλτας") }
                         }
                     }
                 }
