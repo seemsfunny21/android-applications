@@ -31,7 +31,14 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var bike by remember { mutableStateOf<JSONObject?>(null) }
     var sport by remember { mutableStateOf("bike") }
     val selectedParticipants = remember { mutableStateListOf<String>() }
+    val selectedParticipants = remember { mutableStateListOf<String>() }
     var amount by remember { mutableStateOf("") }
+    var planTitle by remember { mutableStateOf("") }
+    var planPlace by remember { mutableStateOf("") }
+    var planTime by remember { mutableStateOf("18:00") }
+    var planAmount by remember { mutableStateOf("20") }
+    var planDuration by remember { mutableStateOf("90") }
+    var chatDraft by remember { mutableStateOf("") }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
     var bikeName by remember { mutableStateOf("") }
     var odometerValue by remember { mutableStateOf("") }
@@ -196,6 +203,89 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 }
                             }
                         }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Προγραμματισμένες ομαδικές δραστηριότητες", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = planTitle, onValueChange = { planTitle = it }, label = { Text("Τίτλος") }, singleLine = true)
+                        OutlinedTextField(value = planPlace, onValueChange = { planPlace = it }, label = { Text("Σημείο συνάντησης") }, singleLine = true)
+                        OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                        OutlinedTextField(value = planTime, onValueChange = { planTime = it }, label = { Text("Ώρα HH:MM") }, singleLine = true)
+                        OutlinedTextField(value = planAmount, onValueChange = { planAmount = it }, label = { Text("Απόσταση km ή λεπτά γυμναστηρίου") }, singleLine = true)
+                        OutlinedTextField(value = planDuration, onValueChange = { planDuration = it }, label = { Text("Διάρκεια σε λεπτά") }, singleLine = true)
+                        Button(enabled = !busy && planTitle.trim().length in 2..100 && planPlace.trim().length in 2..120 && planAmount.toDoubleOrNull()?.let { it > 0 && it <= 1000 } == true && planDuration.toIntOrNull()?.let { it in 1..1440 } == true && Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(planTime) && runCatching { LocalDate.parse(day) }.getOrNull()?.let { it >= LocalDate.now() && it <= LocalDate.now().plusDays(90) } == true, onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val p = JSONObject().put("sport", sport).put("title", planTitle.trim()).put("place", planPlace.trim()).put("day", day).put("time", planTime).put("amount", planAmount.toDouble()).put("duration", planDuration.toInt()).put("requestId", UUID.randomUUID().toString())
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "plan", p) }
+                                    planTitle = ""; planPlace = ""; message = "Η δραστηριότητα προγραμματίστηκε."
+                                } catch (e: Exception) { message = e.message ?: "Ο προγραμματισμός απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Δημιουργία δραστηριότητας") }
+                        val plans = game?.optJSONArray("plans") ?: JSONArray()
+                        val membersForPlans = game?.optJSONArray("members") ?: JSONArray()
+                        val currentId = (0 until membersForPlans.length()).mapNotNull { membersForPlans.optJSONObject(it) }.firstOrNull { it.optString("name") == memberName }?.optString("id").orEmpty()
+                        (0 until plans.length()).forEach { index ->
+                            val plan = plans.optJSONObject(index) ?: JSONObject()
+                            val attendees = plan.optJSONArray("participants") ?: JSONArray()
+                            val isJoined = (0 until attendees.length()).any { attendees.optJSONObject(it)?.optString("id") == currentId }
+                            Text(plan.optString("title") + " · " + plan.optString("day") + " " + plan.optString("start_time") + " · " + plan.optString("place"), color = exText, fontWeight = FontWeight.SemiBold)
+                            Text("Διοργανωτής: " + plan.optString("organizer") + " · " + attendees.length() + " συμμετέχοντες", color = exText, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                if (plan.optString("organizer") != memberName && !isJoined) Button(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "rsvp", JSONObject().put("target", plan.optString("id"))) }; message = "Η συμμετοχή σου προστέθηκε." }
+                                        catch (e: Exception) { message = e.message ?: "Η συμμετοχή απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Συμμετοχή") }
+                                if (isJoined && plan.optString("organizer") != memberName) TextButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "leave_plan", JSONObject().put("target", plan.optString("id"))) }; message = "Αποχώρησες από τη δραστηριότητα." }
+                                        catch (e: Exception) { message = e.message ?: "Η ενέργεια απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Αποχώρηση") }
+                                if (plan.optString("organizer") == memberName) TextButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try { game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "cancel_plan", JSONObject().put("target", plan.optString("id"))) }; message = "Η δραστηριότητα ακυρώθηκε." }
+                                        catch (e: Exception) { message = e.message ?: "Η ακύρωση απέτυχε." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Ακύρωση") }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = exPanel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Μηνύματα ομάδας", color = Color.White, fontWeight = FontWeight.Bold)
+                        val messages = game?.optJSONArray("messages") ?: JSONArray()
+                        (0 until messages.length()).forEach { index ->
+                            val msg = messages.optJSONObject(index) ?: JSONObject()
+                            Text(msg.optString("name") + ": " + msg.optString("body"), color = exText, fontSize = 12.sp)
+                        }
+                        OutlinedTextField(value = chatDraft, onValueChange = { if (it.length <= 500) chatDraft = it }, label = { Text("Νέο δημόσιο μήνυμα") }, minLines = 2)
+                        Button(enabled = !busy && chatDraft.isNotBlank(), onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "message", JSONObject().put("body", chatDraft.trim())) }
+                                    chatDraft = ""; message = "Το μήνυμα στάλθηκε."
+                                } catch (e: Exception) { message = e.message ?: "Η αποστολή απέτυχε." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Αποστολή μηνύματος") }
                     }
                 }
             }
