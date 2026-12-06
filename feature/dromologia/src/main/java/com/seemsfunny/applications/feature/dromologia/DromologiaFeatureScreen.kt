@@ -293,6 +293,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         drivers = drivers,
                         driverNames = driverNames,
                         driverPhotos = driverPhotos,
+                        busyDriverIds = snapshot.today.filter { it.arrivalAt == null }.map { it.driverId }.toSet(),
                         busy = busy,
                         isAdmin = isAdmin,
                         onStart = { driver ->
@@ -493,6 +494,7 @@ private fun RouteRunCard(
     drivers: List<DromologiaDriver>,
     driverNames: Map<String, String>,
     driverPhotos: Map<String, String>,
+    busyDriverIds: Set<String>,
     busy: Boolean,
     isAdmin: Boolean,
     onStart: (String) -> Unit,
@@ -515,7 +517,7 @@ private fun RouteRunCard(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowDrivers.forEach { driver ->
                             Card(
-                                modifier = Modifier.weight(1f).clickable(enabled = !busy) { onStart(driver.id) },
+                                modifier = Modifier.weight(1f).clickable(enabled = !busy && driver.id !in busyDriverIds) { onStart(driver.id) },
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF245B90)),
                                 shape = RoundedCornerShape(11.dp)
                             ) {
@@ -548,6 +550,7 @@ private fun RouteRunCard(
                                         ) { Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                                     }
                                     Text(driver.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, maxLines = 1)
+                                    if (driver.id in busyDriverIds) Text("Στον δρόμο", color = Color(0xFFFFD7A6), fontSize = 9.sp)
                                 }
                             }
                         }
