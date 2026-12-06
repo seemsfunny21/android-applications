@@ -118,7 +118,7 @@ object KairosRepository {
             .apply()
     }
 
-    suspend fun refresh(context: Context, place: WeatherPlace = loadPlace(context): WeatherForecast {
+    suspend fun refresh(context: Context, place: WeatherPlace = loadPlace(context)): WeatherForecast {
         val forecast = withContext(Dispatchers.IO) {
             val query = mapOf(
                 "latitude" to place.latitude.toString(),
