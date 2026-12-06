@@ -158,7 +158,7 @@ fun ActivityFeatureScreen(
             loading = true
             try {
                 withContext(Dispatchers.IO) {
-                    val content = PrivateStore.snapshot(context).toString()
+                    val content = portableActivitySnapshot(context).toString()
                     context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
                         ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
                 }
@@ -176,7 +176,7 @@ fun ActivityFeatureScreen(
             try {
                 require(backupPassword.length >= 12 && backupPassword == backupConfirm) { "Το συνθηματικό πρέπει να έχει τουλάχιστον 12 χαρακτήρες και να ταιριάζει." }
                 val sealed = withContext(Dispatchers.IO) {
-                    ActivityVaultCrypto.seal(PrivateStore.snapshot(context).toString(), backupPassword)
+                    ActivityVaultCrypto.seal(portableActivitySnapshot(context).toString(), backupPassword)
                 }
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(sealed.toByteArray(Charsets.UTF_8)) }
@@ -796,4 +796,18 @@ private fun parseActivityImport(raw: String): Pair<JSONArray, Int> {
     require(rootFound) { "Το XML δεν είναι έγκυρο Apple Health export." }
     require(rows.length() > 0 || skipped == 0) { "Δεν βρέθηκαν υποστηριζόμενες μετρήσεις στο Apple Health export." }
     return Pair(rows, skipped)
+}
+
+
+private fun portableActivitySnapshot(context: android.content.Context): JSONObject {
+    val stored = PrivateStore.snapshot(context)
+    val sourceRows = stored.optJSONArray("records") ?: JSONArray()
+    val portableRows = JSONArray()
+    for (index in 0 until sourceRows.length()) {
+        val row = sourceRows.optJSONObject(index) ?: continue
+        val copy = JSONObject(row.toString())
+        if (copy.optString("id").startsWith("interval:")) copy.remove("id")
+        portableRows.put(copy)
+    }
+    return JSONObject().put("version", 1).put("records", portableRows)
 }
