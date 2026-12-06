@@ -49,6 +49,8 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val activityPanel = Color(0xFF12223B)
 private val activityAccent = Color(0xFF9BCAFF)
@@ -72,9 +74,34 @@ fun ActivityFeatureScreen(
     var backgroundEnabled by remember { mutableStateOf(false) }
     var historyRecords by remember { mutableLongStateOf(0L) }
     var steps by remember { mutableLongStateOf(0L) }
+    var localRecords by remember { mutableStateOf(JSONArray()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember {
         mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
+    }
+
+    suspend fun refreshLocalRecords() {
+        localRecords = withContext(Dispatchers.IO) {
+            PrivateStore.snapshot(context).optJSONArray("records") ?: JSONArray()
+        }
+        historyRecords = localRecords.length().toLong()
+    }
+
+    fun latestValue(type: String): String {
+        val rows = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+            .filter { it.optString("type") == type }
+            .sortedByDescending { it.optString("end") }
+        val value = rows.firstOrNull()?.optDouble("value")
+        return if (value == null || !value.isFinite()) "—" else
+            String.format(java.util.Locale("el", "GR"), "%.1f", value)
+    }
+
+    fun sumToday(type: String): String {
+        val today = LocalDate.now().toString()
+        val total = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+            .filter { it.optString("type") == type && it.optString("start").startsWith(today) }
+            .sumOf { it.optDouble("value", 0.0) }
+        return String.format(java.util.Locale("el", "GR"), "%.1f", total)
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
@@ -120,6 +147,7 @@ fun ActivityFeatureScreen(
                 message = it.message ?: "Δεν ήταν δυνατός ο έλεγχος σύνδεσης."
             }
         }
+        runCatching { refreshLocalRecords() }
     }
 
     LaunchedEffect(pairCode) {
@@ -226,6 +254,7 @@ fun ActivityFeatureScreen(
                     } else 0
                     Triple(local.getJSONArray("records").length(), incoming.length(), savedToCloud)
                 }
+                refreshLocalRecords()
                 historyRecords = result.first.toLong()
                 message = "Τοπικό κρυπτογραφημένο ιστορικό: ${result.first} μετρήσεις. " +
                     "Νέες μετρήσεις περιόδου: ${result.second}. " +
@@ -428,6 +457,55 @@ fun ActivityFeatureScreen(
                 )
             }
         }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = activityPanel)
+        ) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("ΠΡΟΣΩΠΙΚΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityMetric("Βήματα σήμερα", sumToday("steps"), Modifier.weight(1f))
+                    ActivityMetric("Καρδιακοί παλμοί", latestValue("heart_rate"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityMetric("Παλμοί ηρεμίας", latestValue("resting_heart_rate"), Modifier.weight(1f))
+                    ActivityMetric("Οξυγόνο SpO₂", latestValue("spo2"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityMetric("Ύπνος (λεπτά)", sumToday("sleep"), Modifier.weight(1f))
+                    ActivityMetric("Ενεργές θερμίδες", sumToday("active_calories"), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityMetric("Ποδηλασία (km)", sumToday("cycling_distance"), Modifier.weight(1f))
+                    ActivityMetric("Συνολικές εγγραφές", localRecords.length().toString(), Modifier.weight(1f))
+                }
+                Text("Οι τιμές εμφανίζονται μόνο όταν η πηγή τις παρέχει μέσω Health Connect ή εισαγωγής αρχείου.", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = activityPanel)
+        ) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("ΠΡΟΣΦΑΤΕΣ ΜΕΤΡΗΣΕΙΣ", color = Color(0xFF9FB4CC), style = MaterialTheme.typography.labelMedium)
+                val recent = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
+                    .sortedByDescending { it.optString("end") }.take(12)
+                if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
+                recent.forEach { row ->
+                    val label = when (row.optString("type")) {
+                        "steps" -> "Βήματα"
+                        "heart_rate" -> "Καρδιακοί παλμοί"
+                        "resting_heart_rate" -> "Παλμοί ηρεμίας"
+                        "spo2" -> "Οξυγόνο"
+                        "sleep" -> "Ύπνος"
+                        "active_calories" -> "Ενεργές θερμίδες"
+                        "cycling_distance" -> "Ποδηλατική απόσταση"
+                        else -> row.optString("type")
+                    }
+                    Text(label + " · " + row.optDouble("value") + " · " + row.optString("source"), color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         if (loading) CircularProgressIndicator(color = activityAccent)
         Text(message, color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodyMedium)
         Text(
@@ -436,5 +514,14 @@ fun ActivityFeatureScreen(
             style = MaterialTheme.typography.bodySmall
         )
     }
+    }
+}
+@androidx.compose.runtime.Composable
+private fun ActivityMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF1A304D))) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(label, color = Color(0xFFB8C7D9), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
