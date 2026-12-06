@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -34,7 +36,8 @@ import java.util.TimeZone
 import java.time.LocalDate
 import java.time.YearMonth
 
-private val panel=Color(0xFF17365F)
+private val panel=Color(0xFF123A64)
+private val apothikiBackground=Brush.linearGradient(listOf(Color(0xFF040E1B),Color(0xFF08182D),Color(0xFF061327)))
 private val accent=Color(0xFF80B8FF)
 private val muted=Color(0xFFE1EDFF)
 internal data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
@@ -274,7 +277,7 @@ fun ApothikiFeatureScreen(onBack:()->Unit){
    saving=false
   }
  }
- LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+ LazyColumn(Modifier.fillMaxSize().background(apothikiBackground).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,style=MaterialTheme.typography.headlineMedium);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};TextButton(onClick=onBack){Text("‹ Εφαρμογές")}}}
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
    if(section=="picking")Button(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
