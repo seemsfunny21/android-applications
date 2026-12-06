@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -492,9 +495,23 @@ fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 TextButton(onClick = onLogout) { Text("Έξοδος") }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Color(0xFF152235), RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0xFF30435C), RoundedCornerShape(12.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             listOf("picking" to "Μάζεμα", "history" to "Ιστορικό", "stats" to "Στατιστικά", "settings" to "Ρυθμίσεις").forEach { (key, label) ->
-                TextButton(onClick = { tab = key }) { Text(if (tab == key) "● $label" else label, color = if (tab == key) Color(0xFF4ADEA4) else Color(0xFFA9BAD0), fontSize = 10.sp) }
+                Box(
+                    Modifier.weight(1f).heightIn(min = 42.dp)
+                        .background(if (tab == key) Color(0xFF234E48) else Color.Transparent, RoundedCornerShape(10.dp))
+                        .then(if (tab == key) Modifier.border(1.dp, Color(0xFF36776A), RoundedCornerShape(10.dp)) else Modifier)
+                        .clickable { tab = key },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (tab == key) Color(0xFFE3FFF4) else Color(0xFFA9BAD0), fontSize = 12.sp, maxLines = 1)
+                }
             }
         }
         if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
