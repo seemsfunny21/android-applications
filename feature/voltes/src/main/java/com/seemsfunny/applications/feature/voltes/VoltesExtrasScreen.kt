@@ -311,6 +311,31 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                                 finally { busy = false }
                             }
                         }) { Text(if (has) "Αποκτήθηκε" else "Αγορά") }
+                        val category = product.optString("source_category")
+                        val appearance = game?.optJSONObject("appearance") ?: JSONObject()
+                        val canEquip = category in setOf("color", "frame", "background", "effect", "title", "trophy")
+                        if (has && canEquip) {
+                            Button(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "equip", JSONObject().put("item", product.optString("id"))) }
+                                        message = "Η εμφάνιση εφαρμόστηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Δεν ήταν δυνατή η εφαρμογή." }
+                                    finally { busy = false }
+                                }
+                            }) { Text(if (appearance.optString(category) == product.optString("id")) "Ενεργό" else "Εφαρμογή εμφάνισης") }
+                            if (appearance.optString(category) == product.optString("id")) TextButton(enabled = !busy, onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "unequip", JSONObject().put("category", category)) }
+                                        message = "Η εμφάνιση αφαιρέθηκε."
+                                    } catch (e: Exception) { message = e.message ?: "Η ενέργεια απέτυχε." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Αφαίρεση") }
+                        }
                     }
                 }
             }
