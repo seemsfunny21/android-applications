@@ -45,6 +45,12 @@ object HealthReader {
         BodyFatRecord::class,
         FloorsClimbedRecord::class,
         ElevationGainedRecord::class,
+        HeartRateVariabilityRmssdRecord::class,
+        HeightRecord::class,
+        CyclingPedalingCadenceRecord::class,
+        PowerRecord::class,
+        SpeedRecord::class,
+        StepsCadenceRecord::class,
         ExerciseSessionRecord::class,
         DistanceRecord::class
     )
@@ -187,6 +193,44 @@ object HealthReader {
         if (HealthPermission.getReadPermission(ElevationGainedRecord::class) in granted) {
             read<ElevationGainedRecord>(client, filter) {
                 add(it, "elevation_gained", it.startTime, it.endTime, it.elevation.inMeters)
+            }
+        }
+        if (HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class) in granted) {
+            read<HeartRateVariabilityRmssdRecord>(client, filter) {
+                add(it, "heart_rate_variability", it.time, it.time, it.heartRateVariabilityMillis)
+            }
+        }
+        if (HealthPermission.getReadPermission(HeightRecord::class) in granted) {
+            read<HeightRecord>(client, filter) {
+                add(it, "height", it.time, it.time, it.height.inMeters)
+            }
+        }
+        if (HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class) in granted) {
+            read<CyclingPedalingCadenceRecord>(client, filter) { record ->
+                record.samples.forEachIndexed { index, sample ->
+                    add(record, "cycling_cadence", sample.time, sample.time, sample.revolutionsPerMinute, ":$index")
+                }
+            }
+        }
+        if (HealthPermission.getReadPermission(PowerRecord::class) in granted) {
+            read<PowerRecord>(client, filter) { record ->
+                record.samples.forEachIndexed { index, sample ->
+                    add(record, "cycling_power", sample.time, sample.time, sample.power.inWatts, ":$index")
+                }
+            }
+        }
+        if (HealthPermission.getReadPermission(SpeedRecord::class) in granted) {
+            read<SpeedRecord>(client, filter) { record ->
+                record.samples.forEachIndexed { index, sample ->
+                    add(record, "activity_speed", sample.time, sample.time, sample.speed.inMetersPerSecond, ":$index")
+                }
+            }
+        }
+        if (HealthPermission.getReadPermission(StepsCadenceRecord::class) in granted) {
+            read<StepsCadenceRecord>(client, filter) { record ->
+                record.samples.forEachIndexed { index, sample ->
+                    add(record, "steps_cadence", sample.time, sample.time, sample.rate, ":$index")
+                }
             }
         }
 
