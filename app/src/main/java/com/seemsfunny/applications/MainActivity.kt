@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
     onSurfaceVariant = Color(0xFFBED8F2),
     outline = Color(0xFF4576A1)
    )) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
       ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
      }
