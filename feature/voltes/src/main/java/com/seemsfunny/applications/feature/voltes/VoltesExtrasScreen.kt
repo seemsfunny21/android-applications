@@ -30,6 +30,7 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
     var game by remember { mutableStateOf<JSONObject?>(null) }
     var bike by remember { mutableStateOf<JSONObject?>(null) }
     var sport by remember { mutableStateOf("bike") }
+    val selectedParticipants = remember { mutableStateListOf<String>() }
     var amount by remember { mutableStateOf("") }
     var day by remember { mutableStateOf(LocalDate.now().toString()) }
     var bikeName by remember { mutableStateOf("") }
@@ -119,13 +120,36 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         }
                         OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text(if (sport == "gym") "Λεπτά" else "Χιλιόμετρα") }, singleLine = true)
                         OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Ημερομηνία YYYY-MM-DD") }, singleLine = true)
+                        val members = game?.optJSONArray("members") ?: JSONArray()
+                        if (members.length() > 1) {
+                            Text("Ομαδική δραστηριότητα · επίλεξε συμμετέχοντες", color = exText, fontWeight = FontWeight.SemiBold)
+                            (0 until members.length()).forEach { index ->
+                                val person = members.optJSONObject(index) ?: JSONObject()
+                                val id = person.optString("id")
+                                if (id.isNotBlank() && person.optString("name") != memberName) {
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = selectedParticipants.contains(id),
+                                            onCheckedChange = { checked ->
+                                                if (checked && !selectedParticipants.contains(id)) selectedParticipants.add(id)
+                                                if (!checked) selectedParticipants.remove(id)
+                                            }
+                                        )
+                                        Text(person.optString("name"), color = exText)
+                                    }
+                                }
+                            }
+                        }
                         Button(enabled = !busy && amount.toDoubleOrNull()?.let { it > 0 } == true && runCatching { LocalDate.parse(day) }.isSuccess && day <= LocalDate.now().toString(), onClick = {
                             scope.launch {
                                 busy = true
                                 try {
-                                    val p = JSONObject().put("sport", sport).put("amount", amount.toDouble()).put("day", day).put("participants", JSONArray()).put("requestId", UUID.randomUUID().toString())
-                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "activity", p) }
-                                    message = "Η δραστηριότητα καταχωρίστηκε και περιμένει έγκριση."
+                                    val participants = JSONArray().apply { selectedParticipants.forEach { put(it) } }
+                                    val action = if (selectedParticipants.isEmpty()) "activity" else "group_activity"
+                                    val p = JSONObject().put("sport", sport).put("amount", amount.toDouble()).put("day", day).put("participants", participants).put("requestId", UUID.randomUUID().toString())
+                                    game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, action, p) }
+                                    selectedParticipants.clear()
+                                    message = if (action == "group_activity") "Η ομαδική δραστηριότητα υποβλήθηκε και περιμένει επιβεβαιώσεις." else "Η δραστηριότητα καταχωρίστηκε και περιμένει έγκριση."
                                     amount = ""
                                 } catch (e: Exception) { message = e.message ?: "Η καταχώριση απέτυχε." }
                                 finally { busy = false }
@@ -142,6 +166,35 @@ internal fun VoltesExtrasScreen(context: Context, memberName: String, tab: Strin
                         Text("Σύνολα δραστηριοτήτων", color = Color.White, fontWeight = FontWeight.Bold)
                         listOf("bike" to "Ποδηλασία", "run" to "Τρέξιμο", "walk" to "Περπάτημα", "gym" to "Γυμναστήριο", "steps" to "Βήματα").forEach { (key, label) ->
                             Text(label + ": " + totals.optDouble(key, 0.0), color = exText)
+                        }
+                        val groups = game?.optJSONArray("groups") ?: JSONArray()
+                        (0 until groups.length()).forEach { index ->
+                            val group = groups.optJSONObject(index) ?: JSONObject()
+                            if (group.optString("my_status") == "invited") {
+                                Text("Πρόσκληση ομαδικής δραστηριότητας · " + group.optString("organizer") + " · " + group.optString("day"), color = exText)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Button(enabled = !busy, onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "confirm_group", JSONObject().put("target", group.optString("id"))) }
+                                                message = "Επιβεβαιώθηκε η συμμετοχή σου."
+                                            } catch (e: Exception) { message = e.message ?: "Η επιβεβαίωση απέτυχε." }
+                                            finally { busy = false }
+                                        }
+                                    }) { Text("Συμμετέχω") }
+                                    TextButton(enabled = !busy, onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                game = withContext(Dispatchers.IO) { VoltesRepository.gameAction(context, "decline_group", JSONObject().put("target", group.optString("id"))) }
+                                                message = "Η πρόσκληση απορρίφθηκε."
+                                            } catch (e: Exception) { message = e.message ?: "Η ενέργεια απέτυχε." }
+                                            finally { busy = false }
+                                        }
+                                    }) { Text("Όχι") }
+                                }
+                            }
                         }
                     }
                 }
