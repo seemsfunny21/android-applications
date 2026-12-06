@@ -21,16 +21,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -376,18 +376,6 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                 if (auditHasMore) Button(onClick = { loadAudit(reset = false) }, enabled = !auditBusy, modifier = Modifier.fillMaxWidth()) { Text(if (auditBusy) "Φόρτωση…" else "Παλαιότερες αλλαγές") }
                 TextButton(onClick = { loadAudit() }, enabled = !auditBusy) { Text("Ανανέωση") }
             }
-            "drivers" -> {
-                Text("Οδηγοί", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                snapshot?.drivers?.forEach { driver ->
-                    Card(colors = CardDefaults.cardColors(containerColor = if (driver.active) Color(0xFF285B9A) else Color(0xFF17365F))) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(driver.name, color = Color.White, fontSize = 12.sp)
-                            Text(if (driver.active) "Ενεργός" else "Ανενεργός", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                        }
-                    }
-                }
-                Text("Η διαχείριση ονομάτων οδηγών γίνεται από το κοινό μητρώο Προσωπικού.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-            }
         }
     }
     Row(
@@ -398,7 +386,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά"), "drivers" to ("♙" to "Οδηγοί")).forEach { (key, item) ->
+        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά")).forEach { (key, item) ->
             Column(
                 Modifier.weight(1f).heightIn(min = 55.dp)
                     .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
@@ -431,7 +419,6 @@ fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
                         onDisable = { disableDromologiaPush() }
                     )
                     if (isAdmin) {
-                        TextButton(onClick = { tab = "drivers"; showSettings = false }) { Text("Οδηγοί") }
                         TextButton(onClick = { tab = "audit"; showSettings = false }) { Text("Ιστορικό ελέγχου Admin") }
                     }
                 }
@@ -503,9 +490,6 @@ private fun RouteRunCard(
     onEdit: (DromologiaRun) -> Unit,
     onRemove: (DromologiaRun) -> Unit
 ) {
-    var selectedDriver by remember(route.code) { mutableStateOf(drivers.firstOrNull()?.id.orEmpty()) }
-    var menuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(drivers) { if (selectedDriver !in drivers.map { it.id }) selectedDriver = drivers.firstOrNull()?.id.orEmpty() }
     Card(colors = CardDefaults.cardColors(containerColor = if (run?.arrivalAt != null) Color(0xFF163A42) else Color(0xFF17365F))) {
         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -516,13 +500,33 @@ private fun RouteRunCard(
                 )
             }
             if (run == null) {
-                Box {
-                    TextButton(onClick = { menuOpen = true }) { Text("Οδηγός: ${driverNames[selectedDriver] ?: "Επίλεξε οδηγό"}") }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        drivers.forEach { driver -> DropdownMenuItem(text = { Text(driver.name) }, onClick = { selectedDriver = driver.id; menuOpen = false }) }
+                Text("Αναχώρηση · επίλεξε οδηγό", color = Color(0xFFD7E6FB), fontSize = 11.sp)
+                drivers.chunked(3).forEach { rowDrivers ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowDrivers.forEach { driver ->
+                            Card(
+                                modifier = Modifier.weight(1f).clickable(enabled = !busy) { onStart(driver.id) },
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF245B90)),
+                                shape = RoundedCornerShape(11.dp)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    val initials = driver.name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                                    Box(
+                                        Modifier.size(32.dp).background(Color(0xFF356292), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                    Text(driver.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        repeat(3 - rowDrivers.size) { Box(Modifier.weight(1f)) }
                     }
                 }
-                Button(onClick = { onStart(selectedDriver) }, enabled = !busy && selectedDriver.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Έναρξη διαδρομής") }
+                if (drivers.isEmpty()) Text("Δεν υπάρχουν ενεργοί οδηγοί. Ενημέρωσε το κοινό μητρώο Προσωπικού.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
             } else {
                 Text("Οδηγός: ${driverNames[run.driverId] ?: run.driverId}", color = Color(0xFFB5DFFF), fontSize = 11.sp)
                 Text("Αναχώρηση: ${formatDromologiaTime(run.departureAt)}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
