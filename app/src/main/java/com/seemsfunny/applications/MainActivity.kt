@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
+import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
 import java.io.File
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
        onDismissRequest = { if (!downloading) availableRelease = null },
        title = { Text("Διαθέσιμη αναβάθμιση") },
        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Υπάρχει νεότερη έκδοση της SeemsFunny ($release.tag).")
+        Text("Υπάρχει νεότερη έκδοση της SeemsFunny (${release.tag}).")
         if (updateStatus.isNotBlank()) Text(updateStatus)
        } },
        confirmButton = { Button(enabled = !downloading, onClick = { downloadAndInstall(release) }) {
@@ -195,6 +196,8 @@ private fun ApplicationsHome(pairCode:String?,onPairCodeHandled:()->Unit) {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
   VoltesFeatureScreen(onBack={selected=null})
+ } else if(selected=="reminders") {
+  RemindersFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
