@@ -7,6 +7,12 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -211,6 +217,86 @@ class MainActivity : ComponentActivity() {
  override fun onDestroy() { worker.shutdown(); super.onDestroy() }
 }
 
+
+@Composable
+private fun AppGlyph(id: String) {
+    Canvas(Modifier.size(27.dp)) {
+        val scale = size.width / 24f
+        val ink = Color(0xFFA6DCFF)
+        val stroke = Stroke(width = 1.7f * scale, cap = StrokeCap.Round)
+        fun pt(x: Float, y: Float) = Offset(x * scale, y * scale)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(ink, pt(x1, y1), pt(x2, y2), stroke.width, cap = StrokeCap.Round)
+        fun circle(x: Float, y: Float, r: Float) =
+            drawCircle(ink, r * scale, pt(x, y), style = stroke)
+        fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2f) =
+            drawRoundRect(ink, pt(x, y), Size(w * scale, h * scale), androidx.compose.ui.geometry.CornerRadius(r * scale), style = stroke)
+        fun path(vararg points: FloatArray, close: Boolean = false) {
+            val p = Path()
+            points.forEachIndexed { index, v ->
+                if (index == 0) p.moveTo(v[0] * scale, v[1] * scale)
+                else p.lineTo(v[0] * scale, v[1] * scale)
+            }
+            if (close) p.close()
+            drawPath(p, ink, style = stroke)
+        }
+        when (id) {
+            "voltes" -> {
+                circle(5f,18f,3.4f); circle(19f,18f,3.4f)
+                line(5f,18f,10f,8f); line(10f,8f,15f,18f); line(15f,18f,5f,18f)
+                line(10f,8f,14f,8f); line(15f,18f,18f,11f); line(18f,11f,21f,18f)
+            }
+            "activity" -> {
+                rect(5f,6f,14f,12f,3f); line(9f,6f,9f,3f); line(15f,6f,15f,3f)
+                line(9f,18f,9f,21f); line(15f,18f,15f,21f)
+                path(floatArrayOf(7f,12f),floatArrayOf(10f,12f),floatArrayOf(12f,8f),floatArrayOf(14f,16f),floatArrayOf(16f,11f),floatArrayOf(18f,11f))
+            }
+            "dromologia" -> {
+                rect(2f,5f,13f,12f,2f); path(floatArrayOf(15f,9f),floatArrayOf(19f,9f),floatArrayOf(22f,13f),floatArrayOf(22f,17f),floatArrayOf(15f,17f))
+                circle(6f,18f,2f); circle(18f,18f,2f)
+            }
+            "reminders" -> {
+                path(floatArrayOf(5f,17f),floatArrayOf(6f,15f),floatArrayOf(7f,12f),floatArrayOf(7f,8f),floatArrayOf(9f,5f),floatArrayOf(12f,4f),floatArrayOf(15f,5f),floatArrayOf(17f,8f),floatArrayOf(17f,12f),floatArrayOf(18f,15f),floatArrayOf(19f,17f),close=true)
+                line(4f,17f,20f,17f); path(floatArrayOf(10f,20f),floatArrayOf(12f,21f),floatArrayOf(14f,20f))
+            }
+            "parking" -> {
+                rect(3f,3f,18f,18f,4f); path(floatArrayOf(9f,17f),floatArrayOf(9f,7f),floatArrayOf(13f,7f),floatArrayOf(16f,9f),floatArrayOf(16f,11f),floatArrayOf(13f,13f),floatArrayOf(9f,13f))
+            }
+            "weather" -> {
+                circle(9f,8f,3.5f); line(9f,1f,9f,3f); line(2f,8f,4f,8f); line(14f,3f,16f,1f); line(4f,3f,2f,1f)
+                path(floatArrayOf(4f,19f),floatArrayOf(4f,16f),floatArrayOf(6f,14f),floatArrayOf(9f,14f),floatArrayOf(11f,11f),floatArrayOf(15f,11f),floatArrayOf(18f,14f),floatArrayOf(19f,14f),floatArrayOf(22f,16f),floatArrayOf(22f,19f),close=true)
+            }
+            "tvguide" -> {
+                rect(2f,6f,20f,14f,3f); line(7f,2f,12f,6f); line(17f,2f,12f,6f); line(9f,16f,15f,16f)
+            }
+            "predictions" -> {
+                circle(12f,12f,9f); circle(12f,12f,5f); circle(12f,12f,1.3f); line(12f,12f,20f,4f)
+            }
+            "apothiki" -> {
+                path(floatArrayOf(3f,10f),floatArrayOf(12f,3f),floatArrayOf(21f,10f),floatArrayOf(21f,21f),floatArrayOf(3f,21f),close=true)
+                rect(7f,11f,10f,10f,1f); line(7f,15f,17f,15f); line(7f,18f,17f,18f)
+            }
+            "adeies" -> {
+                rect(3f,5f,18f,16f,2f); line(7f,3f,7f,7f); line(17f,3f,17f,7f); line(3f,10f,21f,10f)
+                line(8f,14f,10f,14f); line(14f,14f,16f,14f); line(8f,18f,10f,18f)
+            }
+            "staff" -> {
+                circle(9f,7f,4f); path(floatArrayOf(2f,21f),floatArrayOf(2f,19f),floatArrayOf(5f,15f),floatArrayOf(13f,15f),floatArrayOf(16f,19f),floatArrayOf(16f,21f))
+                path(floatArrayOf(16f,4f),floatArrayOf(20f,7f),floatArrayOf(20f,10f),floatArrayOf(17f,12f))
+                path(floatArrayOf(17f,16f),floatArrayOf(21f,18f),floatArrayOf(22f,21f))
+            }
+            "games" -> {
+                path(floatArrayOf(7f,7f),floatArrayOf(17f,7f),floatArrayOf(20f,9f),floatArrayOf(22f,17f),floatArrayOf(20f,20f),floatArrayOf(17f,19f),floatArrayOf(14f,16f),floatArrayOf(10f,16f),floatArrayOf(7f,19f),floatArrayOf(4f,20f),floatArrayOf(2f,17f),floatArrayOf(4f,9f),close=true)
+                line(6f,10f,6f,15f); line(3.5f,12.5f,8.5f,12.5f); circle(16f,11f,0.7f); circle(19f,14f,0.7f)
+            }
+            else -> {
+                path(floatArrayOf(12f,2f),floatArrayOf(21f,6f),floatArrayOf(21f,12f),floatArrayOf(19f,17f),floatArrayOf(12f,22f),floatArrayOf(5f,17f),floatArrayOf(3f,12f),floatArrayOf(3f,6f),close=true)
+                path(floatArrayOf(8f,12f),floatArrayOf(11f,15f),floatArrayOf(16f,9f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
  val context = LocalContext.current
@@ -279,7 +365,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
         .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
         .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
        contentAlignment=Alignment.Center
-      ) { Text(entry.icon,fontSize=26.sp) }
+      ) { AppGlyph(entry.id) }
       Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
      }
     }
