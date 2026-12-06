@@ -102,9 +102,9 @@ fun TextButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = NativeButtonMinHeight),
         shape = RoundedCornerShape(NativeButtonRadius),
-        color = Color.Transparent,
-        contentColor = NativeButtonAccent,
-        border = null
+        color = NativeButtonBackground,
+        contentColor = NativeButtonForeground,
+        border = BorderStroke(1.dp, NativeButtonBorder)
     ) {
         CompositionLocalProvider(
             LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
