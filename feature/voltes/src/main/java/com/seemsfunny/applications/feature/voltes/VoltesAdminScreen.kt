@@ -669,8 +669,8 @@ internal fun VoltesAdminScreen(context: Context, onBack: () -> Unit, modifier: M
                     rows.forEachIndexed { index, row ->
                         val (name, count, km) = row.first
                         val (elevation, moving) = row.second
-                        Text("\${index + 1}. $name", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("$count βόλτες · \${"%.1f".format(java.util.Locale.US, km)} km · \${elevation.toInt()} m ανάβαση · \${moving / 60}:\${(moving % 60).toString().padStart(2, '0')} χρόνος κίνησης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
+                        Text("${index + 1}. $name", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("$count βόλτες · ${"%.1f".format(java.util.Locale.US, km)} km · ${elevation.toInt()} m ανάβαση · ${moving / 60}:${(moving % 60).toString().padStart(2, '0')} χρόνος κίνησης", color = Color(0xFFE1EDFF), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
