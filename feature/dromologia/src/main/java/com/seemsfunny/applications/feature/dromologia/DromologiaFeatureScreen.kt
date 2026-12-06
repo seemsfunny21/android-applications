@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalContext
 import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -302,6 +303,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 Text("Ιστορικό · φίλτρα", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(fromDate, { fromDate = it }, label = { Text("Από") }, singleLine = true, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
@@ -310,6 +312,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                     cursorColor = Color(0xFF8DC3FF)
                 ))
                     OutlinedTextField(toDate, { toDate = it }, label = { Text("Έως") }, singleLine = true, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
@@ -402,6 +405,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                         )
                     }
                     OutlinedTextField(editDeparture, { editDeparture = it }, label = { Text("Αναχώρηση (YYYY-MM-DDTHH:MM)") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
@@ -410,6 +414,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                     cursorColor = Color(0xFF8DC3FF)
                 ))
                     OutlinedTextField(editArrival, { editArrival = it }, label = { Text("Άφιξη (κενό = σε εξέλιξη)") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
@@ -418,6 +423,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                     cursorColor = Color(0xFF8DC3FF)
                 ))
                     OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
@@ -459,6 +465,7 @@ fun DromologiaFeatureScreen(onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Η διαγραφή καταγράφεται στο ιστορικό αλλαγών.", color = muted)
                     OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                shape = RoundedCornerShape(11.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
                     focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
