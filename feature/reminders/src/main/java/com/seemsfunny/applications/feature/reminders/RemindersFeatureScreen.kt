@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -178,7 +176,7 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 reminderFilters.drop(2).forEach { (key, label) -> FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) }) }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Αντίγραφο ασφαλείας", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,17 +199,17 @@ fun RemindersFeatureScreen(onBack: () -> Unit) {
             }
         }
         if (records.isEmpty()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+            NativeCard() {
                 Text("Δεν υπάρχουν υπενθυμίσεις ακόμη.", color = muted, modifier = Modifier.padding(18.dp))
             }
         }
         if (records.isNotEmpty() && visibleRecords.isEmpty()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+            NativeCard() {
                 Text(if (filter == "today") "Τίποτα για σήμερα." else if (filter == "upcoming") "Δεν υπάρχουν επόμενες υπενθυμίσεις." else if (filter == "completed") "Δεν υπάρχει ιστορικό." else "Η λίστα είναι άδεια.", color = muted, modifier = Modifier.padding(18.dp))
             }
         }
         items(visibleRecords, key = { it.id }) { record ->
-            Card(colors = CardDefaults.cardColors(containerColor = panel)) {
+            NativeCard() {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(record.title, color = Color.White, style = MaterialTheme.typography.titleLarge)
                     Text(categories.firstOrNull { it.first == record.category }?.second ?: "Γενικά", color = muted, fontSize = 11.sp)
