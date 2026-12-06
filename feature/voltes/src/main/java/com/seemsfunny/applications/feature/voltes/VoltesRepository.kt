@@ -38,6 +38,7 @@ object VoltesRepository {
     private const val BASE = "https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/"
     private const val PREFS = "voltes-native-secure"
     private const val TOKEN = "member-token"
+    private const val ADMIN_TOKEN = "admin-token"
     private const val KEY_ALIAS = "seemsfunny.voltes.member.v1"
 
     private fun key(): SecretKey {
@@ -90,6 +91,27 @@ object VoltesRepository {
     }
 
     fun memberToken(context: Context): String? = readSecret(context, TOKEN)
+    fun adminToken(context: Context): String? = readSecret(context, ADMIN_TOKEN)
+
+    fun adminLogin(context: Context, pin: String): JSONObject {
+        require(pin.length in 4..12) { "Συμπλήρωσε το PIN διαχειριστή." }
+        val result = post("rapid-responder", JSONObject().put("action", "login").put("pin", pin))
+        val token = result.optString("adminToken")
+        check(token.isNotBlank()) { "Δεν δημιουργήθηκε συνεδρία διαχειριστή." }
+        saveSecret(context, ADMIN_TOKEN, token)
+        return result
+    }
+
+    fun adminGameAction(context: Context, action: String, fields: JSONObject = JSONObject()): JSONObject {
+        val token = adminToken(context) ?: throw IllegalStateException("Συνδέσου ως διαχειριστής.")
+        return post("voltes-game", JSONObject(fields.toString()).put("action", action).put("adminToken", token))
+    }
+
+    fun adminLogout(context: Context) {
+        val token = adminToken(context) ?: return
+        try { post("rapid-responder", JSONObject().put("action", "logout").put("adminToken", token)) }
+        finally { clearSecret(context, ADMIN_TOKEN) }
+    }
     private fun saveMemberToken(context: Context, token: String) = saveSecret(context, TOKEN, token)
     fun clearMemberToken(context: Context) = clearSecret(context, TOKEN)
 
