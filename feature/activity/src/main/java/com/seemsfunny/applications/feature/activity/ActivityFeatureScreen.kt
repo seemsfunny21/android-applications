@@ -41,7 +41,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 private val activityPanel = Color(0xFF102541)
-private val activityBackground = Brush.radialGradient(listOf(Color(0xFF183E68), Color(0xFF07111F)))
+private val activityBackground = Color(0xFF0B1628)
 private val activityAccent = Color(0xFF59E6A5)
 private const val backgroundReadPermission =
     "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
