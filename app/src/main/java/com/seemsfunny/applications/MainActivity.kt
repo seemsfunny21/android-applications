@@ -221,10 +221,10 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp) {
+private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, inkColor: Color = Color(0xFFA6DCFF)) {
     Canvas(Modifier.size(iconSize)) {
         val scale = size.width / 24f
-        val ink = Color(0xFFA6DCFF)
+        val ink = inkColor
         val stroke = Stroke(width = 1.7f * scale, cap = StrokeCap.Round)
         fun pt(x: Float, y: Float) = Offset(x * scale, y * scale)
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
@@ -362,11 +362,11 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
     ) {
      Column(Modifier.fillMaxSize(), verticalArrangement=Arrangement.spacedBy(3.dp)) {
       Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF164067)), contentAlignment=Alignment.Center) { Text("🚴",fontSize=15.sp) }
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF123A69)), contentAlignment=Alignment.Center) { Text("🚌",fontSize=15.sp) }
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF164067)), contentAlignment=Alignment.Center) { AppGlyph("voltes", 15.dp, Color(0xFF64E3A8)) }
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF123A69)), contentAlignment=Alignment.Center) { AppGlyph("dromologia", 15.dp, Color(0xFF79C2FF)) }
       }
       Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF4B3928)), contentAlignment=Alignment.Center) { Text("⏰",fontSize=15.sp) }
+       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF4B3928)), contentAlignment=Alignment.Center) { AppGlyph("reminders", 15.dp, Color(0xFFFFD274)) }
        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF362A62)), contentAlignment=Alignment.Center) { Text("✕",color=Color(0xFFDCACFF),fontSize=17.sp,fontWeight=FontWeight.Bold) }
       }
      }
