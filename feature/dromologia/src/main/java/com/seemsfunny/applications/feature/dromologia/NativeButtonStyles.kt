@@ -54,7 +54,7 @@ fun Button(
         modifier = buttonModifier,
         shape = shape,
         color = Color.Transparent,
-        contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.62f),
+        contentColor = if (enabled) color else color.copy(alpha = 0.62f),
         border = BorderStroke(1.dp, NativePrimaryBorder.copy(alpha = if (enabled) 1f else 0.45f))
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)) {
