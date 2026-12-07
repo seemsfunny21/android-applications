@@ -35,22 +35,6 @@ object HealthReader {
         OxygenSaturationRecord::class,
         SleepSessionRecord::class,
         ActiveCaloriesBurnedRecord::class,
-        TotalCaloriesBurnedRecord::class,
-        BloodPressureRecord::class,
-        BodyTemperatureRecord::class,
-        WeightRecord::class,
-        RespiratoryRateRecord::class,
-        Vo2MaxRecord::class,
-        BasalMetabolicRateRecord::class,
-        BodyFatRecord::class,
-        FloorsClimbedRecord::class,
-        ElevationGainedRecord::class,
-        HeartRateVariabilityRmssdRecord::class,
-        HeightRecord::class,
-        CyclingPedalingCadenceRecord::class,
-        PowerRecord::class,
-        SpeedRecord::class,
-        StepsCadenceRecord::class,
         ExerciseSessionRecord::class,
         DistanceRecord::class
     )
@@ -132,122 +116,16 @@ object HealthReader {
             }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in granted) {
-            read<SleepSessionRecord>(client, filter) { session ->
+            read<SleepSessionRecord>(client, filter) {
                 add(
-                    session, "sleep", session.startTime, session.endTime,
-                    Duration.between(session.startTime, session.endTime).toMillis() / 60000.0
+                    it, "sleep", it.startTime, it.endTime,
+                    Duration.between(it.startTime, it.endTime).toMillis() / 60000.0
                 )
-                session.stages.forEachIndexed { index, stage ->
-                    val stageName = when (stage.stage) {
-                        SleepSessionRecord.STAGE_TYPE_AWAKE -> "awake"
-                        SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED -> "awake_in_bed"
-                        SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> "out_of_bed"
-                        SleepSessionRecord.STAGE_TYPE_SLEEPING -> "sleeping"
-                        SleepSessionRecord.STAGE_TYPE_LIGHT -> "light"
-                        SleepSessionRecord.STAGE_TYPE_DEEP -> "deep"
-                        SleepSessionRecord.STAGE_TYPE_REM -> "rem"
-                        else -> "unknown"
-                    }
-                    add(
-                        session, "sleep_stage_$stageName", stage.startTime, stage.endTime,
-                        Duration.between(stage.startTime, stage.endTime).toMillis() / 60000.0,
-                        ":stage:$index"
-                    )
-                }
             }
         }
         if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
             read<ActiveCaloriesBurnedRecord>(client, filter) {
                 add(it, "active_calories", it.startTime, it.endTime, it.energy.inKilocalories)
-            }
-        }
-        if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
-            read<TotalCaloriesBurnedRecord>(client, filter) {
-                add(it, "total_calories", it.startTime, it.endTime, it.energy.inKilocalories)
-            }
-        }
-        if (HealthPermission.getReadPermission(BloodPressureRecord::class) in granted) {
-            read<BloodPressureRecord>(client, filter) {
-                add(it, "blood_pressure_systolic", it.time, it.time, it.systolic.inMillimetersOfMercury, ":systolic")
-                add(it, "blood_pressure_diastolic", it.time, it.time, it.diastolic.inMillimetersOfMercury, ":diastolic")
-            }
-        }
-        if (HealthPermission.getReadPermission(BodyTemperatureRecord::class) in granted) {
-            read<BodyTemperatureRecord>(client, filter) {
-                add(it, "body_temperature", it.time, it.time, it.temperature.inCelsius)
-            }
-        }
-        if (HealthPermission.getReadPermission(WeightRecord::class) in granted) {
-            read<WeightRecord>(client, filter) {
-                add(it, "weight", it.time, it.time, it.weight.inKilograms)
-            }
-        }
-        if (HealthPermission.getReadPermission(RespiratoryRateRecord::class) in granted) {
-            read<RespiratoryRateRecord>(client, filter) {
-                add(it, "respiratory_rate", it.time, it.time, it.rate)
-            }
-        }
-        if (HealthPermission.getReadPermission(Vo2MaxRecord::class) in granted) {
-            read<Vo2MaxRecord>(client, filter) {
-                add(it, "vo2_max", it.time, it.time, it.vo2MillilitersPerMinuteKilogram)
-            }
-        }
-        if (HealthPermission.getReadPermission(BasalMetabolicRateRecord::class) in granted) {
-            read<BasalMetabolicRateRecord>(client, filter) {
-                add(it, "basal_metabolic_rate", it.time, it.time, it.basalMetabolicRate.inKilocaloriesPerDay)
-            }
-        }
-        if (HealthPermission.getReadPermission(BodyFatRecord::class) in granted) {
-            read<BodyFatRecord>(client, filter) {
-                add(it, "body_fat", it.time, it.time, it.percentage.value)
-            }
-        }
-        if (HealthPermission.getReadPermission(FloorsClimbedRecord::class) in granted) {
-            read<FloorsClimbedRecord>(client, filter) {
-                add(it, "floors_climbed", it.startTime, it.endTime, it.floors)
-            }
-        }
-        if (HealthPermission.getReadPermission(ElevationGainedRecord::class) in granted) {
-            read<ElevationGainedRecord>(client, filter) {
-                add(it, "elevation_gained", it.startTime, it.endTime, it.elevation.inMeters)
-            }
-        }
-        if (HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class) in granted) {
-            read<HeartRateVariabilityRmssdRecord>(client, filter) {
-                add(it, "heart_rate_variability", it.time, it.time, it.heartRateVariabilityMillis)
-            }
-        }
-        if (HealthPermission.getReadPermission(HeightRecord::class) in granted) {
-            read<HeightRecord>(client, filter) {
-                add(it, "height", it.time, it.time, it.height.inMeters)
-            }
-        }
-        if (HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class) in granted) {
-            read<CyclingPedalingCadenceRecord>(client, filter) { record ->
-                record.samples.forEachIndexed { index, sample ->
-                    add(record, "cycling_cadence", sample.time, sample.time, sample.revolutionsPerMinute, ":$index")
-                }
-            }
-        }
-        if (HealthPermission.getReadPermission(PowerRecord::class) in granted) {
-            read<PowerRecord>(client, filter) { record ->
-                record.samples.forEachIndexed { index, sample ->
-                    add(record, "cycling_power", sample.time, sample.time, sample.power.inWatts, ":$index")
-                }
-            }
-        }
-        if (HealthPermission.getReadPermission(SpeedRecord::class) in granted) {
-            read<SpeedRecord>(client, filter) { record ->
-                record.samples.forEachIndexed { index, sample ->
-                    add(record, "activity_speed", sample.time, sample.time, sample.speed.inMetersPerSecond, ":$index")
-                }
-            }
-        }
-        if (HealthPermission.getReadPermission(StepsCadenceRecord::class) in granted) {
-            read<StepsCadenceRecord>(client, filter) { record ->
-                record.samples.forEachIndexed { index, sample ->
-                    add(record, "steps_cadence", sample.time, sample.time, sample.rate, ":$index")
-                }
             }
         }
 
@@ -428,10 +306,10 @@ class ActivitySyncWorker(
                 return Result.success()
             }
             val generation = PrivateStore.generation(applicationContext)
-            val records = HealthReader.collect(client, 30)
+            val records = HealthReader.collect(client, 7)
             PrivateStore.merge(applicationContext, records, generation, background = true)
             if (ActivityCloud.hasToken(applicationContext)) {
-                ActivityCloud.syncDailySteps(applicationContext, client, 30)
+                ActivityCloud.syncDailySteps(applicationContext, client, 7)
             }
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {

@@ -1,65 +1,55 @@
 package com.seemsfunny.applications
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
-import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
-import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
-import com.seemsfunny.applications.feature.tvguide.TVGuideFeatureScreen
+import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
+import com.seemsfunny.applications.feature.voltes.NativePushClient
 import com.seemsfunny.applications.feature.weather.WeatherFeatureScreen
+import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.dromologia.DromologiaFeatureScreen
+import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
+import com.seemsfunny.applications.feature.tvguide.TvGuideFeatureScreen
+import com.seemsfunny.applications.feature.games.GamesFeatureScreen
 import com.seemsfunny.applications.feature.apothiki.ApothikiFeatureScreen
 import com.seemsfunny.applications.feature.predictions.PredictionsFeatureScreen
 import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
-import com.seemsfunny.applications.feature.games.GamesFeatureScreen
-import gr.seemsfunny.activitybridge.NativeAuthRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -81,7 +71,7 @@ private val appEntries = listOf(
 
 class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
- private var incomingModule by mutableStateOf<String?>(null)
+ private var incomingApp by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -91,30 +81,27 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
-  incomingModule = extractModule(intent)
+  incomingApp = intent.getStringExtra("open_app")
+  NativePushClient.refreshToken(applicationContext)
   checkForUpdate()
-  WindowCompat.setDecorFitsSystemWindows(window, false)
-  WindowInsetsControllerCompat(window, window.decorView).apply {
-   isAppearanceLightStatusBars = false
-   isAppearanceLightNavigationBars = false
-  }
   setContent {
-   MaterialTheme(colorScheme = darkColorScheme(
-    primary = Color(0xFF286BB2),
-    onPrimary = Color.White,
-    secondary = Color(0xFF65C7B5),
-    onSecondary = Color(0xFF071426),
-    background = Color(0xFF071426),
-    onBackground = Color(0xFFF4F9FF),
-    surface = Color(0xFF102844),
-    onSurface = Color(0xFFF4F9FF),
-    surfaceVariant = Color(0xFF163C68),
-    onSurfaceVariant = Color(0xFFBED8F2),
-    outline = Color(0xFF4576A1)
-   )) {
-    Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
+   MaterialTheme(
+    colorScheme = darkColorScheme(
+     primary = Color(0xFF307DDD),
+     onPrimary = Color.White,
+     secondary = Color(0xFF6CE0AC),
+     background = Color(0xFF071426),
+     surface = Color(0xFF17365F),
+     surfaceVariant = Color(0xFF214D8C),
+     onSurface = Color.White,
+     onSurfaceVariant = Color(0xFFE1EDFF),
+     error = Color(0xFFFF8585),
+     onError = Color(0xFF25090C)
+    )
+   ) {
+    Box {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
+      ApplicationsHome(incomingPairCode, incomingApp) { incomingPairCode = null; incomingApp = null }
      }
      val release = availableRelease
      if (release != null) {
@@ -122,7 +109,7 @@ class MainActivity : ComponentActivity() {
        onDismissRequest = { if (!downloading) availableRelease = null },
        title = { Text("Διαθέσιμη αναβάθμιση") },
        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Υπάρχει νεότερη έκδοση της SeemsFunny (${release.tag}).")
+        Text("Υπάρχει νεότερη έκδοση της SeemsFunny ($release.tag).")
         if (updateStatus.isNotBlank()) Text(updateStatus)
        } },
        confirmButton = { Button(enabled = !downloading, onClick = { downloadAndInstall(release) }) {
@@ -137,12 +124,7 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingModule = extractModule(intent)
- }
- private fun extractModule(intent: Intent?): String? {
-  val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
-  val module = when (raw) { "douleia" -> "dromologia"; "reminder" -> "reminders"; else -> raw }
-  return module.takeIf { id -> appEntries.any { it.id == id } }
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingApp = intent.getStringExtra("open_app")
  }
  private fun extractPairCode(intent: Intent?): String? {
   val uri = intent?.data ?: return null
@@ -231,265 +213,165 @@ class MainActivity : ComponentActivity() {
 }
 
 
+
+private val appIconPaths = mapOf(
+ "admin" to listOf("M12 2 3.5 6v6c0 5 4 8.5 8.5 10 4.5-1.5 8.5-5 8.5-10V6L12 2Z","m8 12 3 3 5-6"),
+ "voltes" to listOf("M9 17 A4 4 0 1 1 1 17 A4 4 0 1 1 9 17","M23 17 A4 4 0 1 1 15 17 A4 4 0 1 1 23 17","m5 17 5-9 5 9H5l4-6h7l3 6M8 8h4m4-4h3"),
+ "activity" to listOf("M8 6 H16 A3 3 0 0 1 19 9 V15 A3 3 0 0 1 16 18 H8 A3 3 0 0 1 5 15 V9 A3 3 0 0 1 8 6 Z","M9 6V2h6v4M9 18v4h6v-4M7 12h3l2-4 2 7 2-3h1"),
+ "dromologia" to listOf("M4 5h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z","M15 9h4l3 4v4h-7","M8 18 A2 2 0 1 1 4 18 A2 2 0 1 1 8 18","M20 18 A2 2 0 1 1 16 18 A2 2 0 1 1 20 18"),
+ "reminders" to listOf("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"),
+ "parking" to listOf("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z","M9 17V7h4a3 3 0 0 1 0 6H9"),
+ "weather" to listOf("M13 8 A4 4 0 1 1 5 8 A4 4 0 1 1 13 8","M9 1v2M2 8H0m4-5L2 1m13 3 2-2M4 19a4 4 0 0 1 0-8 6 6 0 0 1 11 2h3a3 3 0 0 1 0 6Z"),
+ "tvguide" to listOf("M5 6h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z","m7 2 5 4 5-4M9 17h6"),
+ "predictions" to listOf("M12 3 A9 9 0 1 1 12 21 A9 9 0 1 1 12 3","M12 7 A5 5 0 1 1 12 17 A5 5 0 1 1 12 7","M13.5 12 A1.5 1.5 0 1 1 10.5 12 A1.5 1.5 0 1 1 13.5 12","m12 12 9-9"),
+ "apothiki" to listOf("M3 9 12 3l9 6v12H3zM7 21V10h10v11M7 14h10M7 17h10"),
+ "adeies" to listOf("M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 18h2"),
+ "staff" to listOf("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.2a4 4 0 0 1 0 7.6"),
+ "games" to listOf("M7 7h10a4 4 0 0 1 4 4l1 6a3 3 0 0 1-5 2l-3-3h-4l-3 3a3 3 0 0 1-5-2l1-6a4 4 0 0 1 4-4ZM7 10v5m-2.5-2.5h5M16 11h.01M19 14h.01")
+)
+
 @Composable
-private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, inkColor: Color = Color(0xFFA6DCFF)) {
-    Canvas(Modifier.size(iconSize)) {
-        val scale = size.width / 24f
-        val ink = inkColor
-        val stroke = Stroke(width = 1.7f * scale, cap = StrokeCap.Round)
-        fun pt(x: Float, y: Float) = Offset(x * scale, y * scale)
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(ink, pt(x1, y1), pt(x2, y2), stroke.width, cap = StrokeCap.Round)
-        fun circle(x: Float, y: Float, r: Float) =
-            drawCircle(ink, r * scale, pt(x, y), style = stroke)
-        fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2f) =
-            drawRoundRect(ink, pt(x, y), Size(w * scale, h * scale), androidx.compose.ui.geometry.CornerRadius(r * scale), style = stroke)
-        fun path(vararg points: FloatArray, close: Boolean = false) {
-            val p = Path()
-            points.forEachIndexed { index, v ->
-                if (index == 0) p.moveTo(v[0] * scale, v[1] * scale)
-                else p.lineTo(v[0] * scale, v[1] * scale)
-            }
-            if (close) p.close()
-            drawPath(p, ink, style = stroke)
-        }
-        when (id) {
-            "voltes" -> {
-                circle(5f,18f,3.4f); circle(19f,18f,3.4f)
-                line(5f,18f,10f,8f); line(10f,8f,15f,18f); line(15f,18f,5f,18f)
-                line(10f,8f,14f,8f); line(15f,18f,18f,11f); line(18f,11f,21f,18f)
-            }
-            "activity" -> {
-                rect(5f,6f,14f,12f,3f); line(9f,6f,9f,3f); line(15f,6f,15f,3f)
-                line(9f,18f,9f,21f); line(15f,18f,15f,21f)
-                path(floatArrayOf(7f,12f),floatArrayOf(10f,12f),floatArrayOf(12f,8f),floatArrayOf(14f,16f),floatArrayOf(16f,11f),floatArrayOf(18f,11f))
-            }
-            "dromologia" -> {
-                rect(2f,5f,13f,12f,2f); path(floatArrayOf(15f,9f),floatArrayOf(19f,9f),floatArrayOf(22f,13f),floatArrayOf(22f,17f),floatArrayOf(15f,17f))
-                circle(6f,18f,2f); circle(18f,18f,2f)
-            }
-            "reminders" -> {
-                path(floatArrayOf(5f,17f),floatArrayOf(6f,15f),floatArrayOf(7f,12f),floatArrayOf(7f,8f),floatArrayOf(9f,5f),floatArrayOf(12f,4f),floatArrayOf(15f,5f),floatArrayOf(17f,8f),floatArrayOf(17f,12f),floatArrayOf(18f,15f),floatArrayOf(19f,17f),close=true)
-                line(4f,17f,20f,17f); path(floatArrayOf(10f,20f),floatArrayOf(12f,21f),floatArrayOf(14f,20f))
-            }
-            "parking" -> {
-                rect(3f,3f,18f,18f,4f); path(floatArrayOf(9f,17f),floatArrayOf(9f,7f),floatArrayOf(13f,7f),floatArrayOf(16f,9f),floatArrayOf(16f,11f),floatArrayOf(13f,13f),floatArrayOf(9f,13f))
-            }
-            "weather" -> {
-                circle(9f,8f,3.5f); line(9f,1f,9f,3f); line(2f,8f,4f,8f); line(14f,3f,16f,1f); line(4f,3f,2f,1f)
-                path(floatArrayOf(4f,19f),floatArrayOf(4f,16f),floatArrayOf(6f,14f),floatArrayOf(9f,14f),floatArrayOf(11f,11f),floatArrayOf(15f,11f),floatArrayOf(18f,14f),floatArrayOf(19f,14f),floatArrayOf(22f,16f),floatArrayOf(22f,19f),close=true)
-            }
-            "tvguide" -> {
-                rect(2f,6f,20f,14f,3f); line(7f,2f,12f,6f); line(17f,2f,12f,6f); line(9f,16f,15f,16f)
-            }
-            "predictions" -> {
-                circle(12f,12f,9f); circle(12f,12f,5f); circle(12f,12f,1.3f); line(12f,12f,20f,4f)
-            }
-            "apothiki" -> {
-                path(floatArrayOf(3f,10f),floatArrayOf(12f,3f),floatArrayOf(21f,10f),floatArrayOf(21f,21f),floatArrayOf(3f,21f),close=true)
-                rect(7f,11f,10f,10f,1f); line(7f,15f,17f,15f); line(7f,18f,17f,18f)
-            }
-            "adeies" -> {
-                rect(3f,5f,18f,16f,2f); line(7f,3f,7f,7f); line(17f,3f,17f,7f); line(3f,10f,21f,10f)
-                line(8f,14f,10f,14f); line(14f,14f,16f,14f); line(8f,18f,10f,18f)
-            }
-            "staff" -> {
-                circle(9f,7f,4f); path(floatArrayOf(2f,21f),floatArrayOf(2f,19f),floatArrayOf(5f,15f),floatArrayOf(13f,15f),floatArrayOf(16f,19f),floatArrayOf(16f,21f))
-                path(floatArrayOf(16f,4f),floatArrayOf(20f,7f),floatArrayOf(20f,10f),floatArrayOf(17f,12f))
-                path(floatArrayOf(17f,16f),floatArrayOf(21f,18f),floatArrayOf(22f,21f))
-            }
-            "games" -> {
-                path(floatArrayOf(7f,7f),floatArrayOf(17f,7f),floatArrayOf(20f,9f),floatArrayOf(22f,17f),floatArrayOf(20f,20f),floatArrayOf(17f,19f),floatArrayOf(14f,16f),floatArrayOf(10f,16f),floatArrayOf(7f,19f),floatArrayOf(4f,20f),floatArrayOf(2f,17f),floatArrayOf(4f,9f),close=true)
-                line(6f,10f,6f,15f); line(3.5f,12.5f,8.5f,12.5f); circle(16f,11f,0.7f); circle(19f,14f,0.7f)
-            }
-            else -> {
-                path(floatArrayOf(12f,2f),floatArrayOf(21f,6f),floatArrayOf(21f,12f),floatArrayOf(19f,17f),floatArrayOf(12f,22f),floatArrayOf(5f,17f),floatArrayOf(3f,12f),floatArrayOf(3f,6f),close=true)
-                path(floatArrayOf(8f,12f),floatArrayOf(11f,15f),floatArrayOf(16f,9f))
-            }
-        }
-    }
+private fun AppTileIcon(id: String, iconSize: Dp) {
+ val paths = remember(id) { (appIconPaths[id] ?: emptyList()).map { PathParser().parsePathString(it).toPath() } }
+ Canvas(Modifier.size(iconSize)) {
+  withTransform({ scale(size.width/24f, size.height/24f, androidx.compose.ui.geometry.Offset.Zero) }) {
+   paths.forEach { path ->
+    drawPath(path, Color(0xFFA6DCFF), style=Stroke(1.7f, cap=StrokeCap.Round, join=StrokeJoin.Round))
+   }
+  }
+ }
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
- val context = LocalContext.current
+private fun BrandMark() {
+ Canvas(
+  Modifier.size(58.dp).shadow(8.dp,RoundedCornerShape(17.dp))
+ ) {
+  val s = size.width / 512f
+  fun p(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x*s,y*s)
+  val outer = RoundedCornerShape(17.dp)
+  drawRoundRect(Color(0xFF071426), cornerRadius = androidx.compose.ui.geometry.CornerRadius(110*s,110*s))
+  drawRoundRect(Color(0xFF164067), topLeft=p(56f,56f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF123A69), topLeft=p(260f,56f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF4B3928), topLeft=p(56f,260f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  drawRoundRect(Color(0xFF362A62), topLeft=p(260f,260f), size=androidx.compose.ui.geometry.Size(196*s,196*s), cornerRadius=androidx.compose.ui.geometry.CornerRadius(34*s,34*s))
+  val stroke = 12*s
+  val bike = Color(0xFF64E3A8)
+  drawCircle(bike,23*s,p(113f,183f),style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  drawCircle(bike,23*s,p(207f,183f),style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val bikePath=Path().apply{moveTo(113*s,183*s);lineTo(151*s,111*s);lineTo(185*s,183*s);lineTo(113*s,183*s);lineTo(185*s,183*s);lineTo(207*s,183*s);lineTo(221*s,130*s);lineTo(210*s,130*s)}
+  drawPath(bikePath,bike,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val bus=Color(0xFF79C2FF)
+  val busPath=Path().apply{moveTo(283*s,110*s);lineTo(377*s,110*s);lineTo(377*s,181*s);lineTo(283*s,181*s);close();moveTo(377*s,143*s);lineTo(415*s,143*s);lineTo(430*s,162*s);lineTo(430*s,181*s);lineTo(377*s,181*s)}
+  drawPath(busPath,bus,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  drawCircle(bus,16*s,p(315f,186f),style=Stroke(stroke,cap=StrokeCap.Round))
+  drawCircle(bus,16*s,p(404f,186f),style=Stroke(stroke,cap=StrokeCap.Round))
+  val bell=Color(0xFFFFD274)
+  val bellPath=Path().apply{moveTo(198*s,354*s);cubicTo(198*s,316*s,180*s,294*s,154*s,294*s);cubicTo(128*s,294*s,110*s,316*s,110*s,354*s);cubicTo(110*s,385*s,96*s,389*s,96*s,399*s);lineTo(212*s,399*s);cubicTo(212*s,389*s,198*s,385*s,198*s,354*s);moveTo(142*s,419*s);lineTo(166*s,419*s)}
+  drawPath(bellPath,bell,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  val game=Color(0xFFDCACFF)
+  val gamePath=Path().apply{
+   moveTo(296*s,315*s);lineTo(419*s,419*s);moveTo(419*s,315*s);lineTo(296*s,419*s)
+   moveTo(290*s,308*s);lineTo(309*s,329*s);moveTo(394*s,407*s);lineTo(413*s,427*s)
+   moveTo(398*s,329*s);lineTo(417*s,308*s);moveTo(281*s,427*s);lineTo(300*s,407*s)
+  }
+  drawPath(gamePath,game,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+ }
+}
+
+@Composable
+private fun ApplicationsHome(pairCode:String?,initialApp:String?,onPairCodeHandled:()->Unit) {
  val configuration = LocalConfiguration.current
- val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenHeightDp <= 500
- val wideLayout = configuration.screenWidthDp >= 761
- val scope = rememberCoroutineScope()
- var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
- var editOrder by rememberSaveable { mutableStateOf(false) }
- var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
- var draggedEntryId by remember { mutableStateOf<String?>(null) }
- var dragPosition by remember { mutableStateOf(Offset.Zero) }
- val itemBounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
- var orderedEntries by remember {
-  val saved = context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
-   .getString("app_order", null)?.split(",").orEmpty()
-  val byId = appEntries.associateBy { it.id }
-  mutableStateOf((saved.mapNotNull { byId[it] } + appEntries.filter { entry -> saved.none { it == entry.id } }))
- }
- fun moveEntry(fromId: String, toId: String) {
-  val from = orderedEntries.indexOfFirst { it.id == fromId }
-  val to = orderedEntries.indexOfFirst { it.id == toId }
-  if (from < 0 || to < 0 || from == to) return
-  val next = orderedEntries.toMutableList()
-  val item = next.removeAt(from)
-  next.add(to, item)
-  orderedEntries = next
-  context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
-   .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
- }
- fun handleEntryTap(entry: AppEntry) {
-  if (!editOrder) { selected = entry.id; return }
-  val first = firstOrderPick
-  if (first == null) { firstOrderPick = entry.id; return }
-  if (first == entry.id) { firstOrderPick = null; return }
-  moveEntry(first, entry.id)
-  firstOrderPick = null
- }
- LaunchedEffect(pairCode,module) {
-  if(module!=null) selected=module else if(pairCode!=null) selected="activity"
-  if(module!=null) onModuleHandled()
- }
- fun logout() {
-  scope.launch(Dispatchers.IO) {
-   NativeAuthRepository.logout(context)
-   withContext(Dispatchers.Main) { selected=null }
-  }
- }
+ val landscape = configuration.screenHeightDp <= 500
+ val compact = configuration.screenWidthDp <= 360
+ val wide = configuration.screenWidthDp >= 761
+ val titleSize = (configuration.screenWidthDp * 0.06f).coerceIn(24f, 32f).sp
+ val tileFontSize = (configuration.screenWidthDp * 0.031f).coerceIn(11f, 15f).sp
+ var selected by rememberSaveable { mutableStateOf(if(pairCode!=null) "activity" else initialApp) }
+ LaunchedEffect(pairCode,initialApp) { if(pairCode!=null) selected="activity" else if(initialApp!=null) selected=initialApp }
  if(selected==null) {
-  val bg = Color(0xFF071426)
-  val cardShape = RoundedCornerShape(17.dp)
   Box(
-   Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF193D68), Color(0xFF0D2542), bg))),
-   contentAlignment = Alignment.Center
-  ) {
-  Column(
-   Modifier.widthIn(max = 680.dp).fillMaxSize()
-    .padding(horizontal=if (configuration.screenWidthDp <= 360) 10.dp else 14.dp, vertical=if (compactLandscape) 10.dp else 22.dp),
-   horizontalAlignment=Alignment.CenterHorizontally
-  ) {
-   Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.padding(bottom=if (compactLandscape) 12.dp else 22.dp)) {
-    Box(
-     Modifier.size(58.dp).shadow(12.dp, RoundedCornerShape(17.dp))
-      .clip(RoundedCornerShape(17.dp))
-      .background(Color(0xFF071426)).padding(6.dp)
-    ) {
-     Column(Modifier.fillMaxSize(), verticalArrangement=Arrangement.spacedBy(3.dp)) {
-      Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF164067)), contentAlignment=Alignment.Center) { AppGlyph("voltes", 15.dp, Color(0xFF64E3A8)) }
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF123A69)), contentAlignment=Alignment.Center) { AppGlyph("dromologia", 15.dp, Color(0xFF79C2FF)) }
-      }
-      Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF4B3928)), contentAlignment=Alignment.Center) { AppGlyph("reminders", 15.dp, Color(0xFFFFD274)) }
-       Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0xFF362A62)), contentAlignment=Alignment.Center) { Text("✕",color=Color(0xFFDCACFF),fontSize=17.sp,fontWeight=FontWeight.Bold) }
-      }
-     }
-    }
-    Spacer(Modifier.height(if (compactLandscape) 8.dp else 13.dp))
-    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=if (wideLayout) 32.sp else 28.sp,fontWeight=FontWeight.Bold)
-   }
-   Row(
-    Modifier.fillMaxWidth().padding(bottom=10.dp),
-    horizontalArrangement=Arrangement.Center,
-    verticalAlignment=Alignment.CenterVertically
-   ) {
-    TextButton(onClick = { editOrder = !editOrder; firstOrderPick = null }) {
-     Text(if (editOrder) "✓ Τέλος αλλαγής" else "↕ Αλλαγή σειράς", color = Color(0xFFD9ECFF), fontSize = 12.sp)
-    }
-    if (editOrder) {
-     TextButton(onClick = {
-      orderedEntries = appEntries
-      context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
-       .edit().remove("app_order").apply()
-      firstOrderPick = null
-     }) { Text("Επαναφορά", color = Color(0xFFD9ECFF), fontSize = 12.sp) }
-    }
-   }
-   if (editOrder) {
-    Text(
-     if (firstOrderPick == null) "Σύρε μια εφαρμογή στη νέα θέση ή επίλεξε δύο διαδοχικά."
-     else "Επίλεξε τη θέση της εφαρμογής «" + (orderedEntries.firstOrNull { it.id == firstOrderPick }?.title.orEmpty()) + "».",
-     color = Color(0xFFC7E4FF), fontSize = 11.sp,
-     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-     textAlign = androidx.compose.ui.text.style.TextAlign.Center
+   Modifier.fillMaxSize().background(
+    Brush.radialGradient(
+     colors=listOf(Color(0xFF193D68),Color(0xFF071426)),
+     center=androidx.compose.ui.geometry.Offset(540f,0f),
+     radius=1150f
     )
-   }
-   LazyVerticalGrid(
-    columns=GridCells.Fixed(if (compactLandscape) 4 else 3),
-    modifier=Modifier.fillMaxWidth().weight(1f),
-    contentPadding=PaddingValues(bottom=10.dp),
-    horizontalArrangement=Arrangement.spacedBy(if (configuration.screenWidthDp <= 360) 7.dp else 10.dp),
-    verticalArrangement=Arrangement.spacedBy(if (compactLandscape) 7.dp else 10.dp)
+   ),
+   contentAlignment=Alignment.Center
+  ) {
+   Column(
+    Modifier.fillMaxWidth().widthIn(max=680.dp).fillMaxHeight()
+     .padding(horizontal=if(compact)10.dp else 14.dp,vertical=if(landscape)10.dp else 22.dp),
+    horizontalAlignment=Alignment.CenterHorizontally
    ) {
-    items(orderedEntries,key={it.id}) { entry ->
-     Column(
-      Modifier.fillMaxWidth().heightIn(min=if (compactLandscape) 100.dp else if (wideLayout) 150.dp else 112.dp)
-       .onGloballyPositioned { itemBounds[entry.id] = it.boundsInRoot() }
-       .then(
-        if (editOrder) Modifier.pointerInput(entry.id, editOrder) {
-         detectDragGesturesAfterLongPress(
-          onDragStart = { local -> draggedEntryId = entry.id; dragPosition = (itemBounds[entry.id]?.topLeft ?: Offset.Zero) + local },
-          onDrag = { change, amount -> change.consume(); dragPosition += amount },
-          onDragEnd = {
-           val from = draggedEntryId
-           val target = itemBounds.entries.firstOrNull { (id, bounds) -> id != from && bounds.contains(dragPosition) }?.key
-           if (from != null && target != null) moveEntry(from, target)
-           draggedEntryId = null
-          },
-          onDragCancel = { draggedEntryId = null }
-         )
-        } else Modifier
-       )
-       .shadow(7.dp,cardShape)
-       .clip(cardShape)
-       .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
-       .border(if (firstOrderPick == entry.id) 2.dp else 1.dp, if (firstOrderPick == entry.id) Color(0xFF76DDB6) else Color(0x7A5DA8F2),cardShape)
-       .clickable { handleEntryTap(entry) }
-       .padding(horizontal=3.dp,vertical=13.dp),
-      horizontalAlignment=Alignment.CenterHorizontally,
-      verticalArrangement=Arrangement.spacedBy(if (compactLandscape) 7.dp else 11.dp,Alignment.CenterVertically)
-     ) {
-      Box(
-       Modifier.size(if (wideLayout && !compactLandscape) 58.dp else 48.dp).clip(RoundedCornerShape(14.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
-        .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
-       contentAlignment=Alignment.Center
-      ) { AppGlyph(entry.id, if (wideLayout && !compactLandscape) 32.dp else 27.dp) }
-      Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,fontSize=if (wideLayout) 15.sp else if (configuration.screenWidthDp <= 360) 11.sp else 13.sp,lineHeight=16.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    if(!landscape) BrandMark()
+    Text("Οι εφαρμογές μου",color=Color(0xFFF4F9FF),fontSize=titleSize,
+     fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+    Spacer(Modifier.height(if(landscape)12.dp else 23.dp))
+    LazyVerticalGrid(
+     columns=GridCells.Fixed(if(landscape)4 else 3),
+     modifier=Modifier.fillMaxWidth().weight(1f),
+     contentPadding=PaddingValues(bottom=12.dp),
+     horizontalArrangement=Arrangement.spacedBy(if(compact||landscape)7.dp else 10.dp),
+     verticalArrangement=Arrangement.spacedBy(if(compact||landscape)7.dp else 10.dp)
+    ) {
+     items(appEntries,key={it.id}) { entry ->
+      Column(
+       Modifier.fillMaxWidth().heightIn(min=if(landscape)100.dp else if(wide)150.dp else if(compact)101.dp else 112.dp)
+        .shadow(7.dp,RoundedCornerShape(if(compact)14.dp else 17.dp))
+        .clip(RoundedCornerShape(if(compact)14.dp else 17.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF163C68),Color(0xFF0A2442))))
+        .border(1.dp,Color(0x7A5DA8F2),RoundedCornerShape(if(compact)14.dp else 17.dp))
+        .clickable { selected=entry.id }
+        .padding(horizontal=4.dp,vertical=13.dp),
+       horizontalAlignment=Alignment.CenterHorizontally,
+       verticalArrangement=Arrangement.spacedBy(11.dp,Alignment.CenterVertically)
+      ) {
+       Box(
+        Modifier.size(if(wide)58.dp else 48.dp).clip(RoundedCornerShape(14.dp))
+         .background(Brush.linearGradient(listOf(Color(0xFF205A89),Color(0xFF10375D))))
+         .border(1.dp,Color(0x6682C6FF),RoundedCornerShape(14.dp)),
+        contentAlignment=Alignment.Center
+       ) {
+        AppTileIcon(entry.id, if(wide)32.dp else 27.dp)
+       }
+       Text(entry.title,color=Color(0xFFF4F9FF),fontWeight=FontWeight.SemiBold,
+        fontSize=tileFontSize,
+        lineHeight=16.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+      }
      }
     }
+    Text("© 2026 seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,
+     modifier=Modifier.padding(top=if(landscape)10.dp else 18.dp))
    }
-   Text("© 2026  seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,modifier=Modifier.padding(top=if (compactLandscape) 5.dp else 10.dp))
-  }
   }
  } else if(selected=="activity") {
   ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
-  VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
+  VoltesFeatureScreen(onBack={selected=null})
+ } else if(selected=="weather") {
+  WeatherFeatureScreen(onBack={selected=null})
  } else if(selected=="reminders") {
   RemindersFeatureScreen(onBack={selected=null})
+ } else if(selected=="dromologia") {
+  DromologiaFeatureScreen(onBack={selected=null})
  } else if(selected=="parking") {
   ParkingFeatureScreen(onBack={selected=null})
  } else if(selected=="tvguide") {
-  TVGuideFeatureScreen(onBack={selected=null})
- } else if(selected=="weather") {
-  WeatherFeatureScreen(onBack={selected=null})
- } else if(selected=="dromologia") {
-  DromologiaFeatureScreen(onBack={selected=null},onLogout={logout()})
- } else if(selected=="apothiki") {
-  ApothikiFeatureScreen(onBack={selected=null},onLogout={logout()})
- } else if(selected=="predictions") {
-  PredictionsFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
- } else if(selected=="admin") {
-  AdminFeatureScreen(context=context,onBack={selected=null})
+  TvGuideFeatureScreen(onBack={selected=null})
  } else if(selected=="staff") {
-  StaffFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
+  StaffFeatureScreen(onBack={selected=null})
  } else if(selected=="adeies") {
-  AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
+  AdeiesFeatureScreen(onBack={selected=null})
  } else if(selected=="games") {
-  GamesFeatureScreen(context=context,onBack={selected=null})
+  GamesFeatureScreen(onBack={selected=null})
+ } else if(selected=="apothiki") {
+  ApothikiFeatureScreen(onBack={selected=null})
+ } else if(selected=="predictions") {
+  PredictionsFeatureScreen(onBack={selected=null})
+ } else if(selected=="admin") {
+  AdminFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {

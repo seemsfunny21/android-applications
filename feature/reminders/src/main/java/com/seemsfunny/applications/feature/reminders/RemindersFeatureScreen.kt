@@ -1,462 +1,372 @@
 package com.seemsfunny.applications.feature.reminders
 
-import android.Manifest
-import android.app.AlarmManager
 import android.app.DatePickerDialog
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.TimePickerDialog
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.ZoneId
-import java.util.UUID
 
-private const val PREFS = "native-reminders-v1"
-private const val ITEMS = "items"
-private const val CHANNEL = "seemsfunny-reminders-v1"
+private val panel = Color(0xFF112B50)
+private val reminderBackground=Brush.linearGradient(listOf(Color(0xFF0A172B),Color(0xFF081222),Color(0xFF081426)))
+private val accent = Color(0xFF4B9CFF)
+private val muted = Color(0xFF98B4D7)
+private val repeats = listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία")
+private val categories = listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά")
+private val reminderFilters = listOf("active" to "Η λίστα μου", "today" to "Σήμερα", "upcoming" to "Προσεχώς", "completed" to "Έγιναν / Πέρασαν")
 
-private data class NativeReminderItem(
-    val id: String,
-    val title: String,
-    val notes: String,
-    val atMillis: Long,
-    val enabled: Boolean,
-    val repeat: String = "once",
-    val category: String = "general",
-    val lastFiredAt: Long? = null,
-    val completed: Boolean = false
-)
-
-private object ReminderStore {
-    fun read(context: Context): List<NativeReminderItem> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ITEMS, "[]") ?: "[]"
-        val json = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
-        return (0 until json.length()).mapNotNull { i ->
-            val o = json.optJSONObject(i) ?: return@mapNotNull null
-            val at = o.optLong("at", 0L)
-            if (o.optString("id").isBlank() || o.optString("title").isBlank() || at <= 0L) null
-            else NativeReminderItem(
-                o.getString("id"), o.getString("title"), o.optString("notes"), at,
-                o.optBoolean("enabled", true), o.optString("repeat", "once"),
-                o.optString("category", "general"),
-                if (o.has("lastFiredAt") && !o.isNull("lastFiredAt")) o.optLong("lastFiredAt") else null,
-                o.optBoolean("completed", false)
-            )
-        }.sortedBy { it.atMillis }
-    }
-
-    fun write(context: Context, items: List<NativeReminderItem>) {
-        val array = JSONArray()
-        items.forEach { item ->
-            array.put(JSONObject().put("id", item.id).put("title", item.title)
-                .put("notes", item.notes).put("at", item.atMillis).put("enabled", item.enabled)
-                .put("repeat", item.repeat).put("category", item.category)
-                .put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL).put("completed", item.completed))
-        }
-        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ITEMS, array.toString()).commit())
-    }
-
-    fun export(context: Context): String =
-        JSONObject().put("version", 1).put("items", JSONArray().apply {
-            read(context).forEach { item ->
-                put(JSONObject().put("id", item.id).put("title", item.title).put("notes", item.notes)
-                    .put("at", item.atMillis).put("enabled", item.enabled).put("repeat", item.repeat)
-                    .put("category", item.category).put("lastFiredAt", item.lastFiredAt ?: JSONObject.NULL)
-                    .put("completed", item.completed))
-            }
-        }).toString(2)
-
-    fun import(context: Context, raw: String): List<NativeReminderItem> {
-        require(raw.length <= 5_000_000) { "Το αρχείο είναι πολύ μεγάλο." }
-        val root = JSONObject(raw)
-        require(root.optInt("version") == 1) { "Μη υποστηριζόμενη έκδοση αντιγράφου." }
-        val rows = root.optJSONArray("items") ?: error("Δεν βρέθηκε λίστα υπενθυμίσεων.")
-        require(rows.length() <= 10000) { "Υπερβολικά πολλές υπενθυμίσεις." }
-        val allowedRepeats = setOf("once", "daily", "weekdays", "weekly", "monthly")
-        val allowedCategories = setOf("general", "bike", "work", "home", "health")
-        val imported = buildList {
-            for (i in 0 until rows.length()) {
-                val row = rows.optJSONObject(i) ?: continue
-                val id = row.optString("id")
-                val title = row.optString("title").trim()
-                val at = row.optLong("at", 0L)
-                val repeat = row.optString("repeat", "once")
-                val category = row.optString("category", "general")
-                if (id.isBlank() || title.isBlank() || at <= 0L ||
-                    repeat !in allowedRepeats || category !in allowedCategories) continue
-                add(NativeReminderItem(id.take(110), title.take(100), row.optString("notes").take(400),
-                    at, row.optBoolean("enabled", true), repeat, category,
-                    if (row.isNull("lastFiredAt")) null else row.optLong("lastFiredAt"), row.optBoolean("completed", false)))
-            }
-        }
-        write(context, imported)
-        return imported
-    }
-}
-
-private fun sendReminderTestNotification(context: Context) {
-    if (Build.VERSION.SDK_INT >= 33 &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-    if (Build.VERSION.SDK_INT >= 26) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH))
-        }
-    }
-    val notification = NotificationCompat.Builder(context, CHANNEL)
-        .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("Δοκιμή υπενθύμισης")
-        .setContentText("Οι ειδοποιήσεις λειτουργούν σωστά.")
-        .setAutoCancel(true)
-        .setPriority(NotificationCompat.PRIORITY_HIGH)
-        .build()
-    NotificationManagerCompat.from(context).notify(Int.MAX_VALUE - 1, notification)
-}
-
-private object ReminderAlarms {
-    fun schedule(context: Context, item: NativeReminderItem) {
-        cancel(context, item.id)
-        if (!item.enabled || item.completed) return
-        val nextAt = nextOccurrence(item, System.currentTimeMillis()) ?: return
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pending = pendingIntent(context, item)
-        runCatching {
-            if (Build.VERSION.SDK_INT >= 31 && alarm.canScheduleExactAlarms()) {
-                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
-            } else if (Build.VERSION.SDK_INT >= 23) {
-                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending)
-            } else {
-                alarm.set(AlarmManager.RTC_WAKEUP, nextAt, pending)
-            }
-        }
-    }
-
-    fun cancel(context: Context, id: String) {
-        val intent = Intent(context, ReminderAlarmReceiver::class.java).putExtra("reminderId", id)
-        val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
-    }
-
-    private fun pendingIntent(context: Context, item: NativeReminderItem): PendingIntent {
-        val intent = Intent(context, ReminderAlarmReceiver::class.java)
-            .putExtra("reminderId", item.id).putExtra("title", item.title).putExtra("notes", item.notes)
-        return PendingIntent.getBroadcast(context, item.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
-}
-
-class ReminderAlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.getStringExtra("reminderId") ?: return
-        val saved = ReminderStore.read(context).firstOrNull { it.id == id } ?: return
-        if (!saved.enabled) return
-        if (Build.VERSION.SDK_INT >= 26) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (manager.getNotificationChannel(CHANNEL) == null) {
-                manager.createNotificationChannel(NotificationChannel(CHANNEL, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH))
-            }
-        }
-        val allowed = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (allowed && NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            val notification = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(saved.title)
-                .setContentText(saved.notes.ifBlank { "Ήρθε η ώρα της υπενθύμισης" })
-                .setStyle(NotificationCompat.BigTextStyle().bigText(saved.notes.ifBlank { "Ήρθε η ώρα της υπενθύμισης" }))
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .build()
-            runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), notification) }
-        }
-        val updated = ReminderStore.read(context).map {
-            if (it.id != id) it
-            else if (it.repeat == "once") it.copy(enabled = false, completed = true)
-            else it.copy(lastFiredAt = System.currentTimeMillis())
-        }
-        ReminderStore.write(context, updated)
-        updated.firstOrNull { it.id == id && it.enabled }?.let { ReminderAlarms.schedule(context, it) }
-    }
-}
-
-private fun nextOccurrence(item: NativeReminderItem, nowMillis: Long): Long? {
-    if (!item.enabled || item.completed) return null
-    val zone = ZoneId.systemDefault()
-    val start = java.time.Instant.ofEpochMilli(item.atMillis).atZone(zone)
-    val now = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone)
-    var day = maxOf(start.toLocalDate(), now.toLocalDate())
-    repeat(370) {
-        val matches = when (item.repeat) {
-            "daily" -> day >= start.toLocalDate()
-            "weekdays" -> day >= start.toLocalDate() && day.dayOfWeek.value in 1..5
-            "weekly" -> day >= start.toLocalDate() && day.dayOfWeek == start.dayOfWeek
-            "monthly" -> day >= start.toLocalDate() && day.dayOfMonth == minOf(start.dayOfMonth, day.lengthOfMonth())
-            else -> day == start.toLocalDate()
-        }
-        if (matches) {
-            val candidate = java.time.LocalDateTime.of(day, start.toLocalTime())
-                .atZone(zone).toInstant().toEpochMilli()
-            if (candidate > nowMillis && candidate > (item.lastFiredAt ?: Long.MIN_VALUE)) return candidate
-        }
-        day = day.plusDays(1)
-    }
-    return null
+private fun nextReminderAt(record: ReminderRecord, now: Long): Long? {
+    if (!record.enabled || record.completed) return null
+    if (record.repeat == "once") return record.at
+    return if (record.at > now) record.at else ReminderScheduler.nextAt(record, now)
 }
 
 @Composable
 fun RemindersFeatureScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val records = remember { mutableStateListOf<ReminderRecord>() }
     val scope = rememberCoroutineScope()
-    var reminders by remember { mutableStateOf(ReminderStore.read(context)) }
-    var showEditor by remember { mutableStateOf(false) }
+    var backupMessage by remember { mutableStateOf("") }
+    var pendingImport by remember { mutableStateOf<List<ReminderRecord>?>(null) }
+    var editorOpen by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().plusDays(1)) }
-    var time by remember { mutableStateOf(LocalTime.of(9, 0)) }
-    var error by remember { mutableStateOf("") }
-    var transferMessage by remember { mutableStateOf("") }
-    var editingId by remember { mutableStateOf<String?>(null) }
     var repeat by remember { mutableStateOf("once") }
     var category by remember { mutableStateOf("general") }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(ReminderStore.export(context).toByteArray(Charsets.UTF_8)) }
-                        ?: error("Δεν άνοιξε το αρχείο εξαγωγής.")
-                }
-            }.onSuccess { transferMessage = "Το αντίγραφο ασφαλείας αποθηκεύτηκε." }
-                .onFailure { transferMessage = it.message ?: "Αποτυχία εξαγωγής." }
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
-                }
-                val oldIds = reminders.map { it.id }.toSet()
-                val imported = withContext(Dispatchers.IO) { ReminderStore.import(context, raw) }
-                val newIds = imported.map { it.id }.toSet()
-                (oldIds - newIds).forEach { ReminderAlarms.cancel(context, it) }
-                imported.forEach { ReminderAlarms.schedule(context, it) }
-                reminders = ReminderStore.read(context)
-                transferMessage = "Εισήχθησαν ${imported.size} υπενθυμίσεις."
-            } catch (e: Exception) {
-                transferMessage = e.message ?: "Το αρχείο δεν είναι έγκυρο αντίγραφο."
-            }
-        }
-    }
+    var filter by remember { mutableStateOf("active") }
+    var selectedAt by remember { mutableStateOf(System.currentTimeMillis() + 60 * 60 * 1000L) }
+    var error by remember { mutableStateOf("") }
 
-    fun refresh() { reminders = ReminderStore.read(context) }
-    fun openNew() {
-        editingId = null; title = ""; notes = ""; date = LocalDate.now().plusDays(1)
-        time = LocalTime.of(9, 0); repeat = "once"; category = "general"; error = ""; showEditor = true
+    fun reload() {
+        records.clear()
+        records.addAll(ReminderStore.read(context).sortedBy { it.at })
     }
-    fun openEdit(item: NativeReminderItem) {
-        editingId = item.id; title = item.title; notes = item.notes
-        val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
-        date = local.toLocalDate(); time = local.toLocalTime()
-        repeat = item.repeat; category = item.category
-        error = ""; showEditor = true
+    fun openEditor(record: ReminderRecord?) {
+        editingId = record?.id
+        title = record?.title ?: ""
+        notes = record?.notes ?: ""
+        repeat = record?.repeat ?: "once"
+        category = record?.category ?: "general"
+        selectedAt = record?.at ?: (System.currentTimeMillis() + 60 * 60 * 1000L)
+        error = ""
+        editorOpen = true
     }
     fun save() {
         val clean = title.trim()
         if (clean.isBlank()) { error = "Συμπλήρωσε τίτλο."; return }
-        val instant = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        if (instant <= System.currentTimeMillis()) { error = "Επίλεξε μελλοντική ημερομηνία και ώρα."; return }
-        val id = editingId ?: UUID.randomUUID().toString()
-        val item = NativeReminderItem(id, clean, notes.trim(), instant, true, repeat, category, null, false)
-        val updated = reminders.filterNot { it.id == id } + item
+        if (selectedAt <= System.currentTimeMillis()) { error = "Διάλεξε μελλοντική ημερομηνία και ώρα."; return }
+        val previous = records.firstOrNull { it.id == editingId }
+        val record = ReminderRecord(editingId ?: System.currentTimeMillis(), clean, notes.trim(), selectedAt, repeat, true, false, category, previous?.lastFiredAt)
+        val updated = if (editingId == null) records.toList() + record else records.map { if (it.id == editingId) record else it }
         ReminderStore.write(context, updated)
-        ReminderAlarms.schedule(context, item)
-        reminders = updated.sortedBy { it.atMillis }
-        showEditor = false
+        ReminderScheduler.schedule(context, record)
+        reload()
+        editorOpen = false
     }
 
-    LaunchedEffect(Unit) {
-        reminders.filter { it.enabled }.forEach { ReminderAlarms.schedule(context, it) }
-    }
-
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF070E1D)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-            Text("Υπενθυμίσεις", color = Color.White, fontSize = 21.sp)
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Προσωπικές υπενθυμίσεις", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                Text("Αποθηκεύονται τοπικά στη συσκευή και εμφανίζουν ειδοποίηση την επιλεγμένη ώρα.", color = Color(0xFFB8C7D9), fontSize = 12.sp)
-                Button(onClick = ::openNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { exportLauncher.launch("seemsfunny-reminders.json") }) { Text("Εξαγωγή") }
-                    TextButton(onClick = { importLauncher.launch("application/json") }) { Text("Εισαγωγή") }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val snapshot = records.toList()
+                withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η εγγραφή του αρχείου.")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(exportReminderBackup(snapshot)) }
                 }
-                if (transferMessage.isNotBlank()) Text(transferMessage, color = Color(0xFF79D6B0), fontSize = 12.sp)
-                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Ενεργοποίηση ειδοποιήσεων") }
-                }
-                if (Build.VERSION.SDK_INT >= 31 && !(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()) {
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
-                        }
-                    }) { Text("Ενεργοποίηση ακριβούς ώρας") }
-                }
-                TextButton(
-                    onClick = { sendReminderTestNotification(context) },
-                    enabled = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-                        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-                ) { Text("Δοκιμή ειδοποίησης") }
+                backupMessage = "Το αντίγραφο εξήχθη επιτυχώς."
+            } catch (e: Exception) {
+                backupMessage = e.message ?: "Αποτυχία εξαγωγής."
             }
         }
-        if (reminders.isEmpty()) {
-            Text("Δεν υπάρχουν ακόμη υπενθυμίσεις.", color = Color(0xFFB8C7D9))
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                items(reminders, key = { it.id }) { item ->
-                    val local = java.time.Instant.ofEpochMilli(item.atMillis).atZone(ZoneId.systemDefault())
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF102844))) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val categoryLabel = when (item.category) {
-                                "bike" -> "🚴 Ποδήλατο"
-                                "work" -> "💼 Εργασία"
-                                "home" -> "🏠 Σπίτι"
-                                "health" -> "✨ Προσωπικά"
-                                else -> "🔔 Γενικά"
-                            }
-                            Text(categoryLabel, color = Color(0xFF75B7FF), fontSize = 11.sp)
-                            Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                            Text(local.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm")), color = Color(0xFF75B7FF))
-                            if (item.notes.isNotBlank()) Text(item.notes, color = Color(0xFFB8C7D9), fontSize = 12.sp)
-                            Text(when { item.completed -> "Ολοκληρώθηκε"; item.enabled -> "Ενεργή"; else -> "Απενεργοποιημένη" }, color = if (item.enabled) Color(0xFF79D6B0) else Color(0xFFB8C7D9), fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (item.repeat == "once" && item.enabled && !item.completed) {
-                                    TextButton(onClick = {
-                                        ReminderAlarms.cancel(context, item.id)
-                                        val updated = reminders.map { if (it.id == item.id) it.copy(enabled = false, completed = true) else it }
-                                        ReminderStore.write(context, updated); reminders = updated
-                                    }) { Text("Έγινε") }
-                                }
-                                TextButton(onClick = { openEdit(item) }) { Text("Αλλαγή") }
-                                TextButton(onClick = {
-                                    ReminderAlarms.cancel(context, item.id)
-                                    val updated = reminders.filterNot { it.id == item.id }
-                                    ReminderStore.write(context, updated); reminders = updated
-                                }) { Text("Διαγραφή", color = Color(0xFFFF9EAA)) }
-                                if (!item.enabled && item.atMillis > System.currentTimeMillis()) {
-                                    TextButton(onClick = {
-                                        val updated = item.copy(enabled = true)
-                                        val list = reminders.map { if (it.id == item.id) updated else it }
-                                        ReminderStore.write(context, list); ReminderAlarms.schedule(context, updated); refresh()
-                                    }) { Text("Ενεργοποίηση") }
-                                }
-                            }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Δεν ήταν δυνατή η ανάγνωση του αρχείου.")
+                    val output = java.io.ByteArrayOutputStream()
+                    input.use { stream ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 2_000_000) { "Το αρχείο είναι πολύ μεγάλο." }
+                            output.write(buffer, 0, count)
                         }
+                    }
+                    parseReminderBackup(String(output.toByteArray(), Charsets.UTF_8))
+                }
+                pendingImport = imported
+                backupMessage = ""
+            } catch (e: Exception) {
+                backupMessage = e.message ?: "Το αρχείο δεν είναι έγκυρο αντίγραφο."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    val now = System.currentTimeMillis()
+    val visibleRecords = records.filter { record ->
+        val pastOnce = record.enabled && !record.completed && record.repeat == "once" && record.at <= now
+        val next = nextReminderAt(record, now)
+        when (filter) {
+            "today" -> next != null && Calendar.getInstance().apply { timeInMillis = next }.let { target ->
+                Calendar.getInstance().let { today -> target.get(Calendar.YEAR) == today.get(Calendar.YEAR) && target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) }
+            }
+            "upcoming" -> next != null && next > now && Calendar.getInstance().apply { timeInMillis = next }.let { target ->
+                Calendar.getInstance().let { today -> target.get(Calendar.YEAR) != today.get(Calendar.YEAR) || target.get(Calendar.DAY_OF_YEAR) != today.get(Calendar.DAY_OF_YEAR) }
+            }
+            "completed" -> record.completed || pastOnce
+            else -> !record.completed && !pastOnce
+        }
+    }.sortedBy { nextReminderAt(it, now) ?: Long.MAX_VALUE }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        bottomBar = {
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xF20B1C32))
+                    .border(1.dp, Color(0xFF315487), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 5.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                reminderFilters.forEach { (key, label) ->
+                    val active = filter == key
+                    val symbol = when (key) { "active" -> "☷"; "today" -> "▣"; "upcoming" -> "◷"; else -> "✓" }
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                            .background(if (active) Color(0x70245B9C) else Color.Transparent)
+                            .clickable { filter = key }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(symbol, fontSize = 18.sp, color = if (active) Color(0xFFCCEFFF) else Color(0xFF98B4D7))
+                        Text(label, fontSize = 10.sp, color = if (active) Color(0xFFCCEFFF) else Color(0xFF98B4D7), maxLines = 1)
                     }
                 }
             }
         }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).background(reminderBackground).padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+        item {
+            NativeBackButton(onClick = onBack)
+            Text("Υπενθυμίσεις", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Οι ειδοποιήσεις προγραμματίζονται στη συσκευή και λειτουργούν και όταν η εφαρμογή είναι κλειστή.", color = muted)
+            Button(onClick = { openEditor(null) }, modifier = Modifier.fillMaxWidth()) { Text("＋ Νέα υπενθύμιση") }
+            NativeCard() {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Αντίγραφο ασφαλείας", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            exportLauncher.launch("reminder-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) + ".json")
+                        }) { Text("Εξαγωγή") }
+                        TextButton(onClick = {
+                            importLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream"))
+                        }) { Text("Εισαγωγή") }
+                    }
+                    if (backupMessage.isNotBlank()) Text(backupMessage, color = muted, fontSize = 11.sp)
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                TextButton(onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                    } catch (_: Exception) { }
+                }) { Text("Ρυθμίσεις ακριβών ειδοποιήσεων") }
+            }
+        }
+        if (records.isEmpty()) item {
+            NativeCard() {
+                Text("Δεν υπάρχουν υπενθυμίσεις ακόμη.", color = muted, modifier = Modifier.padding(18.dp))
+            }
+        }
+        if (records.isNotEmpty() && visibleRecords.isEmpty()) item {
+            NativeCard() {
+                Text(if (filter == "today") "Τίποτα για σήμερα." else if (filter == "upcoming") "Δεν υπάρχουν επόμενες υπενθυμίσεις." else if (filter == "completed") "Δεν υπάρχει ιστορικό." else "Η λίστα είναι άδεια.", color = muted, modifier = Modifier.padding(18.dp))
+            }
+        }
+        items(visibleRecords, key = { it.id }) { record ->
+            NativeCard() {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(record.title, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text(categories.firstOrNull { it.first == record.category }?.second ?: "Γενικά", color = muted, fontSize = 11.sp)
+                    if (record.notes.isNotBlank()) Text(record.notes, color = muted)
+                    Text(
+                        SimpleDateFormat("EEE d MMM yyyy · HH:mm", Locale.forLanguageTag("el-GR")).format(Date(record.at)) +
+                            " · " + (repeats.firstOrNull { it.first == record.repeat }?.second ?: "Μία φορά"),
+                        color = accent
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { openEditor(record) }) { Text("Επεξεργασία") }
+                        TextButton(onClick = {
+                            val changed = if (record.completed) record.copy(enabled = true, completed = false) else record.copy(enabled = !record.enabled)
+                            ReminderStore.write(context, records.map { if (it.id == record.id) changed else it })
+                            if (changed.enabled && !changed.completed) ReminderScheduler.schedule(context, changed) else ReminderScheduler.cancel(context, changed.id)
+                            reload()
+                        }) { Text(if (record.completed) "Επαναφορά" else if (record.enabled) "Παύση" else "Ενεργοποίηση") }
+                        if (!record.completed) TextButton(onClick = {
+                            val done = record.copy(enabled = false, completed = true)
+                            ReminderScheduler.cancel(context, record.id)
+                            ReminderStore.write(context, records.map { if (it.id == record.id) done else it })
+                            reload()
+                        }) { Text("Έγινε") }
+                        TextButton(onClick = {
+                            ReminderScheduler.cancel(context, record.id)
+                            ReminderStore.write(context, records.filterNot { it.id == record.id })
+                            reload()
+                        }) { Text("Διαγραφή") }
+                    }
+                    if (record.completed) Text("Ολοκληρώθηκε", color = muted) else if (!record.enabled) Text("Σε παύση", color = muted) else if (record.repeat == "once" && record.at <= now) Text("Πέρασε η ώρα", color = muted)
+                }
+            }
+        }
+        }
     }
 
-    if (showEditor) {
+    pendingImport?.let { imported ->
         AlertDialog(
-            onDismissRequest = { showEditor = false },
-            title = { Text(if (editingId == null) "Νέα υπενθύμιση" else "Αλλαγή υπενθύμισης") },
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Εισαγωγή αντιγράφου") },
+            text = { Text("Θα αντικατασταθούν οι τοπικές υπενθυμίσεις με " + imported.size + " εγγραφές. Συνέχεια;") },
+            confirmButton = {
+                Button(onClick = {
+                    records.toList().forEach { ReminderScheduler.cancel(context, it.id) }
+                    ReminderStore.write(context, imported)
+                    imported.filter { it.enabled && !it.completed }.forEach { ReminderScheduler.schedule(context, it) }
+                    pendingImport = null
+                    reload()
+                    backupMessage = "Εισήχθησαν " + imported.size + " υπενθυμίσεις."
+                }) { Text("Αντικατάσταση") }
+            },
+            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Άκυρο") } }
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF3B6190), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color(0xFF112B50),
+            titleContentColor = Color(0xFFF0F7FF),
+            textContentColor = Color(0xFF98B4D7),
+            tonalElevation = 0.dp)
+    }
+
+    if (editorOpen) {
+        AlertDialog(
+            onDismissRequest = { editorOpen = false },
+            title = { Text(if (editingId == null) "Νέα υπενθύμιση" else "Επεξεργασία υπενθύμισης") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it.take(100) }, label = { Text("Τίτλος") }, singleLine = true)
-                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(400) }, label = { Text("Σημειώσεις") }, minLines = 2)
-                    TextButton(onClick = {
-                        DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
-                            date.year, date.monthValue - 1, date.dayOfMonth).show()
-                    }) { Text("Ημερομηνία: $date") }
-                    TextButton(onClick = {
-                        TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) },
-                            time.hour, time.minute, true).show()
-                    }) { Text("Ώρα: $time") }
-                    Text("Επανάληψη")
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("once" to "Μία φορά", "daily" to "Καθημερινά", "weekdays" to "Δευ.–Παρ.", "weekly" to "Εβδομαδιαία", "monthly" to "Μηνιαία").forEach { (key, label) ->
-                            TextButton(onClick = { repeat = key }) { Text(if (repeat == key) "✓ $label" else label) }
-                        }
+                    OutlinedTextField(value = title, onValueChange = { title = it.take(110) }, label = { Text("Τι να θυμηθώ;") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
+                    focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
+                    focusedBorderColor = Color(0xFF91D9FF), unfocusedBorderColor = Color(0x5973A7E8),
+                    focusedLabelColor = Color(0xFF91D9FF), unfocusedLabelColor = Color(0xFF91D9FF),
+                    cursorColor = Color(0xFF91D9FF)
+                ))
+                    OutlinedTextField(value = notes, onValueChange = { notes = it.take(500) }, label = { Text("Σημειώσεις") },
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFEFF7FF), unfocusedTextColor = Color(0xFFEFF7FF),
+                    focusedContainerColor = Color(0xFF081B37), unfocusedContainerColor = Color(0xFF081B37),
+                    focusedBorderColor = Color(0xFF91D9FF), unfocusedBorderColor = Color(0x5973A7E8),
+                    focusedLabelColor = Color(0xFF91D9FF), unfocusedLabelColor = Color(0xFF91D9FF),
+                    cursorColor = Color(0xFF91D9FF)
+                ))
+                    val dateText = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("el-GR")).format(Date(selectedAt))
+                    val timeText = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(selectedAt))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = selectedAt }
+                            DatePickerDialog(context, { _, y, m, d ->
+                                cal.set(y, m, d)
+                                selectedAt = cal.timeInMillis
+                            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                        }) { Text("Ημερομηνία: $dateText") }
                     }
-                    Text("Κατηγορία")
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("general" to "Γενικά", "bike" to "Ποδήλατο", "work" to "Εργασία", "home" to "Σπίτι", "health" to "Προσωπικά").forEach { (key, label) ->
-                            TextButton(onClick = { category = key }) { Text(if (category == key) "✓ $label" else label) }
-                        }
+                    TextButton(onClick = {
+                        val cal = Calendar.getInstance().apply { timeInMillis = selectedAt }
+                        TimePickerDialog(context, { _, h, m ->
+                            cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, m); cal.set(Calendar.SECOND, 0)
+                            selectedAt = cal.timeInMillis
+                        }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
+                    }) { Text("Ώρα: $timeText") }
+                    Text("Επανάληψη", color = muted)
+                    repeats.forEach { (key, label) ->
+                        FilterChip(selected = repeat == key, onClick = { repeat = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF)))
                     }
-                    if (error.isNotBlank()) Text(error, color = Color(0xFFFF9EAA), fontSize = 12.sp)
+                    Text("Κατηγορία", color = muted)
+                    categories.forEach { (key, label) ->
+                        FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF112B50), labelColor = Color(0xFF98B4D7), selectedContainerColor = Color(0xFF245B9C), selectedLabelColor = Color(0xFFCCEFFF)))
+                    }
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFFFB36B))
                 }
             },
-            confirmButton = { TextButton(onClick = ::save) { Text("Αποθήκευση") } },
-            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Άκυρο") } }
-        )
-    }
-}
-
-
-/** Restores scheduled reminders after Android restarts the device. */
-class ReminderBootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
-            intent.action != "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") return
-        ReminderStore.read(context).asSequence()
-            .filter { it.enabled }
-            .forEach { ReminderAlarms.schedule(context, it) }
+            confirmButton = { Button(onClick = { save() }) { Text("Αποθήκευση") } },
+            dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Άκυρο") } }
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF3B6190), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color(0xFF112B50),
+            titleContentColor = Color(0xFFF0F7FF),
+            textContentColor = Color(0xFF98B4D7),
+            tonalElevation = 0.dp)
     }
 }

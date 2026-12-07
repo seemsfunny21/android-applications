@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:shared"))
     implementation(platform("androidx.compose:compose-bom:2025.10.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

@@ -1,773 +1,527 @@
 package com.seemsfunny.applications.feature.dromologia
 
-import gr.seemsfunny.activitybridge.*
-import androidx.compose.ui.platform.LocalContext
-
-import android.app.DatePickerDialog
-import android.graphics.BitmapFactory
-import android.util.Base64
-import android.content.Context
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalContext
+import java.time.YearMonth
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import com.google.firebase.FirebaseApp
-import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.time.Instant
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.YearMonth
-import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private const val API_BASE = "https://oikcdjnxkmgrpyedxera.supabase.co/functions/v1/dromologia/"
+private val panel = Color(0xFF102B4B)
+private val dromologiaBackground=Brush.radialGradient(listOf(Color(0xFF153D68),Color(0xFF061428)))
+private val accent = Color(0xFF6FD0FF)
+private val muted = Color(0xFFC9DFF5)
+
+private data class RouteDriver(val id: String, val name: String, val active: Boolean)
+private data class RouteLine(val code: String, val name: String)
+private data class RouteRun(val id: String, val routeCode: String, val driverId: String, val departure: String, val arrival: String?)
+private data class RouteState(val todayDate: String, val routes: List<RouteLine>, val drivers: List<RouteDriver>, val today: List<RouteRun>)
+private data class HistoryRow(val id: String, val routeCode: String, val driverId: String, val serviceDate: String, val departure: String, val arrival: String?)
+
+private fun apiRequest(action: String, body: JSONObject? = null, params: Map<String, String> = emptyMap()): JSONObject {
+    val query = buildList {
+        add("api=" + URLEncoder.encode(action, "UTF-8"))
+        params.forEach { (key, value) -> add(URLEncoder.encode(key, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8")) }
+    }.joinToString("&")
+    val connection = (URL(API_BASE + "?" + query).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 12000
+        readTimeout = 18000
+        requestMethod = if (body == null) "GET" else "POST"
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("User-Agent", "SeemsFunny-Android")
+        if (body != null) {
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+    }
+    try {
+        if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val json = JSONObject(raw.ifBlank { "{}" })
+        check(code in 200..299 && !json.has("error")) { json.optString("error").ifBlank { "Σφάλμα διακομιστή ($code)." } }
+        return json
+    } finally { connection.disconnect() }
+}
+
+private fun fetchState(): RouteState {
+    val json = apiRequest("state")
+    val routesJson = json.optJSONArray("routes")
+    val driversJson = json.optJSONArray("drivers")
+    val todayJson = json.optJSONArray("today")
+    val routes = (0 until (routesJson?.length() ?: 0)).mapNotNull { i ->
+        routesJson?.optJSONObject(i)?.let { RouteLine(it.optString("code"), it.optString("name")) }
+    }
+    val drivers = (0 until (driversJson?.length() ?: 0)).mapNotNull { i ->
+        driversJson?.optJSONObject(i)?.let { RouteDriver(it.optString("id"), it.optString("name"), it.optBoolean("is_active", true)) }
+    }
+    val today = (0 until (todayJson?.length() ?: 0)).mapNotNull { i ->
+        todayJson?.optJSONObject(i)?.let { RouteRun(it.optString("id"), it.optString("route_code"), it.optString("driver_id"), it.optString("departure_at"), it.optString("arrival_at").takeIf(String::isNotBlank)) }
+    }
+    return RouteState(json.optString("todayDate", LocalDate.now(ZoneId.of("Europe/Athens")).toString()), routes, drivers, today)
+}
+
+private fun fetchHistory(from: String = LocalDate.now(ZoneId.of("Europe/Athens")).minusDays(30).toString(), to: String = LocalDate.now(ZoneId.of("Europe/Athens")).toString()): List<HistoryRow> {
+    val result = mutableListOf<HistoryRow>()
+    var offset = 0
+    while (true) {
+        val json = apiRequest("history", params = mapOf("from" to from, "to" to to, "offset" to offset.toString(), "limit" to "500"))
+        val rows = json.optJSONArray("rows") ?: break
+        for (i in 0 until rows.length()) {
+            rows.optJSONObject(i)?.let {
+                result += HistoryRow(it.optString("id"), it.optString("route_code"), it.optString("driver_id"), it.optString("service_date"), it.optString("departure_at"), it.optString("arrival_at").takeIf(String::isNotBlank))
+            }
+        }
+        if (rows.length() < 500) break
+        offset += 500
+        check(offset <= 25000) { "Πολύ μεγάλο εύρος ιστορικού. Επίλεξε μικρότερο διάστημα." }
+    }
+    return result
+}
+private fun durationSeconds(seconds: Long?): String {
+    if (seconds == null || seconds < 0) return "—"
+    val minutes = seconds / 60
+    return if (minutes / 60 > 0) "${minutes / 60}ώ ${minutes % 60}λ" else "${minutes}λ"
+}
+private fun csvField(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+private fun localDateTimeInput(iso: String?): String = try {
+    java.time.Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).toLocalDateTime()
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+} catch (_: Exception) { "" }
+private fun localDateTimeIso(value: String): String =
+    LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+        .atZone(ZoneId.of("Europe/Athens")).toInstant().toString()
+
+
+private fun postAction(action: String, payload: JSONObject) { apiRequest(action, payload) }
+private fun clock(iso: String?): String {
+    if (iso.isNullOrBlank()) return "—:—"
+    return try { java.time.Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).format(DateTimeFormatter.ofPattern("HH:mm")) } catch (_: Exception) { "—:—" }
+}
+private fun duration(start: String, end: String?): String {
+    if (end.isNullOrBlank()) return "Σε εξέλιξη"
+    return try {
+        val mins = (java.time.Duration.between(java.time.Instant.parse(start), java.time.Instant.parse(end)).seconds / 60).coerceAtLeast(0)
+        "${mins / 60}ώ ${mins % 60}λ"
+    } catch (_: Exception) { "—" }
+}
+
 @Composable
-fun DromologiaFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
-    val context = LocalContext.current
-    var state by remember { mutableStateOf<DromologiaState?>(null) }
-    val history = remember { mutableStateListOf<DromologiaRun>() }
-    val auditRows = remember { mutableStateListOf<DromologiaAuditEntry>() }
-    var isAdmin by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableStateOf("today") }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+fun DromologiaFeatureScreen(onBack: () -> Unit) {
+    var state by remember { mutableStateOf<RouteState?>(null) }
+    var history by remember { mutableStateOf<List<HistoryRow>>(emptyList()) }
+    var tab by remember { mutableStateOf("today") }
     var loading by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var auditBusy by remember { mutableStateOf(false) }
-    var auditHasMore by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var fromDate by rememberSaveable { mutableStateOf(LocalDate.now().minusDays(30).toString()) }
-    var toDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    var historyRouteFilter by rememberSaveable { mutableStateOf("") }
-    var historyDriverFilter by rememberSaveable { mutableStateOf("") }
-    var historyRouteMenuOpen by remember { mutableStateOf(false) }
-    var historyDriverMenuOpen by remember { mutableStateOf(false) }
-    var correctRun by remember { mutableStateOf<DromologiaRun?>(null) }
-    var removeRun by remember { mutableStateOf<DromologiaRun?>(null) }
-    var editDriver by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var reload by remember { mutableStateOf(0) }
+    var pendingAction by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+    var combo2Expanded by remember { mutableStateOf(false) }
+    val today = LocalDate.now(ZoneId.of("Europe/Athens"))
+    var fromDate by remember { mutableStateOf(today.minusDays(30).toString()) }
+    var toDate by remember { mutableStateOf(today.toString()) }
+    var routeFilter by remember { mutableStateOf("") }
+    var driverFilter by remember { mutableStateOf("") }
+    var statsMonth by remember { mutableStateOf(YearMonth.from(today).toString()) }
+    var statsRows by remember { mutableStateOf<List<HistoryRow>>(emptyList()) }
+    var editingRow by remember { mutableStateOf<HistoryRow?>(null) }
+    var editDriverId by remember { mutableStateOf("") }
     var editDeparture by remember { mutableStateOf("") }
     var editArrival by remember { mutableStateOf("") }
     var editReason by remember { mutableStateOf("") }
-    var removeReason by remember { mutableStateOf("") }
-    var pushEnabled by remember { mutableStateOf(false) }
-    var pushBusy by remember { mutableStateOf(false) }
-    var pushMessage by remember { mutableStateOf("") }
-    var driverPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var combo2ExpandedDay by rememberSaveable { mutableStateOf("") }
-    var statsMonth by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
-    var statsRows by remember { mutableStateOf<List<DromologiaRun>>(emptyList()) }
-    var statsLoading by remember { mutableStateOf(false) }
-    var routeBestSeconds by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
-    var routeBaselinesLoaded by remember { mutableStateOf(false) }
-    var routeBaselinesError by remember { mutableStateOf(false) }
-    var expandedStatRoute by rememberSaveable { mutableStateOf("") }
-    var expandedStatDriver by rememberSaveable { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    var deleteDialog by remember { mutableStateOf(false) }
 
-    fun loadRouteBaselines() {
-        scope.launch {
-            try {
-                val response = withContext(Dispatchers.IO) { NativeDromologiaRepository.routeBaselines() }
-                val rows = response.optJSONArray("routeBests") ?: org.json.JSONArray()
-                routeBestSeconds = buildMap {
-                    for (i in 0 until rows.length()) {
-                        val row = rows.optJSONObject(i) ?: continue
-                        val code = row.optString("route_code")
-                        val seconds = row.optDouble("best_seconds", Double.NaN)
-                        if (code.isNotBlank() && seconds.isFinite() && seconds > 0) put(code, seconds)
+    val context = LocalContext.current
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val rows = history.filter {
+                    (routeFilter.isBlank() || it.routeCode == routeFilter) &&
+                        (driverFilter.isBlank() || it.driverId == driverFilter)
+                }
+                val lines = buildList {
+                    add(listOf("Ημερομηνία", "Δρομολόγιο", "Οδηγός", "Αναχώρηση", "Άφιξη", "Διάρκεια").joinToString(",") { csvField(it) })
+                    rows.forEach { row ->
+                        val routeName = state?.routes?.firstOrNull { it.code == row.routeCode }?.name ?: row.routeCode
+                        val driverName = state?.drivers?.firstOrNull { it.id == row.driverId }?.name ?: row.driverId
+                        add(listOf(row.serviceDate, routeName, driverName, clock(row.departure), clock(row.arrival), duration(row.departure, row.arrival)).joinToString(",") { csvField(it) })
                     }
                 }
-                routeBaselinesLoaded = true
-                routeBaselinesError = false
-            } catch (_: Exception) {
-                routeBaselinesLoaded = true
-                routeBaselinesError = true
-                routeBestSeconds = emptyMap()
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Δεν ήταν δυνατή η δημιουργία του αρχείου.")
+                output.bufferedWriter(Charsets.UTF_8).use {
+                    it.write("\uFEFF")
+                    it.write(lines.joinToString("\r\n"))
+                }
+                message = "Εξήχθησαν ${rows.size} εγγραφές σε CSV."
+                error = ""
+            }.onFailure {
+                error = it.message ?: "Η εξαγωγή CSV απέτυχε."
             }
         }
     }
 
-    fun refresh() {
-        if (loading) return
-        loading = true
-        scope.launch {
-            try {
-                val fresh = withContext(Dispatchers.IO) { NativeDromologiaRepository.state() }
-                state = fresh
-                val access = runCatching { withContext(Dispatchers.IO) { NativeAuthRepository.workAccess(context) } }.getOrNull()
-                isAdmin = access?.optBoolean("is_admin") == true
-                driverPhotos = runCatching { withContext(Dispatchers.IO) { NativeWorkRepository.photos(context) } }.getOrDefault(emptyMap())
-                status = "Ενημερώθηκε ${fresh.todayDate}."
-                error = ""
-            } catch (e: Exception) { error = e.message ?: "Δεν ήταν δυνατή η φόρτωση δρομολογίων." }
-            finally { loading = false }
-        }
-    }
-
-    fun loadHistory() {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                val rows = withContext(Dispatchers.IO) {
-                    buildList {
-                        var offset = 0
-                        while (true) {
-                            val page = NativeDromologiaRepository.history(fromDate, toDate, offset, 500)
-                            addAll(page)
-                            offset += page.size
-                            if (page.size < 500) break
-                            if (offset > 25_000) throw IllegalStateException("Πολύ μεγάλο εύρος. Επίλεξε μικρότερο διάστημα.")
-                        }
-                    }
-                }
-                history.clear()
-                history.addAll(rows)
-                error = ""
-            } catch (e: Exception) { error = e.message ?: "Δεν ήταν δυνατή η φόρτωση ιστορικού." }
-            finally { busy = false }
-        }
-    }
-
-    fun loadStatsMonth() {
-        if (statsLoading) return
-        statsLoading = true
-        scope.launch {
-            try {
-                val month = YearMonth.parse(statsMonth)
-                val rows = withContext(Dispatchers.IO) {
-                    buildList {
-                        var offset = 0
-                        while (true) {
-                            val page = NativeDromologiaRepository.history(month.atDay(1).toString(), month.atEndOfMonth().toString(), offset, 500)
-                            addAll(page)
-                            offset += page.size
-                            if (page.size < 500) break
-                            if (offset > 25_000) throw IllegalStateException("Πολύ μεγάλο εύρος στατιστικών.")
-                        }
-                    }
-                }
-                statsRows = rows.filter { it.arrivalAt != null }
-                error = ""
-            } catch (e: Exception) {
-                error = e.message ?: "Δεν ήταν δυνατή η φόρτωση μηνιαίων στατιστικών."
-            } finally {
-                statsLoading = false
-            }
-        }
-    }
-    fun loadAudit(reset: Boolean = true) {
-        if (!isAdmin || auditBusy) return
-        auditBusy = true
-        scope.launch {
-            try {
-                val offset = if (reset) 0 else auditRows.size
-                val rows = withContext(Dispatchers.IO) { NativeDromologiaRepository.adminAudit(context, offset) }
-                if (reset) auditRows.clear()
-                auditRows.addAll(rows)
-                auditHasMore = rows.size == 100
-                error = ""
-            } catch (e: Exception) {
-                error = e.message ?: "Δεν φορτώθηκε το ιστορικό αλλαγών."
-            } finally { auditBusy = false }
-        }
-    }
-
-    fun doAction(action: String, fields: JSONObject, success: String) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { if (action == "correct" || action == "remove") NativeDromologiaRepository.adminAction(context, action, fields) else NativeDromologiaRepository.action(action, fields) }
-                status = success
-                error = ""
-                busy = false
-                refresh()
-                if (tab == "history") {
-                    val rows = withContext(Dispatchers.IO) { NativeDromologiaRepository.history(fromDate, toDate) }
-                    history.clear()
-                    history.addAll(rows)
-                }
-            } catch (e: Exception) { error = e.message ?: "Η ενέργεια απέτυχε." }
-            finally { busy = false }
-        }
-    }
-
-    fun loadDromologiaPushStatus() {
-        scope.launch {
-            try {
-                val status = withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "status") }
-                pushEnabled = status.optBoolean("dromologiaEnabled")
-            } catch (_: Exception) { pushEnabled = false }
-        }
-    }
-
-    fun enableDromologiaPush() {
-        if (pushBusy) return
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            pushMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications.native."
-            return
-        }
-        pushBusy = true
-        FirebaseMessaging.getInstance().token
-            .addOnSuccessListener { token ->
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            NativeVoltesRepository.fcm(context, "register", token)
-                            NativeVoltesRepository.fcm(context, "dromologiaEnabled", enabled = true)
-                        }
-                        pushEnabled = true
-                        pushMessage = "Ενεργοποιήθηκαν οι ειδοποιήσεις αναχώρησης, άφιξης και καθυστερήσεων."
-                    } catch (e: Exception) {
-                        pushMessage = e.message ?: "Δεν ενεργοποιήθηκαν οι ειδοποιήσεις."
-                    } finally { pushBusy = false }
-                }
-            }
-            .addOnFailureListener { e ->
-                pushBusy = false
-                pushMessage = e.message ?: "Δεν λήφθηκε Firebase device token."
-            }
-    }
-
-    val pushPermissionLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (granted) enableDromologiaPush() else pushMessage = "Δεν δόθηκε άδεια ειδοποιήσεων Android."
-    }
-
-    fun requestDromologiaPush() {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else enableDromologiaPush()
-    }
-
-    fun testDromologiaPush() {
-        if (pushBusy) return
-        pushBusy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "dromologiaTest") }
-                pushMessage = "Στάλθηκε δοκιμαστική ειδοποίηση Δρομολογίων."
-            } catch (e: Exception) {
-                pushMessage = e.message ?: "Η δοκιμή ειδοποιήσεων απέτυχε."
-            } finally { pushBusy = false }
-        }
-    }
-
-    fun disableDromologiaPush() {
-        if (pushBusy) return
-        pushBusy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "dromologiaEnabled", enabled = false) }
-                pushEnabled = false
-                pushMessage = "Οι ειδοποιήσεις Δρομολογίων απενεργοποιήθηκαν."
-            } catch (e: Exception) {
-                pushMessage = e.message ?: "Δεν απενεργοποιήθηκαν οι ειδοποιήσεις."
-            } finally { pushBusy = false }
-        }
-    }
-
-    fun openCorrection(run: DromologiaRun) {
-        correctRun = run
-        editDriver = run.driverId
-        editDeparture = dromologiaLocalDateTime(run.departureAt)
-        editArrival = run.arrivalAt?.let { dromologiaLocalDateTime(it) }.orEmpty()
-        editReason = ""
-    }
-
-    LaunchedEffect(Unit) { refresh(); loadDromologiaPushStatus(); loadRouteBaselines() }
-    LaunchedEffect(tab, isAdmin) {
-        if (tab == "history") loadHistory()
-        if (tab == "audit" && isAdmin) loadAudit()
-    }
-    LaunchedEffect(tab, statsMonth) {
-        if (tab == "stats") loadStatsMonth()
-    }
-
-    val snapshot = state
-    val allDrivers = snapshot?.drivers.orEmpty()
-    val drivers = allDrivers.filter { it.active }
-    val driverNames = allDrivers.associate { it.id to it.name }
-
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B1220))) {
-    Column(
-        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(dromologiaBackground).padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-            Text("Δρομολόγια", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Row {
-                TextButton(onClick = { refresh() }, enabled = !loading) { Text("↻") }
-                TextButton(onClick = { showSettings = true }) { Text("⚙") }
-                TextButton(onClick = onLogout) { Text("Έξοδος") }
+        item {
+            NativeBackButton(onClick = onBack)
+            Text("Δρομολόγια", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Καταχωρίσεις αναχώρησης και άφιξης · συγχρονισμός σε πραγματικό χρόνο", color = muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("today" to "Σήμερα", "history" to "Ιστορικό", "stats" to "Στατιστικά").forEach { (key, label) ->
+                    TextButton(onClick = {
+                        tab = key
+                        if (key == "history") {
+                            loading = true
+                            error = ""
+                            // History is loaded in the same coroutine effect using the dedicated tab key.
+                            reload++
+                        }
+                    }) { Text(label, color = if (tab == key) accent else muted) }
+                }
+                TextButton(onClick = { reload++ }) { Text("Ανανέωση", color = accent) }
             }
         }
-
-        if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
-            Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
+        if (loading) item { CircularProgressIndicator() }
+        if (error.isNotBlank()) item {
+            NativeCard() {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(error, color = Color(0xFFFFB36B))
+                    Button(onClick = { reload++ }) { Text("Επανάληψη") }
+                }
+            }
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFFD7E6FB), fontSize = 10.sp)
-        if (loading) Text("Φόρτωση…", color = Color(0xFF80B8FF), fontSize = 11.sp)
-
-        when (tab) {
-            "today" -> {
-                if (snapshot == null) {
-                    Text("Δεν υπάρχουν δεδομένα.", color = Color(0xFFD7E6FB))
-                } else {
-                    val day = snapshot.todayDate
-                    val workday = runCatching { LocalDate.parse(day).dayOfWeek.value in 1..5 }.getOrDefault(false)
-                    val completedCount = snapshot.today.count { it.arrivalAt != null }
-                    val openCount = snapshot.today.count { it.arrivalAt == null }
-                    val busyDriverIds = snapshot.today.filter { it.arrivalAt == null }.map { it.driverId }.toSet()
-                    Text("$day · $openCount στον δρόμο · $completedCount ολοκληρώθηκαν", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    if (!workday) Text("Σαββατοκύριακο — δεν υπάρχουν προγραμματισμένες αναχωρήσεις.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
-                    val visibleRoutes = snapshot.routes.filter { route ->
-                        val hasRun = snapshot.today.any { it.routeCode == route.code }
-                        hasRun || when (route.code) {
-                            "BG" -> day < "2026-11-30"
-                            "B", "G" -> day >= "2026-11-30"
-                            else -> true
-                        }
-                    }.sortedBy { it.sortOrder }
-                    visibleRoutes.forEach { route ->
-                        val run = snapshot.today.firstOrNull { it.routeCode == route.code }
-                        if (route.code == "COMBO2" && run == null && !workday) {
-                            // Optional second Combo is only offered on working days.
-                        } else if (route.code == "COMBO2" && run == null && combo2ExpandedDay != day) {
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
-                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("Προαιρετικό", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                                    }
-                                    Button(onClick = { combo2ExpandedDay = day }, modifier = Modifier.fillMaxWidth()) { Text("+ Προσθήκη 2ου Combo") }
-                                }
+        if (message.isNotBlank()) item { Text(message, color = accent) }
+        val current = state
+        if (current != null && tab == "today") {
+            val busyDrivers = current.today.filter { it.arrival == null }.map { it.driverId }.toSet()
+            val isWorkday = runCatching { LocalDate.parse(current.todayDate).dayOfWeek.value in 1..5 }.getOrDefault(true)
+            val visibleRoutes = current.routes.filter { route ->
+                when (route.code) {
+                    "BG" -> current.todayDate < "2026-11-30"
+                    "B", "G" -> current.todayDate >= "2026-11-30"
+                    "COMBO2" -> current.today.any { it.routeCode == route.code } || combo2Expanded
+                    else -> true
+                }
+            }
+            if (!isWorkday) item { Text("Σαββατοκύριακο — δεν υπάρχουν προγραμματισμένες αναχωρήσεις.", color = muted) }
+            if (current.routes.any { it.code == "COMBO2" } && current.today.none { it.routeCode == "COMBO2" } && !combo2Expanded && isWorkday) {
+                item {
+                    Button(onClick = { combo2Expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Προσθήκη 2ου Combo") }
+                }
+            }
+            item {
+                val complete = current.today.count { it.arrival != null }
+                val open = current.today.size - complete
+                Text("${current.todayDate} · $open στον δρόμο · $complete ολοκληρώθηκαν", color = muted)
+            }
+            items(visibleRoutes, key = { it.code }) { route ->
+                val run = current.today.firstOrNull { it.routeCode == route.code }
+                NativeCard() {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(route.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                        if (run == null) {
+                            Text("Αναμονή αναχώρησης", color = muted)
+                            current.drivers.filter { it.active }.forEach { driver ->
+                                Button(
+                                    enabled = !working && isWorkday && driver.id !in busyDrivers,
+                                    onClick = {
+                                        working = true
+                                        message = ""
+                                        error = ""
+                                        // State update is performed on IO; refresh happens after it completes.
+                                        reload++
+                                        pendingAction = "start" to JSONObject().put("p_route", route.code).put("p_driver", driver.id)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Αναχώρηση · ${driver.name}") }
                             }
                         } else {
-                            RouteRunCard(
-                                route = route,
-                                run = run,
-                                drivers = drivers,
-                                driverNames = driverNames,
-                                driverPhotos = driverPhotos,
-                                busyDriverIds = busyDriverIds,
-                                canStart = workday,
-                                showOptionalCollapse = route.code == "COMBO2" && run == null,
-                                busy = busy,
-                                isAdmin = isAdmin,
-                                onStart = { driver ->
-                                    doAction("start", JSONObject().put("p_route", route.code).put("p_driver", driver), "Η διαδρομή ${route.code} ξεκίνησε.")
-                                },
-                                onCollapseOptional = { combo2ExpandedDay = "" },
-                                onArrive = { selected ->
-                                    doAction("arrive", JSONObject().put("p_run", selected.id), "Καταχωρίστηκε άφιξη.")
-                                },
-                                onEdit = { openCorrection(it) },
-                                onRemove = { removeRun = it; removeReason = "" }
-                            )
+                            val driverName = current.drivers.firstOrNull { it.id == run.driverId }?.name ?: "Οδηγός"
+                            Text("$driverName · ${clock(run.departure)}", color = accent)
+                            if (run.arrival == null) {
+                                Button(enabled = !working, onClick = {
+                                    working = true; error = ""; message = ""
+                                    pendingAction = "arrive" to JSONObject().put("p_run", run.id)
+                                    reload++
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση άφιξης") }
+                            } else {
+                                Text("Άφιξη ${clock(run.arrival)} · ${duration(run.departure, run.arrival)}", color = muted)
+                            }
                         }
                     }
                 }
             }
-            "history" -> {
-                Text("Ιστορικό δρομολογίων", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        if (current != null && tab == "history") {
+            item {
+                Text("Ιστορικό · φίλτρα", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(fromDate, { fromDate = it }, label = { Text("Από") }, singleLine = true, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(toDate, { toDate = it }, label = { Text("Έως") }, singleLine = true, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                }
+                Text("Δρομολόγιο", color = muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = routeFilter.isBlank(), onClick = { routeFilter = "" }, label = { Text("Όλα") })
+                    current.routes.forEach { route -> FilterChip(selected = routeFilter == route.code, onClick = { routeFilter = route.code }, label = { Text(route.name) }) }
+                }
+                Text("Οδηγός", color = muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = driverFilter.isBlank(), onClick = { driverFilter = "" }, label = { Text("Όλοι") })
+                    current.drivers.forEach { driver -> FilterChip(selected = driverFilter == driver.id, onClick = { driverFilter = driver.id }, label = { Text(driver.name) }) }
+                }
+                Button(enabled = !loading && fromDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && toDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && fromDate <= toDate, onClick = { reload++ }, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
+                Button(enabled = history.isNotEmpty(), onClick = { csvLauncher.launch("dromologia-history-${LocalDate.now()}.csv") }, modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή ιστορικού CSV") }
+            }
+            val filtered = history.filter { (routeFilter.isBlank() || it.routeCode == routeFilter) && (driverFilter.isBlank() || it.driverId == driverFilter) }
+            if (filtered.isEmpty() && !loading) item { Text("Δεν βρέθηκαν καταχωρίσεις.", color = muted) }
+            items(filtered, key = { it.id.ifBlank { it.routeCode + it.driverId + it.departure } }) { row ->
+                val routeName = current.routes.firstOrNull { it.code == row.routeCode }?.name ?: row.routeCode
+                val driverName = current.drivers.firstOrNull { it.id == row.driverId }?.name ?: "Οδηγός"
+                NativeCard() {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(routeName, color = Color.White)
+                        Text("$driverName · ${row.serviceDate}", color = muted)
+                        Text("${clock(row.departure)} → ${clock(row.arrival)} · ${duration(row.departure, row.arrival)}", color = accent)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(enabled = !working, onClick = {
+                                editingRow = row
+                                editDriverId = row.driverId
+                                editDeparture = localDateTimeInput(row.departure)
+                                editArrival = localDateTimeInput(row.arrival)
+                                editReason = ""
+                                deleteDialog = false
+                            }) { Text("Διόρθωση") }
+                            TextButton(enabled = !working, onClick = {
+                                editingRow = row
+                                editReason = ""
+                                deleteDialog = true
+                            }) { Text("Διαγραφή") }
+                        }
+                    }
+                }
+            }
+        }
+        if (current != null && tab == "stats") {
+            item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = {
-                        val d = runCatching { LocalDate.parse(fromDate) }.getOrDefault(LocalDate.now().minusDays(30))
-                        DatePickerDialog(context, { _, y, m, day -> fromDate = LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
-                    }) { Text("Από ${fromDate}") }
-                    TextButton(onClick = {
-                        val d = runCatching { LocalDate.parse(toDate) }.getOrDefault(LocalDate.now())
-                        DatePickerDialog(context, { _, y, m, day -> toDate = LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
-                    }) { Text("Έως ${toDate}") }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        TextButton(onClick = { historyRouteMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Δρομολόγιο: " + (snapshot?.routes?.firstOrNull { it.code == historyRouteFilter }?.name ?: "Όλα"), maxLines = 1) }
-                        DropdownMenu(expanded = historyRouteMenuOpen, onDismissRequest = { historyRouteMenuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Όλα") }, onClick = { historyRouteFilter = ""; historyRouteMenuOpen = false })
-                            snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
-                                DropdownMenuItem(text = { Text(route.name) }, onClick = { historyRouteFilter = route.code; historyRouteMenuOpen = false })
-                            }
-                        }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        TextButton(onClick = { historyDriverMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Οδηγός: " + (driverNames[historyDriverFilter] ?: "Όλοι"), maxLines = 1) }
-                        DropdownMenu(expanded = historyDriverMenuOpen, onDismissRequest = { historyDriverMenuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Όλοι") }, onClick = { historyDriverFilter = ""; historyDriverMenuOpen = false })
-                            allDrivers.sortedBy { it.name }.forEach { driver ->
-                                DropdownMenuItem(text = { Text(driver.name) }, onClick = { historyDriverFilter = driver.id; historyDriverMenuOpen = false })
-                            }
-                        }
-                    }
-                }
-                Button(onClick = { loadHistory() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Αναζήτηση") }
-                val filteredHistory = history.filter { (historyRouteFilter.isBlank() || it.routeCode == historyRouteFilter) && (historyDriverFilter.isBlank() || it.driverId == historyDriverFilter) }
-                Text(filteredHistory.size.toString() + " εγγραφές", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                filteredHistory.forEach { run ->
-                    val routeName = snapshot?.routes?.firstOrNull { it.code == run.routeCode }?.name ?: run.routeCode
-                    val durationSeconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toDouble() }.getOrNull() }
-                    val routeBest = routeBestSeconds[run.routeCode]
-                    val comparison = when {
-                        durationSeconds == null || durationSeconds <= 0 -> "Αναμένεται η άφιξη"
-                        !routeBaselinesLoaded -> "Φόρτωση σύγκρισης με ρεκόρ…"
-                        routeBest == null -> if (routeBaselinesError) "Η σύγκριση με τα ρεκόρ δεν είναι διαθέσιμη." else "Χωρίς ρεκόρ δρομολογίου"
-                        durationSeconds <= routeBest -> "Καλύτερος χρόνος διαδρομής"
-                        durationSeconds - routeBest < 60 -> "Λιγότερο από 1λ πάνω από το ρεκόρ (" + formatDuration(routeBest) + ")"
-                        else -> "+" + kotlin.math.round((durationSeconds - routeBest) / 60.0).toInt() + "λ από το ρεκόρ (" + formatDuration(routeBest) + ")"
-                    }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(routeName + " · " + (driverNames[run.driverId] ?: run.driverId), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + " → " + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "Σε εξέλιξη") + " · " + (durationSeconds?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                            Text(comparison, color = if (comparison == "Καλύτερος χρόνος διαδρομής") Color(0xFF70E1A3) else Color(0xFFB5DFFF), fontSize = 10.sp)
-                            if (isAdmin) TextButton(onClick = { openCorrection(run) }) { Text("Διόρθωση") }
-                        }
-                    }
-                }
-                val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-                    if (uri != null) {
-                        val csv = "\uFEFF" + buildString {
-                            appendLine("Ημερομηνία;Δρομολόγιο;Οδηγός;Αναχώρηση;Άφιξη;Διάρκεια")
-                            filteredHistory.forEach { row ->
-                            val duration = row.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(row.departureAt), Instant.parse(end)).seconds.toDouble() }.getOrNull() }?.let { formatDuration(it) }.orEmpty()
-                            appendLine(listOf(row.serviceDate, row.routeCode, driverNames[row.driverId] ?: row.driverId, row.departureAt, row.arrivalAt.orEmpty(), duration)
-                                .joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" })
-                            }
-                        }
-                        scope.launch { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } } }
-                    }
-                }
-                TextButton(onClick = { exportLauncher.launch("dromologia-history.csv") }, enabled = filteredHistory.isNotEmpty()) { Text("Εξαγωγή CSV") }
-            }
-            "stats" -> {
-                val month = runCatching { YearMonth.parse(statsMonth) }.getOrDefault(YearMonth.now())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { statsMonth = month.minusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }, enabled = !statsLoading) { Text("‹") }
-                    Text(month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("el"))), color = Color.White, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { statsMonth = month.plusMonths(1).toString(); expandedStatRoute = ""; expandedStatDriver = "" }, enabled = !statsLoading) { Text("›") }
-                }
-                if (statsLoading) Text("Φόρτωση στατιστικών…", color = Color(0xFF80B8FF), fontSize = 11.sp)
-                if (!statsLoading && statsRows.isEmpty()) Text("Χωρίς ολοκληρωμένες διαδρομές αυτόν τον μήνα.", color = Color(0xFFD7E6FB), fontSize = 11.sp)
-                if (routeBaselinesError) Text("Η σύγκριση με τα ρεκόρ δεν είναι διαθέσιμη αυτή τη στιγμή.", color = Color(0xFFFFD7A6), fontSize = 10.sp)
-                snapshot?.routes?.sortedBy { it.sortOrder }?.forEach { route ->
-                    val routeRuns = statsRows.filter { it.routeCode == route.code }.sortedByDescending { it.departureAt }
-                    val routeSeconds = routeRuns.mapNotNull { run -> run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() } }
-                    val best = routeBestSeconds[route.code]
-                    val average = routeSeconds.takeIf { it.isNotEmpty() }?.average()
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { expandedStatRoute = if (expandedStatRoute == route.code) "" else route.code; expandedStatDriver = "" }) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(routeRuns.size.toString() + " διαδρομές · Μ.Ο. " + (average?.let { formatDuration(it) } ?: "—") + " · Ρεκόρ " + (best?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                                }
-                            }
-                            if (expandedStatRoute == route.code) {
-                                routeRuns.groupBy { it.driverId }.toList().sortedBy { driverNames[it.first] ?: it.first }.forEach { (driverId, driverRuns) ->
-                                    val driverSeconds = driverRuns.mapNotNull { run -> run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() } }
-                                    val driverAverage = driverSeconds.takeIf { it.isNotEmpty() }?.average()
-                                    val key = route.code + "|" + driverId
-                                    TextButton(onClick = { expandedStatDriver = if (expandedStatDriver == key) "" else key }) {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            Text(driverNames[driverId] ?: driverId, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                                            Text(driverRuns.size.toString() + " διαδρομές · Μ.Ο. " + (driverAverage?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                                        }
-                                    }
-                                    if (expandedStatDriver == key) {
-                                        driverRuns.forEach { run ->
-                                            val seconds = run.arrivalAt?.let { end -> runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(end)).seconds.toInt().coerceAtLeast(0) }.getOrNull() }
-                                            val difference = if (seconds != null && best != null) seconds - best.toInt() else null
-                                            val delta = when { difference == null -> "—"; difference <= 0 -> "Καλύτερος χρόνος"; difference < 60 -> "+<1λ από ρεκόρ"; else -> "+" + kotlin.math.round(difference / 60.0).toInt() + "λ από ρεκόρ" }
-                                            Text(run.serviceDate + " · " + formatDromologiaTime(run.departureAt) + "–" + (run.arrivalAt?.let { formatDromologiaTime(it) } ?: "—") + " · " + (seconds?.let { formatDuration(it.toDouble()) } ?: "—") + " · " + delta, color = Color(0xFFD7E6FB), fontSize = 10.sp, modifier = Modifier.padding(start = 8.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    Text("Στατιστικά μήνα", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { statsMonth = YearMonth.parse(statsMonth).minusMonths(1).toString(); reload++ }) { Text("‹") }
+                        Text(statsMonth, color = accent)
+                        TextButton(onClick = { statsMonth = YearMonth.parse(statsMonth).plusMonths(1).toString(); reload++ }) { Text("›") }
                     }
                 }
             }
-            "audit" -> {
-                Text("Ιστορικό αλλαγών διαχειριστή", color = Color(0xFFFFFFFF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Καταγράφονται διορθώσεις και αφαιρέσεις με αιτιολογία.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                if (auditBusy && auditRows.isEmpty()) Text("Φόρτωση…", color = Color(0xFF80B8FF), fontSize = 11.sp)
-                auditRows.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17365F))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(item.action.uppercase() + " · " + item.runId.take(8), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text(formatAuditTime(item.createdAt) + " · " + item.reason, color = Color(0xFFB5DFFF), fontSize = 10.sp)
-                            if (item.oldValue.isNotBlank()) Text("Πριν: " + item.oldValue.take(240), color = Color(0xFFD7E6FB), fontSize = 9.sp)
-                            if (item.newValue.isNotBlank()) Text("Μετά: " + item.newValue.take(240), color = Color(0xFFD7E6FB), fontSize = 9.sp)
-                        }
+            items(current.routes, key = { it.code }) { route ->
+                val rows = statsRows.filter { it.routeCode == route.code && !it.arrival.isNullOrBlank() }
+                val seconds = rows.mapNotNull { row -> runCatching { java.time.Duration.between(java.time.Instant.parse(row.departure), java.time.Instant.parse(row.arrival)).seconds }.getOrNull()?.takeIf { it > 0 } }
+                val avg = seconds.takeIf { it.isNotEmpty() }?.average()?.toLong()
+                NativeCard() {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(route.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("${rows.size} καταγραφές · Μ.Ο. ${durationSeconds(avg)} · Ρεκόρ ${durationSeconds(seconds.minOrNull())}", color = accent)
                     }
                 }
-                if (auditRows.isEmpty() && !auditBusy) Text("Δεν υπάρχουν καταγεγραμμένες αλλαγές.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                if (auditHasMore) Button(onClick = { loadAudit(reset = false) }, enabled = !auditBusy, modifier = Modifier.fillMaxWidth()) { Text(if (auditBusy) "Φόρτωση…" else "Παλαιότερες αλλαγές") }
-                TextButton(onClick = { loadAudit() }, enabled = !auditBusy) { Text("Ανανέωση") }
             }
         }
-    }
-    Row(
-        Modifier.fillMaxWidth()
-            .background(Color(0xF8122B50))
-            .border(1.dp, Color(0xFF4B7DBF))
-            .padding(horizontal = 9.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        listOf("today" to ("⌂" to "Σήμερα"), "history" to ("◷" to "Ιστορικό"), "stats" to ("▥" to "Στατιστικά")).forEach { (key, item) ->
-            Column(
-                Modifier.weight(1f).heightIn(min = 55.dp)
-                    .background(if (tab == key) Color(0xFF285B9A) else Color.Transparent, RoundedCornerShape(12.dp))
-                    .clickable { tab = key }
-                    .padding(vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(item.first, color = if (tab == key) Color.White else Color(0xFFD0DFF7), fontSize = 23.sp, lineHeight = 24.sp)
-                Text(item.second, color = if (tab == key) Color.White else Color(0xFFD0DFF7), fontSize = 11.sp, maxLines = 1)
-            }
-        }
-    }
     }
 
-    if (showSettings) {
+
+    val rowToEdit = editingRow
+    if (rowToEdit != null && !deleteDialog) {
         AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("Ρυθμίσεις") },
+            onDismissRequest = { if (!working) editingRow = null },
+            title = { Text("Διόρθωση δρομολογίου") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NativeModulePushCard(
-                        title = "🔔 Ειδοποιήσεις δρομολογίων",
-                        enabled = pushEnabled,
-                        busy = pushBusy,
-                        message = pushMessage,
-                        prerequisite = "Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση εργασίας.",
-                        onEnable = { requestDromologiaPush() },
-                        onTest = { testDromologiaPush() },
-                        onDisable = { disableDromologiaPush() }
-                    )
-                    if (isAdmin) {
-                        TextButton(onClick = { tab = "audit"; showSettings = false }) { Text("Ιστορικό ελέγχου Admin") }
+                    Text("Οδηγός", color = muted)
+                    state?.drivers?.forEach { driver ->
+                        FilterChip(
+                            selected = editDriverId == driver.id,
+                            onClick = { editDriverId = driver.id },
+                            label = { Text(driver.name) }
+                        )
                     }
+                    OutlinedTextField(editDeparture, { editDeparture = it }, label = { Text("Αναχώρηση (YYYY-MM-DDTHH:MM)") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(editArrival, { editArrival = it }, label = { Text("Άφιξη (κενό = σε εξέλιξη)") }, singleLine = true,
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
                 }
             },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Κλείσιμο") } }
-        )
+            confirmButton = {
+                Button(
+                    enabled = !working && editDriverId.isNotBlank() && editReason.trim().length >= 4 &&
+                        editDeparture.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}""")) &&
+                        (editArrival.isBlank() || editArrival.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"""))),
+                    onClick = {
+                        runCatching {
+                            val payload = JSONObject()
+                                .put("p_run", rowToEdit.id)
+                                .put("p_driver", editDriverId)
+                                .put("p_departure", localDateTimeIso(editDeparture))
+                                .put("p_arrival", if (editArrival.isBlank()) JSONObject.NULL else localDateTimeIso(editArrival))
+                                .put("p_reason", editReason.trim())
+                            pendingAction = "correct" to payload
+                            working = true
+                            editingRow = null
+                            reload++
+                        }.onFailure { error = it.message ?: "Μη έγκυρες ημερομηνίες." }
+                    }
+                ) { Text("Αποθήκευση") }
+            },
+            dismissButton = { TextButton(onClick = { editingRow = null }) { Text("Άκυρο") } }
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF74BCEC), RoundedCornerShape(19.dp)),
+            shape = RoundedCornerShape(19.dp),
+            containerColor = Color(0xFF143963),
+            titleContentColor = Color(0xFFFFFFFF),
+            textContentColor = Color(0xFFC9DFF5),
+            tonalElevation = 0.dp)
     }
-
-    correctRun?.let { run ->
+    if (rowToEdit != null && deleteDialog) {
         AlertDialog(
-            onDismissRequest = { correctRun = null },
-            title = { Text("Διόρθωση διαδρομής ${run.routeCode}") },
+            onDismissRequest = { if (!working) { editingRow = null; deleteDialog = false } },
+            title = { Text("Διαγραφή καταχώρισης") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(value = editDeparture, onValueChange = { editDeparture = it }, label = { Text("Αναχώρηση YYYY-MM-DDTHH:mm") }, singleLine = true)
-                    OutlinedTextField(value = editArrival, onValueChange = { editArrival = it }, label = { Text("Άφιξη YYYY-MM-DDTHH:mm") }, singleLine = true)
-                    OutlinedTextField(value = editReason, onValueChange = { editReason = it.take(500) }, label = { Text("Αιτιολογία αλλαγής") })
-                    Text("Οδηγός: ${driverNames[editDriver] ?: editDriver}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                    TextButton(onClick = { editDriver = drivers.firstOrNull { it.id != editDriver }?.id ?: editDriver }) { Text("Επόμενος οδηγός") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Η διαγραφή καταγράφεται στο ιστορικό αλλαγών.", color = muted)
+                    OutlinedTextField(editReason, { editReason = it }, label = { Text("Αιτιολογία υποχρεωτική") }, minLines = 2,
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFFFFFFF), unfocusedTextColor = Color(0xFFFFFFFF),
+                    focusedContainerColor = Color(0xFF0B213B), unfocusedContainerColor = Color(0xFF0B213B),
+                    focusedBorderColor = Color(0xFF8DC3FF), unfocusedBorderColor = Color(0xFF5079AA),
+                    focusedLabelColor = Color(0xFF8DC3FF), unfocusedLabelColor = Color(0xFF8DC3FF),
+                    cursorColor = Color(0xFF8DC3FF)
+                ))
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    try {
-                        val departure = LocalDateTime.parse(editDeparture).atZone(ZoneId.of("Europe/Athens")).toInstant().toString()
-                        val arrival = editArrival.trim().takeIf { it.isNotBlank() }?.let { LocalDateTime.parse(it).atZone(ZoneId.of("Europe/Athens")).toInstant().toString() } ?: JSONObject.NULL
-                        if (editReason.trim().length < 4) error = "Συμπλήρωσε αιτιολογία (τουλάχιστον 4 χαρακτήρες)."
-                        else {
-                            correctRun = null
-                            doAction("correct", JSONObject().put("p_run", run.id).put("p_driver", editDriver)
-                                .put("p_departure", departure).put("p_arrival", arrival).put("p_reason", editReason.trim()), "Η διαδρομή διορθώθηκε.")
-                        }
-                    } catch (_: Exception) { error = "Έλεγξε τις ημερομηνίες και ώρες." }
-                }) { Text("Αποθήκευση") }
+                Button(enabled = !working && editReason.trim().length >= 4, onClick = {
+                    pendingAction = "remove" to JSONObject().put("p_run", rowToEdit.id).put("p_reason", editReason.trim())
+                    working = true
+                    editingRow = null
+                    deleteDialog = false
+                    reload++
+                }) { Text("Διαγραφή") }
             },
-            dismissButton = { TextButton(onClick = { correctRun = null }) { Text("Άκυρο") } }
-        )
+            dismissButton = { TextButton(onClick = { editingRow = null; deleteDialog = false }) { Text("Άκυρο") } }
+        ,
+            modifier = Modifier.border(1.dp, Color(0xFF74BCEC), RoundedCornerShape(19.dp)),
+            shape = RoundedCornerShape(19.dp),
+            containerColor = Color(0xFF143963),
+            titleContentColor = Color(0xFFFFFFFF),
+            textContentColor = Color(0xFFC9DFF5),
+            tonalElevation = 0.dp)
     }
 
-    removeRun?.let { run ->
-        AlertDialog(
-            onDismissRequest = { removeRun = null },
-            title = { Text("Αφαίρεση δρομολογίου;") },
-            text = { OutlinedTextField(value = removeReason, onValueChange = { removeReason = it.take(500) }, label = { Text("Αιτιολογία (υποχρεωτική)") }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (removeReason.trim().length < 4) error = "Συμπλήρωσε αιτιολογία (τουλάχιστον 4 χαρακτήρες)."
-                    else {
-                        removeRun = null
-                        doAction("remove", JSONObject().put("p_run", run.id).put("p_reason", removeReason.trim()), "Το δρομολόγιο αφαιρέθηκε.")
-                    }
-                }) { Text("Αφαίρεση") }
-            },
-            dismissButton = { TextButton(onClick = { removeRun = null }) { Text("Άκυρο") } }
-        )
-    }
-}
-
-@Composable
-private fun RouteRunCard(
-    route: DromologiaRoute,
-    run: DromologiaRun?,
-    drivers: List<DromologiaDriver>,
-    driverNames: Map<String, String>,
-    driverPhotos: Map<String, String>,
-    busyDriverIds: Set<String>,
-    canStart: Boolean,
-    showOptionalCollapse: Boolean,
-    busy: Boolean,
-    isAdmin: Boolean,
-    onStart: (String) -> Unit,
-    onCollapseOptional: () -> Unit,
-    onArrive: (DromologiaRun) -> Unit,
-    onEdit: (DromologiaRun) -> Unit,
-    onRemove: (DromologiaRun) -> Unit
-) {
-    Card(colors = CardDefaults.cardColors(containerColor = if (run?.arrivalAt != null) Color(0xFF163A42) else Color(0xFF17365F))) {
-        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(route.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(
-                    when { run == null && route.code == "COMBO2" -> "Προαιρετικό"; run == null -> "Αναμονή"; run.arrivalAt == null -> "Στον δρόμο"; else -> "Ολοκληρώθηκε" },
-                    color = if (run?.arrivalAt != null) Color(0xFF70E1A3) else Color(0xFFD7E6FB), fontSize = 10.sp
-                )
+    LaunchedEffect(reload, tab) {
+        loading = true
+        error = ""
+        val action = pendingAction
+        try {
+            if (action != null) withContext(Dispatchers.IO) { postAction(action.first, action.second) }
+            state = withContext(Dispatchers.IO) { fetchState() }
+            if (tab == "history") history = withContext(Dispatchers.IO) { fetchHistory(fromDate, toDate) }
+            if (tab == "stats") {
+                val month = YearMonth.parse(statsMonth)
+                statsRows = withContext(Dispatchers.IO) { fetchHistory(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
             }
-            if (run == null) {
-                if (showOptionalCollapse) TextButton(onClick = onCollapseOptional) { Text("Δεν θα γίνει") }
-                Text("Αναχώρηση · επίλεξε οδηγό", color = Color(0xFFD7E6FB), fontSize = 11.sp)
-                drivers.chunked(3).forEach { rowDrivers ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rowDrivers.forEach { driver ->
-                            Card(
-                                modifier = Modifier.weight(1f).clickable(enabled = !busy && canStart && driver.id !in busyDriverIds) { onStart(driver.id) },
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF245B90)),
-                                shape = RoundedCornerShape(11.dp)
-                            ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 7.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    val photo = driverPhotos[driver.id]
-                                    val avatar = remember(photo) {
-                                        photo?.substringAfter(",", "")?.takeIf { it.isNotBlank() }?.let { encoded ->
-                                            runCatching {
-                                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                            }.getOrNull()
-                                        }
-                                    }
-                                    if (avatar != null) {
-                                        Image(
-                                            bitmap = avatar,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.size(32.dp).clip(CircleShape)
-                                        )
-                                    } else {
-                                        val initials = driver.name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
-                                        Box(
-                                            Modifier.size(32.dp).background(Color(0xFF356292), CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) { Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-                                    }
-                                    Text(driver.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, maxLines = 1)
-                                    if (driver.id in busyDriverIds) Text("Στον δρόμο", color = Color(0xFFFFD7A6), fontSize = 9.sp)
-                                }
-                            }
-                        }
-                        repeat(3 - rowDrivers.size) { Box(Modifier.weight(1f)) }
-                    }
-                }
-                if (drivers.isEmpty()) Text("Δεν υπάρχουν ενεργοί οδηγοί. Ενημέρωσε το κοινό μητρώο Προσωπικού.", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-            } else {
-                Text("Οδηγός: ${driverNames[run.driverId] ?: run.driverId}", color = Color(0xFFB5DFFF), fontSize = 11.sp)
-                Text("Αναχώρηση: ${formatDromologiaTime(run.departureAt)}", color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                if (run.arrivalAt == null) {
-                    Button(onClick = { onArrive(run) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Καταχώριση άφιξης") }
-                    if (run.estimatedReturnAt != null) Text("Εκτιμώμενη επιστροφή: ${formatDromologiaTime(run.estimatedReturnAt)} · ${run.estimationSamples} δείγματα", color = Color(0xFF80B8FF), fontSize = 10.sp)
-                } else {
-                    Text("Άφιξη: ${formatDromologiaTime(run.arrivalAt)}", color = Color(0xFF70E1A3), fontSize = 10.sp)
-                    val elapsed = runCatching { Duration.between(Instant.parse(run.departureAt), Instant.parse(run.arrivalAt)).seconds.toDouble().coerceAtLeast(0.0) }.getOrNull()
-                    Text("Διάρκεια: " + (elapsed?.let { formatDuration(it) } ?: "—"), color = Color(0xFFD7E6FB), fontSize = 10.sp)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (isAdmin) TextButton(onClick = { onEdit(run) }) { Text("Διόρθωση") }
-                    if (isAdmin) TextButton(onClick = { onRemove(run) }) { Text("Αφαίρεση", color = Color(0xFFFFA8B5)) }
-                }
-            }
+            if (action != null) message = "Η καταχώριση συγχρονίστηκε."
+        } catch (e: Exception) {
+            error = e.message ?: "Η ενέργεια απέτυχε."
+        } finally {
+            pendingAction = null
+            loading = false
+            working = false
         }
     }
-}
-
-private fun dromologiaLocalDateTime(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
-}.getOrDefault("")
-
-private fun formatAuditTime(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
-}.getOrDefault(iso)
-
-private fun formatDromologiaTime(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).format(DateTimeFormatter.ofPattern("HH:mm"))
-}.getOrDefault(iso)
-
-private fun formatDuration(seconds: Double): String {
-    val total = seconds.toInt().coerceAtLeast(0)
-    return "${total / 3600}ω ${(total % 3600) / 60}λ"
 }
