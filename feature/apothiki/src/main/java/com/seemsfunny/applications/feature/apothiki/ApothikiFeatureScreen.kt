@@ -1,939 +1,391 @@
 package com.seemsfunny.applications.feature.apothiki
 
-import gr.seemsfunny.activitybridge.*
-import androidx.compose.ui.platform.LocalContext
-
 import android.content.Context
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import com.google.firebase.FirebaseApp
-import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import com.seemsfunny.applications.feature.staff.WorkDirectoryClient
+import com.seemsfunny.applications.feature.staff.WorkDirectoryLoginScreen
+import com.seemsfunny.applications.feature.staff.WorkSnapshot
+import com.seemsfunny.applications.feature.staff.WorkStaff
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Calendar
 import java.util.Locale
+import java.text.Normalizer
+import java.util.TimeZone
+import java.time.LocalDate
+import java.time.YearMonth
 
-private data class WarehouseTask(
-    val category: String,
-    val route: String,
-    val title: String,
-    val maxPeople: Int = 2,
-    val minPeople: Int = 1,
-    val fixedFirstName: String? = null
+private val panel=Color(0xFF123A64)
+private val apothikiBackground=Brush.linearGradient(listOf(Color(0xFF040E1B),Color(0xFF08182D),Color(0xFF061327)))
+private val accent=Color(0xFF8DEAFF)
+private val muted=Color(0xFFC2DEF9)
+internal data class Task(val key:String,val title:String,val icon:String,val area:Boolean)
+internal val tasks=listOf(
+ Task("freezer","Κατάψυξη","🧊",true),Task("other","Άλλοι χώροι","📦",true),
+ Task("dry","Ξηρό","🏬",true),Task("chill","Συντήρηση","❄️",true),
+ Task("orders","Παραγγελίες","📋",false),Task("receiving","Παραλαβή","🚚",false),
+ Task("putaway","Τακτοποίηση","📦",false),Task("ioniki","Ιονική","📦",false),Task("creta","Creta Farm","📦",false)
 )
-
-@Composable
-fun ApothikiFeatureScreen(onBack: () -> Unit, onLogout: () -> Unit) {
-    val context = LocalContext.current
-    var data by remember { mutableStateOf(NativeWarehouseRepository.load(context)) }
-    var tab by rememberSaveable { mutableStateOf("picking") }
-    var date by rememberSaveable { mutableStateOf(LocalDate.now(ZoneId.of("Europe/Athens")).toString()) }
-    var task by remember { mutableStateOf<WarehouseTask?>(null) }
-    var cloudMode by remember { mutableStateOf("local") }
-    var cloudMessage by remember { mutableStateOf("Τοπικό ιστορικό · σύνδεση για συγχρονισμό") }
-    var cloudAdmin by remember { mutableStateOf(false) }
-    var cloudRevision by remember { mutableStateOf(data.optInt("cloudRevision")) }
-    var cloudRemote by remember { mutableStateOf<JSONObject?>(null) }
-    var cloudBusy by remember { mutableStateOf(false) }
-    var pushEnabled by remember { mutableStateOf(false) }
-    var pushBusy by remember { mutableStateOf(false) }
-    var pushMessage by remember { mutableStateOf("") }
-    var pushScheduleEnabled by remember { mutableStateOf(true) }
-    var pushScheduleBusy by remember { mutableStateOf(false) }
-    var pushScheduleLoaded by remember { mutableStateOf(false) }
-    var pushScheduleMessage by remember { mutableStateOf("") }
-    val pushScheduleTimes = remember { mutableStateListOf<String>() }
-    var rosterBusy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var planDay by rememberSaveable { mutableStateOf(1) }
-    var newRoute by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf("month") }
-    var showDone by rememberSaveable { mutableStateOf(false) }
-    var importBackupRaw by remember { mutableStateOf<String?>(null) }
-    var csvExportRaw by remember { mutableStateOf("") }
-    var conflictConfirm by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(NativeWarehouseRepository.backup(data).toByteArray(Charsets.UTF_8)) }
-            }
-            status = "Το backup εξήχθη."
-        }
-    }
-    val exportCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        if (uri != null && csvExportRaw.isNotBlank()) scope.launch {
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(csvExportRaw.toByteArray(Charsets.UTF_8)) }
-            }
-            status = "Το CSV εξήχθη."
-        }
-    }
-    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            try {
-                val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Δεν διαβάστηκε το αρχείο.")
-                }
-                val imported = NativeWarehouseRepository.importBackup(raw)
-                NativeWarehouseRepository.saveSafetyBackup(context, data)
-                data = imported
-                NativeWarehouseRepository.save(context, data)
-                status = "Το backup εισήχθη. Έλεγξε τον συγχρονισμό πριν συνεχίσεις."
-                cloudMode = "conflict"
-            } catch (e: Exception) { error = e.message ?: "Μη έγκυρο backup." }
-        }
-    }
-
-
-    fun loadApothikiPushStatus() {
-        scope.launch {
-            try {
-                val status = withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "status") }
-                pushEnabled = status.optBoolean("apothikiEnabled")
-            } catch (_: Exception) { pushEnabled = false }
-        }
-    }
-
-    fun enableApothikiPush() {
-        if (pushBusy) return
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            pushMessage = "Λείπει το Firebase Android configuration για το package gr.seemsfunny.applications.native."
-            return
-        }
-        pushBusy = true
-        FirebaseMessaging.getInstance().token
-            .addOnSuccessListener { token ->
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            NativeVoltesRepository.fcm(context, "register", token)
-                            NativeVoltesRepository.fcm(context, "apothikiEnabled", enabled = true)
-                        }
-                        pushEnabled = true
-                        pushMessage = "Ενεργοποιήθηκαν οι ειδοποιήσεις εκκρεμών καταχωρίσεων Αποθήκης."
-                    } catch (e: Exception) {
-                        pushMessage = e.message ?: "Δεν ενεργοποιήθηκαν οι ειδοποιήσεις."
-                    } finally { pushBusy = false }
-                }
-            }
-            .addOnFailureListener { e ->
-                pushBusy = false
-                pushMessage = e.message ?: "Δεν λήφθηκε Firebase device token."
-            }
-    }
-
-    val pushPermissionLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (granted) enableApothikiPush() else pushMessage = "Δεν δόθηκε άδεια ειδοποιήσεων Android."
-    }
-
-    fun requestApothikiPush() {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else enableApothikiPush()
-    }
-
-    fun testApothikiPush() {
-        if (pushBusy) return
-        pushBusy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "apothikiTest") }
-                pushMessage = "Στάλθηκε δοκιμαστική ειδοποίηση Αποθήκης."
-            } catch (e: Exception) {
-                pushMessage = e.message ?: "Η δοκιμή ειδοποιήσεων απέτυχε."
-            } finally { pushBusy = false }
-        }
-    }
-
-    fun disableApothikiPush() {
-        if (pushBusy) return
-        pushBusy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { NativeVoltesRepository.fcm(context, "apothikiEnabled", enabled = false) }
-                pushEnabled = false
-                pushMessage = "Οι ειδοποιήσεις Αποθήκης απενεργοποιήθηκαν."
-            } catch (e: Exception) {
-                pushMessage = e.message ?: "Δεν απενεργοποιήθηκαν οι ειδοποιήσεις."
-            } finally { pushBusy = false }
-        }
-    }
-
-    fun loadPushSchedule() {
-        if (!cloudAdmin || pushScheduleBusy) return
-        pushScheduleBusy = true
-        scope.launch {
-            try {
-                val config = withContext(Dispatchers.IO) { NativeWarehouseRepository.pushSettings(context) }
-                pushScheduleEnabled = config.optBoolean("enabled")
-                pushScheduleTimes.clear()
-                val values = config.optJSONArray("times") ?: JSONArray()
-                for (i in 0 until values.length()) pushScheduleTimes.add(values.optString(i))
-                pushScheduleLoaded = true
-                pushScheduleMessage = "Οι ώρες φορτώθηκαν από τον server."
-            } catch (e: Exception) {
-                pushScheduleMessage = e.message ?: "Δεν φορτώθηκαν οι ώρες ειδοποιήσεων."
-            } finally { pushScheduleBusy = false }
-        }
-    }
-
-    fun savePushSchedule() {
-        if (!cloudAdmin || pushScheduleBusy) return
-        val valid = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
-        val times = pushScheduleTimes.map { it.trim() }
-        if (times.size > 24 || times.any { !valid.matches(it) } || times.distinct().size != times.size) {
-            pushScheduleMessage = "Συμπλήρωσε έως 24 διαφορετικές έγκυρες ώρες (HH:mm)."
-            return
-        }
-        pushScheduleBusy = true
-        scope.launch {
-            try {
-                val saved = withContext(Dispatchers.IO) {
-                    NativeWarehouseRepository.savePushSettings(context, pushScheduleEnabled, times.sorted())
-                }
-                pushScheduleEnabled = saved.optBoolean("enabled")
-                pushScheduleTimes.clear()
-                val values = saved.optJSONArray("times") ?: JSONArray()
-                for (i in 0 until values.length()) pushScheduleTimes.add(values.optString(i))
-                pushScheduleMessage = "✓ Οι ώρες αποθηκεύτηκαν στον server."
-                pushScheduleLoaded = true
-            } catch (e: Exception) {
-                pushScheduleMessage = e.message ?: "Δεν αποθηκεύτηκαν οι ώρες."
-            } finally { pushScheduleBusy = false }
-        }
-    }
-
-    fun refreshRoster() {
-        if (rosterBusy) return
-        rosterBusy = true
-        scope.launch {
-            try {
-                val count = withContext(Dispatchers.IO) { NativeWarehouseRepository.refreshRoster(context, data) }
-                data = NativeWarehouseRepository.load(context)
-                status = "Ενημερώθηκαν $count εργαζόμενοι και οι άδειες."
-                error = ""
-            } catch (e: Exception) { error = e.message ?: "Δεν ενημερώθηκε το προσωπικό." }
-            finally { rosterBusy = false }
-        }
-    }
-
-    fun refreshCloud(mode: String = "refresh") {
-        if (cloudBusy) return
-        cloudBusy = true
-        cloudMode = "loading"
-        cloudMessage = "Έλεγχος κοινού ιστορικού…"
-        scope.launch {
-            try {
-                val remote = withContext(Dispatchers.IO) { NativeWarehouseRepository.readCloud(context) }
-                val revision = remote.optInt("revision")
-                val snapshot = remote.optJSONObject("snapshot")
-                val admin = remote.optBoolean("is_admin")
-                cloudAdmin = admin
-                cloudRemote = remote
-                cloudRevision = revision
-                val local = NativeWarehouseRepository.cloudSnapshot(data)
-                val baseRevision = data.optInt("cloudRevision")
-                if (revision <= 0 || snapshot == null) {
-                    if (baseRevision > 0) {
-                        cloudMode = "conflict"
-                        cloudMessage = "Το κοινό ιστορικό δεν βρέθηκε. Τα τοπικά δεδομένα διατηρήθηκαν."
-                    } else {
-                        cloudMode = "initial"
-                        cloudMessage = if (admin) "Έτοιμο για αρχική μεταφορά από αυτή τη συσκευή." else "Ο Admin πρέπει να μεταφέρει πρώτα το ιστορικό."
-                        if (mode == "init" && admin) {
-                            NativeWarehouseRepository.saveSafetyBackup(context, data)
-                            val result = withContext(Dispatchers.IO) { NativeWarehouseRepository.writeCloud(context, 0, local) }
-                            val newRevision = result.optInt("revision")
-                            require(result.optBoolean("ok") && newRevision > 0) { "Η αρχική μεταφορά δεν επιβεβαιώθηκε." }
-                            NativeWarehouseRepository.setCloudBase(context, data, local, newRevision)
-                            cloudRevision = newRevision
-                            cloudMode = "synced"
-                            cloudMessage = "✓ Κοινό ιστορικό · έκδοση $newRevision"
-                        }
-                    }
-                } else if (baseRevision == 0) {
-                    if (!NativeWarehouseRepository.hasLocalWork(data) || NativeWarehouseRepository.sameCloudSnapshot(local, snapshot)) {
-                        NativeWarehouseRepository.saveSafetyBackup(context, data)
-                        NativeWarehouseRepository.applyCloud(context, data, snapshot, revision)
-                        data = NativeWarehouseRepository.load(context)
-                        cloudMode = "synced"
-                        cloudMessage = "✓ Φορτώθηκε το κοινό ιστορικό · έκδοση $revision"
-                    } else {
-                        cloudMode = "conflict"
-                        cloudMessage = "Υπάρχουν διαφορετικά τοπικά δεδομένα. Δεν αντικαταστάθηκαν."
-                    }
-                } else if (revision != baseRevision) {
-                    if (NativeWarehouseRepository.cloudDirty(data)) {
-                        cloudMode = "conflict"
-                        cloudMessage = "Ταυτόχρονες αλλαγές. Το τοπικό ιστορικό διατηρήθηκε."
-                    } else {
-                        NativeWarehouseRepository.saveSafetyBackup(context, data)
-                        NativeWarehouseRepository.applyCloud(context, data, snapshot, revision)
-                        data = NativeWarehouseRepository.load(context)
-                        cloudMode = "synced"
-                        cloudMessage = "✓ Ενημερώθηκε το κοινό ιστορικό · έκδοση $revision"
-                    }
-                } else if (!NativeWarehouseRepository.cloudDirty(data)) {
-                    NativeWarehouseRepository.setCloudBase(context, data, snapshot, revision)
-                    cloudMode = "synced"
-                    cloudMessage = "✓ Κοινό ιστορικό · έκδοση $revision"
-                } else {
-                    val result = withContext(Dispatchers.IO) { NativeWarehouseRepository.writeCloud(context, revision, local) }
-                    val newRevision = result.optInt("revision")
-                    require(result.optBoolean("ok") && newRevision > 0) { "Η αποθήκευση δεν επιβεβαιώθηκε." }
-                    NativeWarehouseRepository.setCloudBase(context, data, local, newRevision)
-                    cloudRevision = newRevision
-                    cloudMode = "synced"
-                    cloudMessage = "✓ Κοινό ιστορικό · έκδοση $newRevision"
-                }
-                data = NativeWarehouseRepository.load(context)
-                error = ""
-            } catch (e: Exception) {
-                cloudMode = if (e.message.orEmpty().contains("409") || e.message.orEmpty().contains("Conflict")) "conflict" else "error"
-                cloudMessage = "⚠ Τοπικό ιστορικό · ${e.message ?: "Αποτυχία συγχρονισμού"}"
-                error = e.message ?: "Δεν έγινε συγχρονισμός."
-            } finally { cloudBusy = false }
-        }
-    }
-
-    fun saveLocal() {
-        NativeWarehouseRepository.save(context, data)
-        data = JSONObject(data.toString())
-        if (cloudMode == "synced") {
-            scope.launch {
-                delay(700)
-                refreshCloud()
-            }
-        }
-    }
-
-    fun adoptRemote() {
-        val remote = cloudRemote ?: return
-        val snapshot = remote.optJSONObject("snapshot") ?: return
-        val revision = remote.optInt("revision")
-        scope.launch {
-            try {
-                NativeWarehouseRepository.saveSafetyBackup(context, data)
-                NativeWarehouseRepository.applyCloud(context, data, snapshot, revision)
-                data = NativeWarehouseRepository.load(context)
-                cloudMode = "synced"
-                cloudMessage = "✓ Φορτώθηκε το κοινό ιστορικό · έκδοση $revision"
-                error = ""
-            } catch (e: Exception) { error = e.message ?: "Δεν φορτώθηκε το κοινό ιστορικό." }
-        }
-    }
-
-    fun overwriteRemote() {
-        val remote = cloudRemote ?: return
-        val revision = remote.optInt("revision")
-        scope.launch {
-            try {
-                NativeWarehouseRepository.saveSafetyBackup(context, data)
-                val local = NativeWarehouseRepository.cloudSnapshot(data)
-                val result = withContext(Dispatchers.IO) { NativeWarehouseRepository.writeCloud(context, revision, local) }
-                val next = result.optInt("revision")
-                require(result.optBoolean("ok") && next > 0) { "Η αντικατάσταση δεν επιβεβαιώθηκε." }
-                NativeWarehouseRepository.setCloudBase(context, data, local, next)
-                data = NativeWarehouseRepository.load(context)
-                cloudMode = "synced"
-                cloudMessage = "✓ Δημοσιεύτηκε η τοπική έκδοση · έκδοση $next"
-                error = ""
-            } catch (e: Exception) {
-                cloudMode = "conflict"
-                error = e.message ?: "Δεν αντικαταστάθηκε το κοινό ιστορικό."
-            }
-        }
-    }
-
-    fun dayObject(): JSONObject = NativeWarehouseRepository.getDay(data, date)
-    fun routes(): List<String> {
-        val arr = dayObject().optJSONArray("routes") ?: JSONArray()
-        return buildList { for (i in 0 until arr.length()) add(arr.optString(i)) }
-    }
-    fun entries(day: JSONObject, category: String, route: String): List<String> {
-        val ids = day.optJSONObject("entries")?.optJSONObject(category)?.optJSONArray(route) ?: JSONArray()
-        return buildList { for (i in 0 until ids.length()) add(ids.optString(i)) }
-    }
-    fun isSkipped(day: JSONObject, category: String, route: String) =
-        day.optJSONObject("skipped")?.optJSONObject(category)?.optBoolean(route) == true
-    fun saveAssignment(ref: WarehouseTask, ids: List<String>) {
-        val day = dayObject()
-        val entries = day.optJSONObject("entries") ?: JSONObject().also { day.put("entries", it) }
-        val byRoute = entries.optJSONObject(ref.category) ?: JSONObject().also { entries.put(ref.category, it) }
-        byRoute.put(ref.route, JSONArray(ids.distinct()))
-        val skipped = day.optJSONObject("skipped") ?: JSONObject().also { day.put("skipped", it) }
-        val bySkipped = skipped.optJSONObject(ref.category) ?: JSONObject().also { skipped.put(ref.category, it) }
-        bySkipped.put(ref.route, false)
-        val start = day.optJSONObject("taskStartedAt") ?: JSONObject().also { day.put("taskStartedAt", it) }
-        val starts = start.optJSONObject(ref.category) ?: JSONObject().also { start.put(ref.category, it) }
-        if (!starts.has(ref.route)) starts.put(ref.route, Instant.now().toString())
-        saveLocal()
-        status = "Η εργασία καταχωρίστηκε."
-    }
-    fun skipAssignment(ref: WarehouseTask) {
-        val day = dayObject()
-        val entries = day.optJSONObject("entries") ?: JSONObject().also { day.put("entries", it) }
-        val byRoute = entries.optJSONObject(ref.category) ?: JSONObject().also { entries.put(ref.category, it) }
-        byRoute.remove(ref.route)
-        val skipped = day.optJSONObject("skipped") ?: JSONObject().also { day.put("skipped", it) }
-        val bySkipped = skipped.optJSONObject(ref.category) ?: JSONObject().also { skipped.put(ref.category, it) }
-        bySkipped.put(ref.route, true)
-        saveLocal()
-        status = "Η εργασία σημειώθηκε ως μη απαραίτητη."
-    }
-
-    LaunchedEffect(Unit) {
-        data = NativeWarehouseRepository.load(context)
-        refreshRoster()
-        while (rosterBusy) delay(100)
-        refreshCloud()
-        loadApothikiPushStatus()
-    }
-
-    LaunchedEffect(tab, cloudAdmin) {
-        if (tab == "settings" && cloudAdmin && !pushScheduleLoaded) loadPushSchedule()
-    }
-
-    val people = NativeWarehouseRepository.staff(data)
-    val today = LocalDate.now(ZoneId.of("Europe/Athens")).toString()
-    val currentDay = dayObject()
-    val routeList = routes()
-    val weekday = runCatching { LocalDate.parse(date).dayOfWeek.value }.getOrDefault(6)
-    val jobs = buildList {
-        if (weekday in 1..5) {
-            add(WarehouseTask("orders", "@job", "Παραγγελίες", 2))
-            add(WarehouseTask("receiving", "@job", "Παραλαβή", 1, 1, "Θωμάς"))
-            if (weekday <= 4) add(WarehouseTask("creta", "@job", "Creta Farm", 1, 1, "Νίκος"))
-            if (weekday == 3) add(WarehouseTask("ioniki", "@job", "Ιονική", 2))
-        }
-    }
-    val routeTasks = routeList.flatMap { route ->
-        listOf(
-            WarehouseTask("freezer", route, "Κατάψυξη · $route"),
-            WarehouseTask("other", route, "Άλλοι χώροι · $route"),
-            WarehouseTask("dry", route, "Ξηρό · $route"),
-            WarehouseTask("chill", route, "Συντήρηση · $route")
-        )
-    }
-    val putawayNames = (NativeWarehouseRepository.putawayDefaults + run {
-        val found = mutableListOf<String>()
-        val days = data.optJSONObject("days") ?: JSONObject()
-        val dayKeys = days.keys()
-        while (dayKeys.hasNext()) {
-            val d = days.optJSONObject(dayKeys.next()) ?: continue
-            val byRoute = d.optJSONObject("entries")?.optJSONObject("putaway") ?: continue
-            val routeKeys = byRoute.keys()
-            while (routeKeys.hasNext()) {
-                val key = routeKeys.next()
-                if (key.startsWith("@put:")) found += key.removePrefix("@put:")
-            }
-        }
-        found
-    }).distinct()
-    val putawayTasks = putawayNames.map { WarehouseTask("putaway", "@put:$it", "Τακτοποίηση · $it", 2, 1, "Θωμάς") }
-
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0E1725)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            gr.seemsfunny.activitybridge.ApplicationsBackButton(onClick = onBack)
-            Text("Αποθήκη", color = Color(0xFFF2F8FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Row {
-                TextButton(onClick = { refreshRoster(); refreshCloud() }, enabled = !rosterBusy && !cloudBusy) { Text("↻") }
-                TextButton(onClick = onLogout) { Text("Έξοδος") }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth()
-                .background(Color(0xFF152235), RoundedCornerShape(12.dp))
-                .border(1.dp, Color(0xFF30435C), RoundedCornerShape(12.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            listOf("picking" to "Μάζεμα", "history" to "Ιστορικό", "stats" to "Στατιστικά", "settings" to "Ρυθμίσεις").forEach { (key, label) ->
-                Box(
-                    Modifier.weight(1f).heightIn(min = 42.dp)
-                        .background(if (tab == key) Color(0xFF234E48) else Color.Transparent, RoundedCornerShape(10.dp))
-                        .then(if (tab == key) Modifier.border(1.dp, Color(0xFF36776A), RoundedCornerShape(10.dp)) else Modifier)
-                        .clickable { tab = key },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = if (tab == key) Color(0xFFE3FFF4) else Color(0xFFA9BAD0), fontSize = 12.sp, maxLines = 1)
-                }
-            }
-        }
-        if (error.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2935))) {
-            Text(error, modifier = Modifier.padding(10.dp), color = Color(0xFFFFD6DE), fontSize = 11.sp)
-        }
-        if (status.isNotBlank()) Text(status, color = Color(0xFFA9BAD0), fontSize = 10.sp)
-
-        when (tab) {
-            "picking" -> {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { date = runCatching { LocalDate.parse(date).minusDays(1).toString() }.getOrDefault(today) }) { Text("‹") }
-                    Text(date, color = Color.White, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { date = runCatching { LocalDate.parse(date).plusDays(1).toString() }.getOrDefault(today) }, enabled = date < today) { Text("›") }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF153B39))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Πρόγραμμα ημέρας", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("${routeList.size} δρομολόγια · ${routeTasks.count { entries(currentDay, it.category, it.route).isNotEmpty() }} καταχωρίσεις", color = Color(0xFFB5DFFF), fontSize = 10.sp)
-                    }
-                }
-                Text("Δρομολόγια", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                routeList.forEach { route ->
-                    val started = currentDay.optJSONObject("startedAt")?.optString(route).orEmpty()
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Δρομολόγιο $route", color = Color.White, fontWeight = FontWeight.Bold)
-                                if (started.isNotBlank()) Text("Έναρξη ${warehouseClock(started)}", color = Color(0xFF4ADEA4), fontSize = 9.sp)
-                            }
-                            if (started.isBlank()) TextButton(onClick = {
-                                val starts = currentDay.optJSONObject("startedAt") ?: JSONObject().also { currentDay.put("startedAt", it) }
-                                starts.put(route, Instant.now().toString())
-                                saveLocal()
-                            }) { Text("▶ Έναρξη μαζέματος") }
-                            routeTasks.filter { it.route == route }.forEach { ref ->
-                                val ids = entries(currentDay, ref.category, ref.route)
-                                val skipped = isSkipped(currentDay, ref.category, ref.route)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(ref.title, color = Color(0xFFEEF4FC), fontSize = 11.sp)
-                                        Text(when { ids.isNotEmpty() -> ids.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }; skipped -> "Δεν χρειάστηκε"; else -> "Εκκρεμεί" },
-                                            color = if (ids.isNotEmpty()) Color(0xFF4ADEA4) else Color(0xFFA9BAD0), fontSize = 9.sp)
-                                    }
-                                    TextButton(onClick = { task = ref }) { Text(if (ids.isNotEmpty() || skipped) "Διόρθωση" else "Καταχώριση") }
-                                }
-                            }
-                        }
-                    }
-                }
-                Text("Πόστα ημέρας", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                (jobs + putawayTasks).forEach { ref ->
-                    val ids = entries(currentDay, ref.category, ref.route)
-                    val skipped = isSkipped(currentDay, ref.category, ref.route)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(ref.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(when { ids.isNotEmpty() -> ids.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }; skipped -> "Δεν χρειάστηκε"; else -> "Εκκρεμεί" }, color = Color(0xFFA9BAD0), fontSize = 9.sp)
-                            }
-                            TextButton(onClick = { task = ref }) { Text(if (ids.isNotEmpty() || skipped) "Διόρθωση" else "Καταχώριση") }
-                        }
-                    }
-                }
-                Button(onClick = { tab = "history" }, modifier = Modifier.fillMaxWidth()) { Text("Ιστορικό ημέρας") }
-            }
-            "history" -> {
-                Text("Ιστορικό", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                val days = data.optJSONObject("days") ?: JSONObject()
-                val keys = days.keys().asSequence().toList().sortedDescending().take(60)
-                keys.forEach { dayKey ->
-                    val day = days.optJSONObject(dayKey) ?: return@forEach
-                    val count = countEntries(day)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(dayKey, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("$count εργασίες", color = Color(0xFF4ADEA4), fontSize = 10.sp)
-                            }
-                            (jsonStrings(day.optJSONArray("routes")).flatMap { route -> listOf("freezer" to "Κατάψυξη", "other" to "Άλλοι χώροι", "dry" to "Ξηρό", "chill" to "Συντήρηση").map { (category, title) -> WarehouseTask(category, route, "$title · $route") } } + jobsForDate(dayKey) + putawayTasks).forEach { ref ->
-                                val assigned = entries(day, ref.category, ref.route)
-                                val skipped = isSkipped(day, ref.category, ref.route)
-                                if (assigned.isNotEmpty() || skipped) {
-                                    Text("${ref.title}: ${if (skipped) "Δεν χρειάστηκε" else assigned.joinToString(", ") { id -> people.firstOrNull { it.optString("id") == id }?.optString("name") ?: "Παλαιά εγγραφή" }}",
-                                        color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                                }
-                            }
-                            TextButton(onClick = { date = dayKey; tab = "picking" }) { Text("Άνοιγμα ημέρας") }
-                        }
-                    }
-                }
-            }
-            "stats" -> {
-                Text("Στατιστικά προσωπικού", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("week" to "Εβδομάδα", "month" to "Μήνας", "year" to "Έτος", "all" to "Όλα").forEach { (key, label) ->
-                        TextButton(onClick = { period = key }) { Text(if (period == key) "● $label" else label, fontSize = 10.sp) }
-                    }
-                }
-                val from = when (period) {
-                    "week" -> LocalDate.now(ZoneId.of("Europe/Athens")).minusDays((LocalDate.now(ZoneId.of("Europe/Athens")).dayOfWeek.value - 1).toLong())
-                    "month" -> LocalDate.now(ZoneId.of("Europe/Athens")).withDayOfMonth(1)
-                    "year" -> LocalDate.now(ZoneId.of("Europe/Athens")).withDayOfYear(1)
-                    else -> LocalDate.of(2000, 1, 1)
-                }.toString()
-                val to = LocalDate.now(ZoneId.of("Europe/Athens")).toString()
-                val days = data.optJSONObject("days") ?: JSONObject()
-                val counts = people.associate { it.optString("id") to mutableMapOf<String, Int>() }
-                val keys = days.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    if (key < from || key > to) continue
-                    val day = days.optJSONObject(key) ?: continue
-                    val all = day.optJSONObject("entries") ?: continue
-                    val catKeys = all.keys()
-                    while (catKeys.hasNext()) {
-                        val cat = catKeys.next()
-                        val byRoute = all.optJSONObject(cat) ?: continue
-                        val routeKeys = byRoute.keys()
-                        while (routeKeys.hasNext()) {
-                            val ids = byRoute.optJSONArray(routeKeys.next()) ?: continue
-                            for (i in 0 until ids.length()) counts[ids.optString(i)]?.let { it[cat] = (it[cat] ?: 0) + 1 }
-                        }
-                    }
-                }
-                counts.forEach { (id, values) ->
-                    val total = values.values.sum()
-                    if (total > 0) {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(people.firstOrNull { it.optString("id") == id }?.optString("name") ?: id, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("${total} συμμετοχές · ${values.entries.sortedByDescending { it.value }.take(4).joinToString(" · ") { "${it.key}: ${it.value}" }}",
-                                    color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                            }
-                        }
-                    }
-                }
-
-                val startRows = mutableListOf<List<String>>()
-                val startKeys = days.keys()
-                while (startKeys.hasNext()) {
-                    val dayKey = startKeys.next()
-                    if (dayKey < from || dayKey > to) continue
-                    val day = days.optJSONObject(dayKey) ?: continue
-                    val started = day.optJSONObject("taskStartedAt") ?: continue
-                    val categories = started.keys()
-                    while (categories.hasNext()) {
-                        val category = categories.next()
-                        val routes = started.optJSONObject(category) ?: continue
-                        val routeKeys = routes.keys()
-                        while (routeKeys.hasNext()) {
-                            val route = routeKeys.next()
-                            val timestamp = routes.optString(route)
-                            if (timestamp.isNotBlank()) startRows.add(listOf(dayKey, category, route, warehouseClock(timestamp)))
-                        }
-                    }
-                }
-                Text("Ώρες πρώτης έναρξης ανά εργασία", color = Color.White, fontWeight = FontWeight.Bold)
-                if (startRows.isEmpty()) Text("Δεν υπάρχουν καταγεγραμμένες ώρες για την περίοδο.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                startRows.sortedByDescending { it[0] }.take(100).forEach { row ->
-                    Text(row.joinToString(" · "), color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                }
-                Button(onClick = {
-                    val rows = mutableListOf(listOf("Ημερομηνία", "Κατηγορία", "Δρομολόγιο", "Έναρξη"))
-                    rows.addAll(startRows.sortedBy { it[0] })
-                    csvExportRaw = ("\uFEFF" + rows.joinToString("\r\n") { row -> row.joinToString(";") { csvField(it) } })
-                    exportCsvLauncher.launch("apothiki-start-times-$from-$to.csv")
-                }, enabled = startRows.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Εξαγωγή CSV περιόδου") }
-            }
-            "settings" -> {
-                Text("Ρυθμίσεις Αποθήκης", color = Color(0xFFEEF4FC), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                NativeModulePushCard(
-                    title = "🔔 Native ειδοποιήσεις Αποθήκης",
-                    enabled = pushEnabled,
-                    busy = pushBusy,
-                    message = pushMessage,
-                    prerequisite = "Απαιτείται Firebase Android configuration και ενεργή εγκεκριμένη σύνδεση εργασίας. Οι ώρες αποστολής εξακολουθούν να ορίζονται από τον Admin.",
-                    onEnable = { requestApothikiPush() },
-                    onTest = { testApothikiPush() },
-                    onDisable = { disableApothikiPush() }
-                )
-                if (cloudAdmin) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Πρόγραμμα ειδοποιήσεων", color = Color.White, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = pushScheduleEnabled, onCheckedChange = { pushScheduleEnabled = it })
-                                Text("Ενεργές προγραμματισμένες ειδοποιήσεις", color = Color(0xFFB5DFFF), fontSize = 10.sp)
-                            }
-                            if (pushScheduleTimes.isEmpty()) Text("Δεν έχουν οριστεί ώρες.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                            pushScheduleTimes.forEachIndexed { index, value ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(
-                                        value = value,
-                                        onValueChange = { pushScheduleTimes[index] = it.take(5) },
-                                        label = { Text("Ώρα " + (index + 1)) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(onClick = { pushScheduleTimes.removeAt(index) }, enabled = !pushScheduleBusy) { Text("Διαγραφή") }
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Button(onClick = { if (pushScheduleTimes.size < 24) pushScheduleTimes.add("16:00") }, enabled = !pushScheduleBusy && pushScheduleTimes.size < 24, modifier = Modifier.weight(1f)) { Text("+ Ώρα") }
-                                Button(onClick = { loadPushSchedule() }, enabled = !pushScheduleBusy, modifier = Modifier.weight(1f)) { Text("Ανανέωση") }
-                            }
-                            Button(onClick = { savePushSchedule() }, enabled = !pushScheduleBusy && pushScheduleLoaded, modifier = Modifier.fillMaxWidth()) { Text(if (pushScheduleBusy) "Αποθήκευση…" else "Αποθήκευση προγράμματος") }
-                            if (pushScheduleMessage.isNotBlank()) Text(pushScheduleMessage, color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                            Text("Δευτέρα–Παρασκευή, ώρα Ελλάδας. Αποστέλλεται μόνο όταν υπάρχουν εκκρεμείς καταχωρίσεις.", color = Color(0xFFA9BAD0), fontSize = 9.sp)
-                        }
-                    }
-                } else {
-                    Text("Οι ώρες και η συχνότητα ειδοποιήσεων ορίζονται από τον Admin.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Εποχή", color = Color.White, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = { data.put("season", "winter"); saveLocal() }) { Text(if (data.optString("season") == "winter") "✓ Χειμώνας" else "Χειμώνας") }
-                            Button(onClick = { data.put("season", "summer"); saveLocal() }) { Text(if (data.optString("season") == "summer") "✓ Καλοκαίρι" else "Καλοκαίρι") }
-                        }
-                    }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Εβδομαδιαία δρομολόγια", color = Color.White, fontWeight = FontWeight.Bold)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            (1..5).forEach { day ->
-                                TextButton(onClick = { planDay = day }) { Text(if (planDay == day) "● ${day}" else day.toString()) }
-                            }
-                        }
-                        val storedPlan = NativeWarehouseRepository.weeklyAt(data, today).optJSONArray(planDay.toString()) ?: JSONArray()
-                        val plan = if (storedPlan.length() == 0) JSONArray().apply { NativeWarehouseRepository.baseRoutes.forEach { put(JSONObject().put("name", it).put("enabled", true)) } } else storedPlan
-                        for (i in 0 until plan.length()) {
-                            val row = plan.optJSONObject(i) ?: continue
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(row.optString("name"), color = Color.White, fontSize = 11.sp)
-                                Checkbox(checked = row.optBoolean("enabled"), onCheckedChange = { enabled ->
-                                    val updated = JSONArray()
-                                    for (j in 0 until plan.length()) {
-                                        val r = plan.optJSONObject(j) ?: continue
-                                        updated.put(JSONObject(r.toString()).put("enabled", if (j == i) enabled else r.optBoolean("enabled")))
-                                    }
-                                    val week = NativeWarehouseRepository.weeklyAt(data, today)
-                                    week.put(planDay.toString(), updated)
-                                    val history = data.optJSONArray("weeklyHistory") ?: JSONArray()
-                                    history.put(JSONObject().put("from", today).put("week", week))
-                                    data.put("weeklyHistory", history)
-                                    saveLocal()
-                                })
-                            }
-                        }
-                        OutlinedTextField(value = newRoute, onValueChange = { newRoute = it.take(80) }, label = { Text("Νέο δρομολόγιο") }, singleLine = true)
-                        Button(onClick = {
-                            val name = newRoute.trim()
-                            if (name.isNotBlank() && plan.toString().contains(name).not()) {
-                                val updated = JSONArray(plan.toString()).put(JSONObject().put("name", name).put("enabled", true))
-                                val week = NativeWarehouseRepository.weeklyAt(data, today)
-                                week.put(planDay.toString(), updated)
-                                val history = data.optJSONArray("weeklyHistory") ?: JSONArray()
-                                history.put(JSONObject().put("from", today).put("week", week))
-                                data.put("weeklyHistory", history)
-                                newRoute = ""
-                                saveLocal()
-                            } else error = "Το όνομα υπάρχει ήδη ή είναι κενό."
-                        }) { Text("+ Προσθήκη") }
-                    }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Προσωπικό και άδειες", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("${people.count { it.optBoolean("active") }} ενεργοί εργαζόμενοι · τελευταία ενημέρωση ${data.optString("staffSyncedAt").take(16).ifBlank { "—" }}",
-                            color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                        Button(onClick = { refreshRoster() }, enabled = !rosterBusy, modifier = Modifier.fillMaxWidth()) { Text(if (rosterBusy) "Ενημέρωση…" else "Ανανέωση μητρώου") }
-                    }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Κοινό ιστορικό", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(cloudMessage, color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                        Button(onClick = { refreshCloud() }, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) { Text(if (cloudBusy) "Έλεγχος…" else "Έλεγχος / συγχρονισμός") }
-                        if (cloudMode == "initial" && cloudAdmin) Button(onClick = { refreshCloud("init") }, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) { Text("Αρχική μεταφορά στο Supabase") }
-                        if (cloudMode == "conflict") {
-                            Button(onClick = { adoptRemote() }, enabled = cloudRemote?.optJSONObject("snapshot") != null, modifier = Modifier.fillMaxWidth()) { Text("Φόρτωση κοινής έκδοσης") }
-                            Button(onClick = { conflictConfirm = true }, enabled = cloudAdmin, modifier = Modifier.fillMaxWidth()) { Text("Δημοσίευση τοπικής έκδοσης") }
-                        }
-                    }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172436))) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Αντίγραφο ασφαλείας", color = Color.White, fontWeight = FontWeight.Bold)
-                        Button(onClick = { exportBackupLauncher.launch("apothiki-backup.json") }, modifier = Modifier.fillMaxWidth()) { Text("Λήψη πλήρους backup JSON") }
-                        Button(onClick = { importBackupLauncher.launch("*/*") }, modifier = Modifier.fillMaxWidth()) { Text("Εισαγωγή backup JSON") }
-                    }
-                }
-            }
-        }
-    }
-
-    if (task != null) {
-        WarehouseTaskDialog(
-            ref = task!!,
-            staff = people,
-            data = data,
-            date = date,
-            currentIds = entries(currentDay, task!!.category, task!!.route),
-            onDismiss = { task = null },
-            onSave = { ids ->
-                saveAssignment(task!!, ids)
-                task = null
-            },
-            onSkip = {
-                skipAssignment(task!!)
-                task = null
-            }
-        )
-    }
-
-
-
-    if (conflictConfirm) {
-        AlertDialog(
-            onDismissRequest = { conflictConfirm = false },
-            title = { Text("Δημοσίευση τοπικού ιστορικού;") },
-            text = { Text("Η τοπική έκδοση θα αντικαταστήσει την κοινή. Θα κρατηθεί backup της προηγούμενης τοπικής κατάστασης. Συνέχισε μόνο αν είσαι βέβαιος.") },
-            confirmButton = { TextButton(onClick = { conflictConfirm = false; overwriteRemote() }) { Text("Δημοσίευση") } },
-            dismissButton = { TextButton(onClick = { conflictConfirm = false }) { Text("Άκυρο") } }
-        )
-    }
+private val routes=listOf("Α","Β","Γ","Δ")
+private val putawayDefaults=listOf("Ιονική","Ιονική παρακαταθήκη","Creta Farm","Βιοσαλ","Βικρε","Θύρα","Μέγα γύρος","Magma Carta")
+internal const val PUTAWAY_PREFIX="@put:"
+private fun putawayNames(snapshot:JSONObject?):List<String>{
+ val names=linkedSetOf<String>().apply{addAll(putawayDefaults)}
+ val days=snapshot?.optJSONObject("days")?:return names.toList()
+ val dayKeys=days.keys()
+ while(dayKeys.hasNext()){
+  val record=days.optJSONObject(dayKeys.next())?:continue
+  listOf("entries","skipped").forEach{section->
+   val category=record.optJSONObject(section)?.optJSONObject("putaway")?:return@forEach
+   val keys=category.keys()
+   while(keys.hasNext()){
+    val key=keys.next()
+    if(key.startsWith(PUTAWAY_PREFIX))names.add(key.removePrefix(PUTAWAY_PREFIX))
+   }
+  }
+ }
+ return names.toList()
+}
+private const val LOCAL="seemsfunny.apothiki.native"
+private fun today()=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date())
+private fun athensClock(timestamp:Long)=SimpleDateFormat("HH:mm",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(Date(timestamp))
+private fun dateLabel(v:String)=try{val d=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();SimpleDateFormat("EEE d MMM yyyy",Locale.forLanguageTag("el-GR")).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(d)}catch(_:Exception){v}
+private fun shiftDate(v:String,n:Int):String{val c=Calendar.getInstance(TimeZone.getTimeZone("Europe/Athens"));c.time=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("UTC")}.parse(v)?:Date();c.add(Calendar.DAY_OF_MONTH,n);return SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone("Europe/Athens")}.format(c.time)}
+private fun blankSnapshot()=JSONObject().put("version",1).put("days",JSONObject()).put("people",JSONObject()).put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject())).put("weeklyHistory",JSONArray()).put("season","winter")
+private fun selected(snapshot:JSONObject?,day:String,task:Task,route:String):Set<String>{val key=if(task.area||task.key=="putaway")route else "@job";val ids=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("entries")?.optJSONObject(task.key)?.optJSONArray(key)?:return emptySet();return (0 until ids.length()).map{ids.optString(it)}.filter{it.isNotBlank()}.toSet()}
+private fun staffAvailable(data:WorkSnapshot?,day:String)=data?.staff.orEmpty().filter{it.active&&it.role in listOf("driver","warehouse","other")}.filter{p->data?.leaves.orEmpty().none{it.staffId==p.id&&it.startDate<=day&&it.endDate>=day}}
+private fun normalizedStaffName(value:String)=Normalizer.normalize(value,Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"),"").lowercase(Locale.ROOT).replace('ς','σ')
+private fun fixedStaff(data:WorkSnapshot?,firstName:String,day:String):WorkStaff?=
+ staffAvailable(data,day).filter{normalizedStaffName(it.name).substringBefore(' ')==normalizedStaffName(firstName)}.singleOrNull()
+private fun plannedRoutes(snapshot:JSONObject?,day:String):List<String>{
+ if(snapshot==null)return emptyList()
+ val record=snapshot.optJSONObject("days")?.optJSONObject(day)
+ val explicit=record?.optJSONArray("routes")
+ if(explicit!=null)return (0 until explicit.length()).map{explicit.optString(it)}.filter{it.isNotBlank()}.distinct()
+ val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
+ if(weekday !in 1..5)return emptyList()
+ val history=snapshot.optJSONArray("weeklyHistory")
+ val revision=history?.let{array->(0 until array.length()).mapNotNull{array.optJSONObject(it)}.filter{it.optString("from")<=day}.maxByOrNull{it.optString("from")}}
+ val weekly=revision?.optJSONObject("week")?.optJSONArray(weekday.toString())
+ if(weekly!=null)return (0 until weekly.length()).mapNotNull{weekly.optJSONObject(it)}.filter{it.optBoolean("enabled")}.map{it.optString("name")}.filter{it.isNotBlank()}.distinct()
+ val season=record?.optString("season")?.takeIf{it in listOf("winter","summer")}?:snapshot.optString("season","winter")
+ val extras=snapshot.optJSONObject("plans")?.optJSONObject(season)?.optJSONArray(weekday.toString())?:JSONArray()
+ return (routes+(0 until extras.length()).map{extras.optString(it)}).filter{it.isNotBlank()}.distinct()
 }
 
 @Composable
-private fun WarehouseTaskDialog(
-    ref: WarehouseTask,
-    staff: List<JSONObject>,
-    data: JSONObject,
-    date: String,
-    currentIds: List<String>,
-    onDismiss: () -> Unit,
-    onSave: (List<String>) -> Unit,
-    onSkip: () -> Unit
-) {
-    var search by remember { mutableStateOf("") }
-    val fixed = ref.fixedFirstName?.let { first ->
-        staff.filter { it.optString("name").trim().split(" ").firstOrNull().equals(first, true) && NativeWarehouseRepository.canSelect(data, it.optString("id"), date) }
-    }?.singleOrNull()
-    val selected = remember(ref.category, ref.route) {
-        mutableStateListOf<String>().apply { addAll(currentIds.ifEmpty { fixed?.let { listOf(it.optString("id")) }.orEmpty() }) }
+fun ApothikiFeatureScreen(onBack:()->Unit){
+ val context=LocalContext.current
+ val scope= rememberCoroutineScope()
+ var staff by remember{mutableStateOf<WorkSnapshot?>(null)}
+ var snapshot by remember{mutableStateOf<JSONObject?>(null)}
+ var revision by remember{mutableStateOf(0L)}
+ var day by remember{mutableStateOf(today())}
+ var route by remember{mutableStateOf("Α")}
+ var putawayKey by remember{mutableStateOf(PUTAWAY_PREFIX+"Ιονική")}
+ var newPutawayTask by remember{mutableStateOf("")}
+ var taskKey by remember{mutableStateOf("freezer")}
+ var selectedIds by remember{mutableStateOf(setOf<String>())}
+ var loading by remember{mutableStateOf(false)}
+ var saving by remember{mutableStateOf(false)}
+ var message by remember{mutableStateOf("")}
+ var confirmSkip by remember{mutableStateOf(false)}
+ var refresh by remember{mutableIntStateOf(0)}
+ var clockTick by remember{mutableLongStateOf(System.currentTimeMillis())}
+ var section by remember{mutableStateOf("picking")}
+ var historyMonth by remember{mutableStateOf(today().take(7))}
+ var statsPeriod by remember{mutableStateOf("month")}
+ var statsGroup by remember{mutableStateOf("pick")}
+ val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
+  if(uri!=null)scope.launch{
+   try{
+    val csv=warehouseCsvExport(warehouseFilteredDays(snapshot,statsPeriod,day),snapshot,staff?.staff.orEmpty())
+    withContext(Dispatchers.IO){
+     val stream=context.contentResolver.openOutputStream(uri)?:error("Δεν ήταν δυνατή η δημιουργία του αρχείου.")
+     stream.bufferedWriter(Charsets.UTF_8).use{it.write(csv)}
     }
-    val available = staff.filter { person ->
-        val id = person.optString("id")
-        val name = person.optString("name")
-        (NativeWarehouseRepository.canSelect(data, id, date) || id in selected) &&
-            normalizeWarehouseSearch(name).contains(normalizeWarehouseSearch(search))
-    }.sortedBy { it.optString("name") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(ref.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("Επίλεξε ${ref.minPeople}–${ref.maxPeople} άτομα. Οι άδειες και οι ανενεργοί εργαζόμενοι δεν είναι διαθέσιμοι.", color = Color(0xFFA9BAD0), fontSize = 10.sp)
-                OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Αναζήτηση") }, singleLine = true)
-                available.forEach { person ->
-                    val id = person.optString("id")
-                    val checked = id in selected
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = checked, onCheckedChange = { value ->
-                            if (value && selected.size < ref.maxPeople) selected.add(id)
-                            if (!value) selected.remove(id)
-                        }, enabled = checked || selected.size < ref.maxPeople)
-                        Text(person.optString("name"), color = Color.White, fontSize = 11.sp)
-                    }
-                }
-                if (available.isEmpty()) Text("Δεν υπάρχουν διαθέσιμα ονόματα.", color = Color(0xFFFFD28A), fontSize = 10.sp)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(selected.toList()) }, enabled = selected.size in ref.minPeople..ref.maxPeople) { Text("Αποθήκευση") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onSkip) { Text("Δεν χρειάστηκε") }
-                TextButton(onClick = onDismiss) { Text("Άκυρο") }
-            }
-        }
-    )
-}
-
-private fun jsonStrings(array: JSONArray?): List<String> = buildList {
-    if (array == null) return@buildList
-    for (i in 0 until array.length()) add(array.optString(i))
-}
-
-private fun countEntries(day: JSONObject): Int {
-    val entries = day.optJSONObject("entries") ?: return 0
-    var count = 0
-    val cats = entries.keys()
-    while (cats.hasNext()) {
-        val routes = entries.optJSONObject(cats.next()) ?: continue
-        val keys = routes.keys()
-        while (keys.hasNext()) if ((routes.optJSONArray(keys.next())?.length() ?: 0) > 0) count++
+    message="✓ Το CSV εξήχθη επιτυχώς."
+   }catch(e:Exception){message=e.message?:"Αποτυχία εξαγωγής CSV."}
+  }
+ }
+ LaunchedEffect(day){while(true){clockTick=System.currentTimeMillis();delay(30_000)}}
+ LaunchedEffect(refresh){
+  if(!WorkDirectoryClient.hasSession(context)){staff=null;snapshot=null;return@LaunchedEffect}
+  loading=true
+  try{
+   staff=WorkDirectoryClient.load(context)
+   val remote=WorkDirectoryClient.warehouseRead(context)
+   revision=remote.optLong("revision",0L)
+   val cloud=remote.optJSONObject("snapshot")
+   val local=context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).getString("snapshot",null)
+   snapshot=cloud?:if(local!=null)try{JSONObject(local)}catch(_:Exception){blankSnapshot()}else blankSnapshot()
+   message=if(revision>0)"Κοινό ιστορικό · έκδοση "+revision else if(staff?.isAdmin==true)"Έτοιμο για αρχική δημιουργία κοινού ιστορικού." else "Δεν υπάρχει κοινό ιστορικό. Χρειάζεται αρχική δημιουργία από Admin."
+   selectedIds=selected(snapshot,day,tasks.first{it.key==taskKey},if(taskKey=="putaway")putawayKey else route)
+  }catch(e:Exception){staff=null;message=e.message?:"Δεν φορτώθηκαν τα δεδομένα."}
+  loading=false
+ }
+ val data=staff
+ if(data==null){WorkDirectoryLoginScreen(onBack=onBack){refresh++};return}
+ val task=tasks.first{it.key==taskKey}
+ val selectionKey=if(task.key=="putaway")putawayKey else route
+ val existing=selected(snapshot,day,task,selectionKey)
+ val entryKey=if(task.area)route else if(task.key=="putaway")putawayKey else "@job"
+ val routeOptions=plannedRoutes(snapshot,day)
+ val isSkipped=snapshot?.optJSONObject("days")?.optJSONObject(day)?.optJSONObject("skipped")?.optJSONObject(task.key)?.optBoolean(entryKey)==true
+ val weekday=runCatching{LocalDate.parse(day).dayOfWeek.value}.getOrDefault(7)
+ val maxSelection=if(task.key=="creta"&&weekday in listOf(1,4))1 else 2
+ val minSelection=if(task.key=="creta")maxSelection else 1
+ val routeStartAllowed=!task.area||day<today()||(day==today()&&athensClock(clockTick)>="09:00")
+ val taskAvailable=(if(task.area)routeOptions.isNotEmpty()&&routeStartAllowed else weekday in 1..5&&(task.key!="ioniki"||weekday==3)&&(task.key!="creta"||weekday<=4))
+ val requiredFixed=if(day==today())when(task.key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+ val putawayDefault=if(task.key=="putaway"&&putawayKey.startsWith(PUTAWAY_PREFIX))fixedStaff(data,"Θωμάς",day)else null
+ val canSave=selectedIds.size>=minSelection||existing.isNotEmpty()||(task.key=="putaway"&&putawayDefault!=null)
+ val canEdit=taskAvailable&&(data.isAdmin || (revision>0L && existing.isEmpty() && !isSkipped))
+ val availablePeople=staffAvailable(data,day)
+ val availableIds=availablePeople.map{it.id}.toSet()
+ val people=data.staff.filter{it.id in selectedIds||it.id in availableIds}
+ val allHistoryDays=mutableListOf<Pair<String,JSONObject>>()
+ snapshot?.optJSONObject("days")?.let{dayObject->
+  val keys=dayObject.keys()
+  while(keys.hasNext()){
+   val key=keys.next()
+   val value=dayObject.optJSONObject(key)?:continue
+   if(value.optJSONObject("entries")?.length()?.let{it>0}==true||value.optJSONObject("skipped")?.length()?.let{it>0}==true)allHistoryDays.add(key to value)
+  }
+ }
+ val historyDays=allHistoryDays.filter{it.first.startsWith(historyMonth)}.sortedByDescending{it.first}
+ val todayDate=runCatching{LocalDate.parse(day)}.getOrDefault(LocalDate.parse(today()))
+ val statsDays=allHistoryDays.filter{(date,_)->
+  val d=runCatching{LocalDate.parse(date)}.getOrNull()?:return@filter false
+  when(statsPeriod){
+   "day"->d==todayDate
+   "week"->d>=todayDate.with(java.time.DayOfWeek.MONDAY)&&d<=todayDate.with(java.time.DayOfWeek.MONDAY).plusDays(6)
+   "month"->d.year==todayDate.year&&d.monthValue==todayDate.monthValue
+   "year"->d.year==todayDate.year
+   else->true
+  }
+ }
+ val statsTasks=tasks.filter{if(statsGroup=="pick")it.area else !it.area}
+ val statsRows=warehouseStats(statsDays,data.staff,statsTasks)
+ fun selectTask(key:String){
+  taskKey=key
+  val nextTask=tasks.first{it.key==key}
+  val saved=selected(snapshot,day,nextTask,if(key=="putaway")putawayKey else route)
+  val fixed=if(day==today())when(key){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
+ fun selectPutaway(value:String){putawayKey=value;selectedIds=selected(snapshot,day,task,value);newPutawayTask=""}
+ fun selectRoute(value:String){
+  route=value
+  val saved=selected(snapshot,day,task,value)
+  val fixed=if(day==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",day);"creta"->fixedStaff(data,"Νίκος",day);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
+ fun selectDay(value:String){
+  day=value
+  val options=plannedRoutes(snapshot,value)
+  if(route !in options&&options.isNotEmpty())route=options.first()
+  val nextTask=tasks.first{it.key==taskKey}
+  val saved=selected(snapshot,value,nextTask,if(taskKey=="putaway")putawayKey else route)
+  val fixed=if(value==today())when(taskKey){"receiving"->fixedStaff(data,"Θωμάς",value);"creta"->fixedStaff(data,"Νίκος",value);else->null}else null
+  selectedIds=if(saved.isEmpty()&&fixed!=null)setOf(fixed.id)else saved
+ }
+ fun skipTask(force:Boolean=false){
+  if(saving||loading||!canEdit)return
+  if(existing.isNotEmpty()&&!force){confirmSkip=true;return}
+  val updated=JSONObject((snapshot?:blankSnapshot()).toString())
+  val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
+  val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
+  entries.optJSONObject(task.key)?.let{category->category.remove(entryKey);if(category.length()==0)entries.remove(task.key)}
+  val skipped=record.optJSONObject("skipped")?:JSONObject().also{record.put("skipped",it)}
+  val skippedCategory=skipped.optJSONObject(task.key)?:JSONObject().also{skipped.put(task.key,it)}
+  skippedCategory.put(entryKey,true)
+  val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
+  data.staff.forEach{names.put(it.id,it.name)}
+  if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
+  if(!updated.has("weeklyHistory"))updated.put("weeklyHistory",JSONArray())
+  updated.put("version",1)
+  saving=true;message="Αποθήκευση…"
+  scope.launch{
+   try{
+    if(revision==0L&&!data.isAdmin)error("Μόνο ο Admin μπορεί να δημιουργήσει το αρχικό κοινό ιστορικό.")
+    val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
+    revision=result.optLong("revision",revision+1);snapshot=updated;selectedIds=emptySet()
+    context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
+    message="✓ Καταχωρίστηκε: Δεν χρειάστηκε.";confirmSkip=false
+   }catch(e:Exception){message=e.message?:"Αποτυχία συγχρονισμού."}
+   saving=false
+  }
+ }
+ fun persist(){
+  if(saving||loading)return
+  val idsToSave=selectedIds.toMutableSet()
+  if(task.key=="putaway"&&idsToSave.isEmpty()&&existing.isEmpty()){
+   val fallback=putawayDefault
+   if(fallback==null){message="Ο Θωμάς δεν είναι διαθέσιμος. Επίλεξε αντικαταστάτη.";return}
+   idsToSave.add(fallback.id)
+  }
+  if(requiredFixed!=null&&requiredFixed.id !in idsToSave){message="Το σταθερό πόστο πρέπει να περιλαμβάνει "+requiredFixed.name+".";return}
+  if(idsToSave.size<minSelection){message="Απαιτούνται "+minSelection+" άτομα για αυτή την εργασία.";return}
+  if(idsToSave.size>maxSelection){message="Επιτρέπονται έως "+maxSelection+" άτομα.";return}
+  val updated=JSONObject((snapshot?:blankSnapshot()).toString())
+  val days=updated.optJSONObject("days")?:JSONObject().also{updated.put("days",it)}
+  val record=days.optJSONObject(day)?:JSONObject().put("season",updated.optString("season","winter")).put("routes",JSONArray(routeOptions)).put("entries",JSONObject()).also{days.put(day,it)}
+  val entries=record.optJSONObject("entries")?:JSONObject().also{record.put("entries",it)}
+  val category=entries.optJSONObject(task.key)?:JSONObject().also{entries.put(task.key,it)}
+  if(idsToSave.isEmpty()){
+   category.remove(entryKey)
+   if(category.length()==0)entries.remove(task.key)
+  }else category.put(entryKey,JSONArray(idsToSave.toList()))
+  record.optJSONObject("skipped")?.let{skipped->skipped.optJSONObject(task.key)?.let{group->group.remove(entryKey);if(group.length()==0)skipped.remove(task.key)}}
+  val names=updated.optJSONObject("people")?:JSONObject().also{updated.put("people",it)}
+  data.staff.forEach{names.put(it.id,it.name)}
+  if(!updated.has("plans"))updated.put("plans",JSONObject().put("winter",JSONObject()).put("summer",JSONObject()))
+  if(!updated.has("weeklyHistory"))updated.put("weeklyHistory",JSONArray())
+  updated.put("version",1)
+  saving=true;message="Αποθήκευση…"
+  scope.launch{
+   try{
+    if(revision==0L&&!data.isAdmin)error("Μόνο ο Admin μπορεί να δημιουργήσει το αρχικό κοινό ιστορικό.")
+    val result=WorkDirectoryClient.warehouseWrite(context,revision,updated)
+    revision=result.optLong("revision",revision+1);snapshot=updated;selectedIds=idsToSave.toSet()
+    context.getSharedPreferences(LOCAL,Context.MODE_PRIVATE).edit().putString("snapshot",updated.toString()).apply()
+    message="✓ Αποθηκεύτηκε · έκδοση "+revision
+   }catch(e:Exception){message=e.message?:"Αποτυχία αποθήκευσης. Η αλλαγή δεν συγχρονίστηκε."}
+   saving=false
+  }
+ }
+ LazyColumn(Modifier.fillMaxSize().background(apothikiBackground).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Column{Text("Αποθήκη",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("Μάζεμα · κοινό ιστορικό",color=muted,fontSize=11.sp)};NativeBackButton(onClick = onBack)}}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   if(section=="picking")Button(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={section="picking"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
+   if(section=="history")Button(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}else OutlinedButton(onClick={section="history"},modifier=Modifier.weight(1f)){Text("Ιστορικό")}
+   if(data.isAdmin){if(section=="stats")Button(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}else OutlinedButton(onClick={section="stats"},modifier=Modifier.weight(1f)){Text("Στατιστικά")}}
+  }}
+  if(section=="picking"){
+  item{NativeCard(){Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){OutlinedButton(onClick={selectDay(shiftDate(day,-1))}){Text("‹")};Text(dateLabel(day),color=Color.White);OutlinedButton(onClick={selectDay(shiftDate(day,1))}){Text("›")}};TextButton(onClick={selectDay(today())}){Text("Σήμερα")}}}
+  if(task.area){
+   item{Text("Δρομολόγιο",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){routeOptions.forEach{r->if(route==r)Button(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}else OutlinedButton(onClick={selectRoute(r)},modifier=Modifier.weight(1f)){Text(r)}}}}
+  }
+  if(task.key=="putaway"){
+   val putawayCategories=putawayNames(snapshot)
+   item{Text("Εργασία τακτοποίησης",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+   items(putawayCategories.chunked(2)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{name->val key=PUTAWAY_PREFIX+name;if(putawayKey==key)Button(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}else OutlinedButton(onClick={selectPutaway(key)},modifier=Modifier.weight(1f)){Text(name,fontSize=10.sp)}};if(group.size==1)Spacer(Modifier.weight(1f))}}
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value=newPutawayTask,onValueChange={newPutawayTask=it.take(80)},label={Text("Νέα εργασία")},singleLine=true,modifier=Modifier.weight(1f),
+                shape = RoundedCornerShape(11.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFF4F9FF), unfocusedTextColor = Color(0xFFF4F9FF),
+                    focusedContainerColor = Color(0xFF0B2442), unfocusedContainerColor = Color(0xFF0B2442),
+                    focusedBorderColor = Color(0xFFA6D3FF), unfocusedBorderColor = Color(0xFF6196C4),
+                    focusedLabelColor = Color(0xFFA6D3FF), unfocusedLabelColor = Color(0xFFA6D3FF),
+                    cursorColor = Color(0xFFA6D3FF)
+                ));Button(onClick={val name=newPutawayTask.trim();if(name.isNotBlank())selectPutaway(PUTAWAY_PREFIX+name)},enabled=newPutawayTask.isNotBlank()){Text("+")}}}
+  }
+  item{Text("Εργασία / χώρος",color=Color.White,style=MaterialTheme.typography.titleMedium)}
+  items(tasks.chunked(3)){group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{t->if(taskKey==t.key)Button(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}else OutlinedButton(onClick={selectTask(t.key)},modifier=Modifier.weight(1f)){Text(t.icon+" "+t.title,fontSize=10.sp)}};repeat(3-group.size){Spacer(Modifier.weight(1f))}}}
+  item{NativeCard(){Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Text(if(task.area)"Ποιοι μάζεψαν: "+task.title+" · "+route else if(task.key=="putaway")"Ποιοι τακτοποίησαν: "+putawayKey.removePrefix(PUTAWAY_PREFIX) else "Ποιοι εργάστηκαν: "+task.title,color=Color.White,style=MaterialTheme.typography.titleMedium)
+   if(!taskAvailable)Text(if(task.area&&day>today())"Η επιλεγμένη ημέρα δεν έχει έρθει ακόμη." else if(task.area&&day==today()&&athensClock(clockTick)<"09:00")"Η επιλογή δρομολογίων ανοίγει στις 09:00." else if(task.area)"Δεν υπάρχουν προγραμματισμένα δρομολόγια για αυτή την ημερομηνία." else if(weekday !in 1..5)"Οι εργασίες προσωπικού δεν προγραμματίζονται τα Σαββατοκύριακα." else if(task.key=="ioniki")"Η Ιονική προγραμματίζεται μόνο Τετάρτη." else "Η Creta Farm προγραμματίζεται μόνο Δευτέρα έως Πέμπτη.",color=muted,fontSize=11.sp)
+   Text(selectedIds.size.toString()+" επιλεγμένοι · "+availablePeople.size+" διαθέσιμοι · μέγιστο "+maxSelection,color=muted,fontSize=11.sp)
+   if(people.isEmpty())Text("Δεν υπάρχουν διαθέσιμοι εργαζόμενοι.",color=muted)
+   people.forEach{person->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=person.id in selectedIds,enabled=canEdit&&(person.id in selectedIds||person.id in availableIds),onCheckedChange={v->if(!v&&requiredFixed?.id==person.id)message="Σταθερό πόστο: "+person.name+"." else if(v&&selectedIds.size>=maxSelection)message="Επιτρέπονται έως "+maxSelection+" άτομα." else selectedIds=if(v)selectedIds+person.id else selectedIds-person.id});Text(person.name,color=Color.White)}}
+   Button(onClick={persist()},enabled=!saving&&!loading&&canEdit&&canSave,modifier=Modifier.fillMaxWidth()){Text(if(saving)"Αποθήκευση…" else if(selectedIds.isEmpty())"Καθαρισμός καταχώρισης" else "Αποθήκευση καταχώρισης")}
+   if(existing.isNotEmpty())Text("Υπάρχουσα καταχώριση: "+existing.size+" άτομα",color=accent,fontSize=11.sp)
+   if(isSkipped)Text("✓ Δεν χρειάστηκε",color=accent,fontSize=11.sp)
+   if((existing.isNotEmpty()||isSkipped)&&!data.isAdmin)Text("Μόνο ο Admin μπορεί να διορθώσει υπάρχουσα καταχώριση.",color=muted,fontSize=11.sp)
+   OutlinedButton(onClick={skipTask()},enabled=!saving&&!loading&&canEdit,modifier=Modifier.fillMaxWidth()){Text("Δεν χρειάστηκε")}
+  }}}
+  }
+  if(section=="history"){
+   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+    OutlinedButton(onClick={historyMonth=runCatching{YearMonth.parse(historyMonth).minusMonths(1).toString()}.getOrDefault(today().take(7))}){Text("‹")}
+    Text(historyMonth,color=Color.White,style=MaterialTheme.typography.titleMedium)
+    OutlinedButton(onClick={historyMonth=runCatching{YearMonth.parse(historyMonth).plusMonths(1).toString()}.getOrDefault(today().take(7))}){Text("›")}
+   }}
+   if(historyDays.isEmpty())item{Text("Δεν υπάρχουν καταχωρίσεις για αυτόν τον μήνα.",color=muted)}
+   items(historyDays,key={it.first}){entry->
+    val date=entry.first
+    val lines=warehouseHistoryLines(entry.second,snapshot,data.staff)
+    NativeCard(){
+     Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      Text(dateLabel(date),color=Color.White,style=MaterialTheme.typography.titleMedium)
+      if(lines.isEmpty())Text("Δεν υπάρχουν αναλυτικές καταχωρίσεις.",color=muted,fontSize=11.sp)
+      lines.forEach{line->Text(line,color=muted,fontSize=11.sp)}
+      TextButton(onClick={selectDay(date);section="picking"}){Text("Άνοιγμα ημέρας")}
+     }
     }
-    return count
-}
-
-private fun jobsForDate(date: String): List<WarehouseTask> {
-    val weekday = runCatching { LocalDate.parse(date).dayOfWeek.value }.getOrDefault(6)
-    if (weekday !in 1..5) return emptyList()
-    return buildList {
-        add(WarehouseTask("orders", "@job", "Παραγγελίες", 2))
-        add(WarehouseTask("receiving", "@job", "Παραλαβή", 1, 1, "Θωμάς"))
-        if (weekday <= 4) add(WarehouseTask("creta", "@job", "Creta Farm", 1, 1, "Νίκος"))
-        if (weekday == 3) add(WarehouseTask("ioniki", "@job", "Ιονική", 2))
+   }
+  }
+  if(section=="stats"){
+   if(!data.isAdmin)item{Text("Τα στατιστικά είναι διαθέσιμα μόνο στον Admin.",color=muted)}
+   else{
+    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+     listOf("day" to "Ημέρα","week" to "Εβδομ.","month" to "Μήνας","year" to "Έτος","all" to "Όλα").forEach{option->
+      if(statsPeriod==option.first)Button(onClick={statsPeriod=option.first},modifier=Modifier.weight(1f)){Text(option.second,fontSize=9.sp)}
+      else OutlinedButton(onClick={statsPeriod=option.first},modifier=Modifier.weight(1f)){Text(option.second,fontSize=9.sp)}
+     }
+    }}
+    item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     if(statsGroup=="pick")Button(onClick={statsGroup="pick"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}else OutlinedButton(onClick={statsGroup="pick"},modifier=Modifier.weight(1f)){Text("Μάζεμα")}
+     if(statsGroup=="jobs")Button(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}else OutlinedButton(onClick={statsGroup="jobs"},modifier=Modifier.weight(1f)){Text("Λοιπές εργασίες")}
+    }}
+    item{Text(statsDays.size.toString()+" ημέρες με καταγραφές",color=muted,fontSize=11.sp)}
+    item{Button(onClick={csvLauncher.launch("apothiki-"+statsPeriod+"-"+day+".csv")},modifier=Modifier.fillMaxWidth()){Text("Εξαγωγή CSV περιόδου")}}
+    if(statsRows.none{it.counts.values.sum()>0})item{Text("Δεν υπάρχουν στοιχεία για την επιλεγμένη περίοδο.",color=muted)}
+    items(statsRows.filter{it.counts.values.sum()>0},key={it.person.id}){row->
+     val total=row.counts.values.sum()
+     NativeCard(){
+      Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(row.person.name,color=Color.White,fontWeight=FontWeight.SemiBold);Text("Σύνολο "+total,color=accent,fontWeight=FontWeight.Bold)}
+       Text(statsTasks.joinToString("  ·  "){task->task.title+": "+(row.counts[task.key]?:0)},color=muted,fontSize=10.sp)
+      }
+     }
     }
+    item{Text("Κάθε συμμετοχή μετρά μία φορά ανά καταχώριση.",color=muted,fontSize=10.sp)}
+   }
+  }
+  item{Text(message,color=if(message.startsWith("✓"))accent else muted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={scope.launch{WorkDirectoryClient.logout(context);staff=null}}){Text("Αποσύνδεση")};TextButton(onClick={refresh++},enabled=!loading&&!saving){Text("Ανανέωση")}}}
+  item{Text("© 2026 seemsfunny",color=muted,fontSize=10.sp)}
+ }
+ if(confirmSkip){
+  AlertDialog(
+   onDismissRequest={confirmSkip=false},
+   title={Text("Ακύρωση υπάρχουσας καταχώρισης")},
+   text={Text("Να ακυρωθεί η υπάρχουσα ανάθεση και να σημειωθεί ότι δεν χρειάστηκε;")},
+   confirmButton={Button(onClick={skipTask(true)}){Text("Επιβεβαίωση")}},
+   dismissButton={TextButton(onClick={confirmSkip=false}){Text("Άκυρο")}}
+  ,
+            modifier = Modifier.border(1.dp, Color(0xFF5796D4), RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color(0xFF123A64),
+            titleContentColor = Color(0xFFF4F9FF),
+            textContentColor = Color(0xFFC2DEF9),
+            tonalElevation = 0.dp)
+ }
 }
-
-private fun csvField(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-
-private fun warehouseClock(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("Europe/Athens")).format(DateTimeFormatter.ofPattern("HH:mm"))
-}.getOrDefault("—")
-
-private fun normalizeWarehouseSearch(value: String): String =
-    java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\\\p{M}"), "").lowercase(Locale("el", "GR")).replace('ς', 'σ')

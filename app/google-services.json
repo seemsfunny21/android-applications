@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "952858705924",
+    "project_id": "bikehub-4fb57",
+    "storage_bucket": "bikehub-4fb57.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:952858705924:android:65d594df2400ffc64ff551",
+        "android_client_info": {
+          "package_name": "gr.seemsfunny.applications.native"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA7CM1B1Ey1LlzE1BcjK72E3ONtF-evg8k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
