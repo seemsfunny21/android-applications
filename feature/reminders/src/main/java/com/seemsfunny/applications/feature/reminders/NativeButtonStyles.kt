@@ -40,12 +40,11 @@ fun Button(
     content: @Composable RowScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(NativeButtonRadius)
-    val color = colors?.contentColor(enabled)?.value ?: NativeButtonForeground
+    val color = NativeButtonForeground
     val buttonModifier = modifier.heightIn(min = NativeButtonMinHeight)
         .shadow(4.dp, shape)
         .background(
-            if (colors == null) Brush.linearGradient(listOf(NativePrimaryTop, NativePrimaryBottom))
-            else Brush.linearGradient(listOf(colors.containerColor(enabled).value, colors.containerColor(enabled).value)),
+            Brush.linearGradient(listOf(NativePrimaryTop, NativePrimaryBottom)),
             shape
         )
     Surface(
