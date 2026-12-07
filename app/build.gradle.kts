@@ -17,8 +17,8 @@ android {
         applicationId = "gr.seemsfunny.applications.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "2.0.5-native-preview"
+        versionCode = 12
+        versionName = "2.0.5.1-native-preview"
     }
 
     signingConfigs {
