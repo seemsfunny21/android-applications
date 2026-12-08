@@ -53,6 +53,7 @@ import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
 import com.seemsfunny.applications.feature.games.GamesFeatureScreen
+import com.seemsfunny.applications.feature.zelda.ZeldaFeatureScreen
 import gr.seemsfunny.activitybridge.NativeAuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ private val appEntries = listOf(
  AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα τηλεόρασης","📺"),
  AppEntry("predictions","Προβλέψεις","🎯"), AppEntry("apothiki","Αποθήκη","📦"),
  AppEntry("adeies","Άδειες","📅"), AppEntry("staff","Προσωπικό","👥"),
- AppEntry("games","Παιχνίδια","🎮")
+ AppEntry("games","Παιχνίδια","🎮"), AppEntry("zelda","Zelda Traveler","🗡️")
 )
 
 class MainActivity : ComponentActivity() {
@@ -304,6 +305,10 @@ private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, 
                 path(floatArrayOf(16f,4f),floatArrayOf(20f,7f),floatArrayOf(20f,10f),floatArrayOf(17f,12f))
                 path(floatArrayOf(17f,16f),floatArrayOf(21f,18f),floatArrayOf(22f,21f))
             }
+            "zelda" -> {
+                path(floatArrayOf(12f,2f),floatArrayOf(22f,12f),floatArrayOf(12f,22f),floatArrayOf(2f,12f),close=true)
+                path(floatArrayOf(12f,5f),floatArrayOf(17f,12f),floatArrayOf(12f,19f),floatArrayOf(7f,12f),close=true)
+            }
             "games" -> {
                 path(floatArrayOf(7f,7f),floatArrayOf(17f,7f),floatArrayOf(20f,9f),floatArrayOf(22f,17f),floatArrayOf(20f,20f),floatArrayOf(17f,19f),floatArrayOf(14f,16f),floatArrayOf(10f,16f),floatArrayOf(7f,19f),floatArrayOf(4f,20f),floatArrayOf(2f,17f),floatArrayOf(4f,9f),close=true)
                 line(6f,10f,6f,15f); line(3.5f,12.5f,8.5f,12.5f); circle(16f,11f,0.7f); circle(19f,14f,0.7f)
@@ -494,6 +499,8 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
   StaffFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="adeies") {
   AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
+ } else if(selected=="zelda") {
+  ZeldaFeatureScreen(onBack={selected=null})
  } else if(selected=="games") {
   GamesFeatureScreen(context=context,onBack={selected=null})
  } else {
