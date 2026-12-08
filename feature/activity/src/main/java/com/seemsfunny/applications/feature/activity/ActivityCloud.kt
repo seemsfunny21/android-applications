@@ -6,14 +6,14 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
-import java.time.Period
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.crypto.Cipher
@@ -195,6 +195,58 @@ object ActivityCloud {
         }
     }
 
+    private suspend fun readGloryFitDailySteps(
+        client: HealthConnectClient,
+        start: java.time.Instant,
+        end: java.time.Instant,
+        zone: ZoneId
+    ): Map<LocalDate, Long> {
+        val totals = mutableMapOf<LocalDate, Long>()
+        val seenRecordIds = mutableSetOf<String>()
+        val filter = TimeRangeFilter.between(start, end)
+        var pageToken: String? = null
+        do {
+            val page = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = StepsRecord::class,
+                    timeRangeFilter = filter,
+                    pageToken = pageToken
+                )
+            )
+            page.records.forEach { record ->
+                val source = record.metadata.dataOrigin.packageName.lowercase()
+                if (!source.contains("gloryfit") || !seenRecordIds.add(record.metadata.id)) return@forEach
+                val date = record.startTime.atZone(zone).toLocalDate()
+                totals[date] = (totals[date] ?: 0L) + record.count.coerceAtLeast(0L)
+            }
+            val next = page.pageToken?.takeIf { it.isNotBlank() }
+            check(next == null || next != pageToken) { "Repeated Health Connect page token" }
+            pageToken = next
+        } while (pageToken != null)
+        return totals
+    }
+
+    private fun buildGloryFitDailyRows(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        totals: Map<LocalDate, Long>
+    ): JSONArray {
+        val daily = JSONArray()
+        var date = startDate
+        while (!date.isAfter(endDate)) {
+            daily.put(
+                JSONObject()
+                    .put("date", date.toString())
+                    .put("steps", (totals[date] ?: 0L).coerceIn(0L, 100000L))
+            )
+            date = date.plusDays(1)
+        }
+        check(totals.values.sum() > 0L) {
+            "Δεν βρέθηκαν βήματα από το GloryFit στο Health Connect. Άνοιξε το GloryFit, συγχρόνισε το ρολόι και δοκίμασε ξανά."
+        }
+        return daily
+    }
+
     suspend fun syncDailySteps(
         context: Context,
         client: HealthConnectClient,
@@ -206,33 +258,16 @@ object ActivityCloud {
         // Use absolute instants for the Health Connect range. Mixing local
         // LocalDateTime boundaries with the provider's current clock can
         // produce an invalid range on devices with clock/time-zone changes.
-        val zone = ZoneId.systemDefault()
-        val start = ZonedDateTime.now(zone)
-            .toLocalDate()
-            .minusDays(days - 1)
-            .atStartOfDay(zone)
-            .toInstant()
+        val zone = ZoneId.of("Europe/Athens")
+        val today = ZonedDateTime.now(zone).toLocalDate()
+        val startDate = today.minusDays(days - 1)
+        val start = startDate.atStartOfDay(zone).toInstant()
         val end = java.time.Instant.now()
         require(start.isBefore(end)) {
             "Μη έγκυρο χρονικό διάστημα συγχρονισμού. Έλεγξε ημερομηνία και ώρα συσκευής."
         }
-        val totals = client.aggregateGroupByPeriod(
-            AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(start, end),
-                timeRangeSlicer = Period.ofDays(1)
-            )
-        )
-        val daily = JSONArray()
-        totals.forEach { bucket ->
-            val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
-            daily.put(
-                JSONObject()
-                    .put("date", bucket.startTime.toLocalDate().toString())
-                    .put("steps", total.coerceIn(0L, 100000L))
-            )
-        }
-        if (daily.length() == 0) return JSONObject().put("ok", true).put("saved", 0)
+        val totals = readGloryFitDailySteps(client, start, end, zone)
+        val daily = buildGloryFitDailyRows(startDate, today, totals)
         return request(
             "activity-sync",
             JSONObject().put("action", "sync").put("days", daily),
@@ -243,23 +278,14 @@ object ActivityCloud {
     suspend fun syncZeldaDailySteps(context: Context, client: HealthConnectClient, days: Long = 7): JSONObject {
         require(days in 1..60)
         val token = readZeldaToken(context) ?: throw IllegalStateException("Σύνδεσε πρώτα το Zelda από τις Ρυθμίσεις του παιχνιδιού.")
-        val zone = ZoneId.systemDefault()
-        val start = ZonedDateTime.now(zone).toLocalDate().minusDays(days - 1).atStartOfDay(zone).toInstant()
+        val zone = ZoneId.of("Europe/Athens")
+        val today = ZonedDateTime.now(zone).toLocalDate()
+        val startDate = today.minusDays(days - 1)
+        val start = startDate.atStartOfDay(zone).toInstant()
         val end = java.time.Instant.now()
         require(start.isBefore(end)) { "Μη έγκυρο χρονικό διάστημα συγχρονισμού." }
-        val totals = client.aggregateGroupByPeriod(
-            AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(start, end),
-                timeRangeSlicer = Period.ofDays(1)
-            )
-        )
-        val daily = JSONArray()
-        totals.forEach { bucket ->
-            val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
-            daily.put(JSONObject().put("date", bucket.startTime.toLocalDate().toString()).put("steps", total.coerceIn(0L, 100000L)))
-        }
-        if (daily.length() == 0) return JSONObject().put("ok", true).put("saved", 0)
+        val totals = readGloryFitDailySteps(client, start, end, zone)
+        val daily = buildGloryFitDailyRows(startDate, today, totals)
         return request("activity-sync", JSONObject().put("action", "zeldaDeviceSync").put("days", daily), token)
     }
 }
