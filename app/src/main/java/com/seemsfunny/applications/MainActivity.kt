@@ -42,6 +42,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
+import com.seemsfunny.applications.feature.activity.ActivityBackgroundSync
 import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
 import com.seemsfunny.applications.feature.tvguide.TVGuideFeatureScreen
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
+  runCatching { ActivityBackgroundSync.cancel(applicationContext) }
   incomingPairCode = extractPairCode(intent)
   incomingPairTarget = extractPairTarget(intent)
   incomingModule = extractModule(intent)
