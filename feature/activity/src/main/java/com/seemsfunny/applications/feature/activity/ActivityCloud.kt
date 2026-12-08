@@ -30,6 +30,7 @@ object ActivityCloud {
     private const val KEY_ALIAS = "seemsfunny.activity.member.v1"
     private const val PREFS = "activity-cloud-secure"
     private const val TOKEN = "member-token"
+    private const val ZELDA_TOKEN = "zelda-device-token"
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -81,7 +82,33 @@ object ActivityCloud {
         }
     }
 
+    private fun saveZeldaToken(context: Context, token: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ZELDA_TOKEN, packed).commit())
+    }
+
+    private fun readZeldaToken(context: Context): String? {
+        val packed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ZELDA_TOKEN, null) ?: return null
+        return try {
+            val parts = packed.split(":", limit = 2)
+            require(parts.size == 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)))
+            String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clearZeldaToken(context)
+            null
+        }
+    }
+
     fun hasToken(context: Context): Boolean = !readToken(context).isNullOrBlank()
+    fun hasZeldaToken(context: Context): Boolean = !readZeldaToken(context).isNullOrBlank()
+    fun clearZeldaToken(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ZELDA_TOKEN).apply()
+    }
 
     fun clearToken(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -136,6 +163,22 @@ object ActivityCloud {
         }
         saveToken(context, token)
         return result.optJSONObject("member")?.optString("name").orEmpty()
+    }
+
+    fun exchangeZeldaPairCode(context: Context, code: String): String {
+        require(code.matches(Regex("^[0-9a-f]{64}$"))) { "Ο σύνδεσμος Zelda δεν είναι έγκυρος." }
+        val result = request("activity-sync", JSONObject().put("action", "exchangeZeldaDevicePairCode").put("pairCode", code))
+        val token = result.optString("zeldaDeviceToken")
+        require(token.matches(Regex("^[0-9a-f]{64}$"))) { "Η σύνδεση Zelda δεν επέστρεψε έγκυρο token." }
+        saveZeldaToken(context, token)
+        return result.optString("playerName")
+    }
+
+    fun logoutZelda(context: Context) {
+        val token = readZeldaToken(context)
+        try {
+            if (token != null) request("activity-sync", JSONObject().put("action", "zeldaDeviceLogout"), token)
+        } finally { clearZeldaToken(context) }
     }
 
     fun logout(context: Context) {
@@ -195,5 +238,28 @@ object ActivityCloud {
             JSONObject().put("action", "sync").put("days", daily),
             token
         )
+    }
+
+    suspend fun syncZeldaDailySteps(context: Context, client: HealthConnectClient, days: Long = 7): JSONObject {
+        require(days in 1..60)
+        val token = readZeldaToken(context) ?: throw IllegalStateException("Σύνδεσε πρώτα το Zelda από τις Ρυθμίσεις του παιχνιδιού.")
+        val zone = ZoneId.systemDefault()
+        val start = ZonedDateTime.now(zone).toLocalDate().minusDays(days - 1).atStartOfDay(zone).toInstant()
+        val end = java.time.Instant.now()
+        require(start.isBefore(end)) { "Μη έγκυρο χρονικό διάστημα συγχρονισμού." }
+        val totals = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+                timeRangeSlicer = Period.ofDays(1)
+            )
+        )
+        val daily = JSONArray()
+        totals.forEach { bucket ->
+            val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: 0L
+            daily.put(JSONObject().put("date", bucket.startTime.toLocalDate().toString()).put("steps", total.coerceIn(0L, 100000L)))
+        }
+        if (daily.length() == 0) return JSONObject().put("ok", true).put("saved", 0)
+        return request("activity-sync", JSONObject().put("action", "zeldaDeviceSync").put("days", daily), token)
     }
 }
