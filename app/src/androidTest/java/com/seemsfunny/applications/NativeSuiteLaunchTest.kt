@@ -18,7 +18,7 @@ class NativeSuiteLaunchTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun openLauncherEntry(title: String) {
-        composeRule.onNodeWithText(title).performClick()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
         }
