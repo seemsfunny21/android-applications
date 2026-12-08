@@ -309,7 +309,7 @@ fun ActivityFeatureScreen(
     }
 
     // Refresh the last seven days whenever the Activity screen opens with
-    // both the Health Connect permission and a linked cycling profile.
+    // the Health Connect permission and at least one linked Voltes or Zelda account.
     LaunchedEffect(connected, zeldaConnected, permissionGranted) {
         if ((connected || zeldaConnected) && permissionGranted && !autoSyncStarted) {
             autoSyncStarted = true
@@ -538,13 +538,13 @@ fun ActivityFeatureScreen(
                     ) { Text("Σημερινά βήματα") }
                 }
                 Text(
-                    "Για σύνδεση λογαριασμού: άνοιξε την Ποδηλασία στο browser, μπες στο προφίλ σου και επίλεξε «Σύνδεση Activity με το προφίλ μου». Ο σύνδεσμος θα ανοίξει αυτόματα αυτή την εφαρμογή.",
+                    "Για σύνδεση: άνοιξε την Ποδηλασία ή το Zelda Traveler στο browser, συνδέσου στον λογαριασμό σου και δημιούργησε σύνδεσμο Activity από τις ρυθμίσεις. Ο σύνδεσμος θα ανοίξει αυτόματα αυτή την εφαρμογή.",
                     color = Color(0xFFB8C7D9),
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (connected || zeldaConnected) {
                     Button(enabled = permissionGranted && !loading, onClick = { syncHistory(7) }) {
-                        Text("Συγχρονισμός 7 ημερών + ανταμοιβές")
+                        Text(if (connected) "Συγχρονισμός 7 ημερών + ανταμοιβές" else "Συγχρονισμός 7 ημερών")
                     }
                     if (connected) Button(enabled = !loading, onClick = { disconnect() }) {
                         Text("Αποσύνδεση Ποδηλασίας")
