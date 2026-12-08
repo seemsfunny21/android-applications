@@ -356,7 +356,7 @@ fun ActivityFeatureScreen(
             try {
                 val total = withContext(Dispatchers.IO) {
                     val client = HealthConnectClient.getOrCreate(context)
-                    ActivityCloud.readGloryFitTodaySteps(client)
+                    ActivityCloud.readHealthConnectTodaySteps(client)
                 }
                 steps = total.coerceAtLeast(0L)
                 message = "Η σημερινή μέτρηση διαβάστηκε από το Health Connect."
