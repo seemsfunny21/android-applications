@@ -1,7 +1,6 @@
 package com.seemsfunny.applications.feature.zelda
 
 import android.content.Intent
-import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -80,6 +79,7 @@ fun ZeldaFeatureScreen(onBack: () -> Unit) {
         onDispose {
             webView.stopLoading()
             webView.onPause()
+            webView.destroy()
         }
     }
     Column(
