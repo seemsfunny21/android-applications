@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "SeemsFunnyApplications"
 
 include(":app")
+include(":activity-app")
 include(":core:shared")
 include(":feature:admin")
 include(":feature:voltes")
