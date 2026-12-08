@@ -408,6 +408,16 @@ object PrivateStore {
     }
 }
 
+object ActivityBackgroundSync {
+    private const val WORK_NAME = "activity-night-sync"
+
+    // Cancel legacy work created by older APKs. New builds never schedule it.
+    fun cancel(context: Context) {
+        PrivateStore.setEnabled(context, false)
+        androidx.work.WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+    }
+}
+
 class ActivitySyncWorker(
     context: Context,
     params: WorkerParameters
