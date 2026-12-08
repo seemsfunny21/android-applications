@@ -258,27 +258,21 @@ object ActivityCloud {
         return daily
     }
 
-    suspend fun syncDailySteps(
-        context: Context,
+    suspend fun readHealthConnectDailyRows(
         client: HealthConnectClient,
         days: Long = 7
-    ): JSONObject {
-        require(days in 1..60)
-        val token = readToken(context)
-            ?: throw IllegalStateException("Σύνδεσε πρώτα το προφίλ της Ποδηλασίας.")
-        // Use absolute instants for the Health Connect range. Mixing local
-        // LocalDateTime boundaries with the provider's current clock can
-        // produce an invalid range on devices with clock/time-zone changes.
+    ): JSONArray {
+        require(days in 1..30) { "Η περίοδος συγχρονισμού μπορεί να είναι από 1 έως 30 ημέρες." }
         val zone = ZoneId.of("Europe/Athens")
         val today = ZonedDateTime.now(zone).toLocalDate()
         val startDate = today.minusDays(days - 1)
-        val start = startDate.atStartOfDay(zone).toInstant()
-        val end = java.time.Instant.now()
-        require(start.isBefore(end)) {
-            "Μη έγκυρο χρονικό διάστημα συγχρονισμού. Έλεγξε ημερομηνία και ώρα συσκευής."
-        }
         val totals = readHealthConnectDailySteps(client, startDate, today, zone)
-        val daily = buildHealthConnectDailyRows(startDate, today, totals)
+        return buildHealthConnectDailyRows(startDate, today, totals)
+    }
+
+    suspend fun syncDailySteps(context: Context, daily: JSONArray): JSONObject {
+        val token = readToken(context)
+            ?: throw IllegalStateException("Δεν υπάρχει εξουσιοδοτημένη εφαρμογή για συγχρονισμό.")
         return request(
             "activity-sync",
             JSONObject().put("action", "sync").put("days", daily),
@@ -286,17 +280,31 @@ object ActivityCloud {
         )
     }
 
-    suspend fun syncZeldaDailySteps(context: Context, client: HealthConnectClient, days: Long = 7): JSONObject {
-        require(days in 1..60)
-        val token = readZeldaToken(context) ?: throw IllegalStateException("Σύνδεσε πρώτα το Zelda από τις Ρυθμίσεις του παιχνιδιού.")
-        val zone = ZoneId.of("Europe/Athens")
-        val today = ZonedDateTime.now(zone).toLocalDate()
-        val startDate = today.minusDays(days - 1)
-        val start = startDate.atStartOfDay(zone).toInstant()
-        val end = java.time.Instant.now()
-        require(start.isBefore(end)) { "Μη έγκυρο χρονικό διάστημα συγχρονισμού." }
-        val totals = readHealthConnectDailySteps(client, startDate, today, zone)
-        val daily = buildHealthConnectDailyRows(startDate, today, totals)
-        return request("activity-sync", JSONObject().put("action", "zeldaDeviceSync").put("days", daily), token)
+    suspend fun syncZeldaDailySteps(context: Context, daily: JSONArray): JSONObject {
+        val token = readZeldaToken(context)
+            ?: throw IllegalStateException("Δεν υπάρχει εξουσιοδοτημένη εφαρμογή για συγχρονισμό.")
+        return request(
+            "activity-sync",
+            JSONObject().put("action", "zeldaDeviceSync").put("days", daily),
+            token
+        )
+    }
+
+    suspend fun syncDailySteps(
+        context: Context,
+        client: HealthConnectClient,
+        days: Long = 7
+    ): JSONObject {
+        val daily = readHealthConnectDailyRows(client, days)
+        return syncDailySteps(context, daily)
+    }
+
+    suspend fun syncZeldaDailySteps(
+        context: Context,
+        client: HealthConnectClient,
+        days: Long = 7
+    ): JSONObject {
+        val daily = readHealthConnectDailyRows(client, days)
+        return syncZeldaDailySteps(context, daily)
     }
 }
