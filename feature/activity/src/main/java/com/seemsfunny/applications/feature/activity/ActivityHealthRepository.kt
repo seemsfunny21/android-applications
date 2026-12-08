@@ -106,11 +106,8 @@ object HealthReader {
             )
         }
 
-        if (HealthPermission.getReadPermission(StepsRecord::class) in granted) {
-            read<StepsRecord>(client, filter) {
-                add(it, "steps", it.startTime, it.endTime, it.count.toDouble())
-            }
-        }
+        // Steps are stored as Health Connect aggregated daily totals by ActivityCloud.
+        // Reading raw StepsRecord rows here would duplicate overlapping phone/watch sources.
         if (HealthPermission.getReadPermission(HeartRateRecord::class) in granted) {
             read<HeartRateRecord>(client, filter) { record ->
                 record.samples.forEachIndexed { index, sample ->
