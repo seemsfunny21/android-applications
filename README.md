@@ -10,7 +10,7 @@ A single native Android application containing the SeemsFunny app suite.
 - Gradle Kotlin DSL
 - Minimum Android version: Android 8.0 (API 26)
 
-This repository is native Android only. It does not use HTML, CSS, JavaScript, React, a browser shell, or WebView.
+The suite is a native Android application built with Kotlin and Jetpack Compose. Zelda Traveler is embedded as a WebView so the existing web game, media, Supabase account system, and quest logic remain the canonical implementation.
 
 ## Included application areas
 
@@ -27,6 +27,7 @@ This repository is native Android only. It does not use HTML, CSS, JavaScript, R
 11. Leave management (Adeies)
 12. Staff
 13. Games
+14. Zelda Traveler (embedded web app)
 
 Each area has its own Gradle feature module. The Activity entry remains available from the home screen and will share the cycling/activity data layer where appropriate.
 
