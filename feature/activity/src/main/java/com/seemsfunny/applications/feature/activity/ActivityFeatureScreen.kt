@@ -134,9 +134,16 @@ fun ActivityFeatureScreen(
     }
 
     fun sumToday(type: String): String {
-        val today = LocalDate.now().toString()
+        val zone = ZoneId.of("Europe/Athens")
+        val today = LocalDate.now(zone)
         val total = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
-            .filter { it.optString("type") == type && it.optString("start").startsWith(today) && (type == "steps" || selectedSource.isBlank() || it.optString("source") == selectedSource) }
+            .filter { row ->
+                val rowDate = runCatching {
+                    Instant.parse(row.optString("start")).atZone(zone).toLocalDate()
+                }.getOrNull()
+                row.optString("type") == type && rowDate == today &&
+                    (type == "steps" || selectedSource.isBlank() || row.optString("source") == selectedSource)
+            }
             .sumOf { it.optDouble("value", 0.0) }
         return String.format(java.util.Locale("el", "GR"), "%.1f", total)
     }
