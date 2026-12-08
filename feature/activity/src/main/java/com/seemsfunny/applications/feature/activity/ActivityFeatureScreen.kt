@@ -86,7 +86,6 @@ fun ActivityFeatureScreen(
     val stepsPermission = remember { HealthPermission.getReadPermission(StepsRecord::class) }
     var providerStatus by remember { mutableStateOf("Έλεγχος Health Connect…") }
     var permissionGranted by remember { mutableStateOf(false) }
-    var allPermissionsGranted by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var zeldaConnected by remember { mutableStateOf(false) }
     var autoSyncStarted by remember { mutableStateOf(false) }
@@ -236,7 +235,6 @@ fun ActivityFeatureScreen(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         permissionGranted = stepsPermission in granted
-        allPermissionsGranted = HealthReader.permissions.all { it in granted }
         message = "Επιτράπηκαν ${granted.intersect(HealthReader.permissions).size} από " +
             "${HealthReader.permissions.size} κατηγορίες μετρήσεων."
     }
@@ -255,7 +253,6 @@ fun ActivityFeatureScreen(
                 val client = HealthConnectClient.getOrCreate(context)
                 val granted = client.permissionController.getGrantedPermissions()
                 permissionGranted = stepsPermission in granted
-                allPermissionsGranted = HealthReader.permissions.all { it in granted }
                 connected = withContext(Dispatchers.IO) { ActivityCloud.hasToken(context) }
                 zeldaConnected = withContext(Dispatchers.IO) { ActivityCloud.hasZeldaToken(context) }
             }.onFailure {
