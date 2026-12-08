@@ -226,6 +226,14 @@ object ActivityCloud {
         return totals
     }
 
+    suspend fun readGloryFitTodaySteps(client: HealthConnectClient): Long {
+        val zone = ZoneId.of("Europe/Athens")
+        val today = ZonedDateTime.now(zone).toLocalDate()
+        val start = today.atStartOfDay(zone).toInstant()
+        val totals = readGloryFitDailySteps(client, start, java.time.Instant.now(), zone)
+        return (totals[today] ?: 0L).coerceIn(0L, 100000L)
+    }
+
     private fun buildGloryFitDailyRows(
         startDate: LocalDate,
         endDate: LocalDate,
