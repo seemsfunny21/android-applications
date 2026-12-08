@@ -310,8 +310,11 @@ fun ActivityFeatureScreen(
 
     // Refresh the last seven days whenever the Activity screen opens with
     // both the Health Connect permission and a linked cycling profile.
-    LaunchedEffect(connected, zeldaConnected, permissionGranted) {
-        if ((connected || zeldaConnected) && permissionGranted && !autoSyncStarted) {
+    // Opening Activity may refresh the ordinary Activity profile once.
+    // A Zelda device pairing must never start an automatic step upload:
+    // Zelda receives data only after the user explicitly presses Sync.
+    LaunchedEffect(connected, permissionGranted) {
+        if (connected && permissionGranted && !autoSyncStarted) {
             autoSyncStarted = true
             loading = true
             message = "Αυτόματος συγχρονισμός κατά το άνοιγμα της Δραστηριότητας…"
@@ -324,18 +327,13 @@ fun ActivityFeatureScreen(
                         HealthReader.collect(client, 7),
                         generation
                     )
-                    var saved = 0
-                    var coins = 0
-                    if (connected) {
-                        val cloud = ActivityCloud.syncDailySteps(context, client, 7)
-                        saved += cloud.optInt("saved")
-                        val rewards = cloud.optJSONArray("rewards")
-                        if (rewards != null) coins += (0 until rewards.length()).sumOf { index ->
+                    val cloud = ActivityCloud.syncDailySteps(context, client, 7)
+                    val rewards = cloud.optJSONArray("rewards")
+                    val coins = if (rewards == null) 0 else
+                        (0 until rewards.length()).sumOf { index ->
                             rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                         }
-                    }
-                    if (zeldaConnected) saved += ActivityCloud.syncZeldaDailySteps(context, client, 7).optInt("saved")
-                    Triple(local.getJSONArray("records").length(), saved, coins)
+                    Triple(local.getJSONArray("records").length(), cloud.optInt("saved"), coins)
                 }
                 refreshLocalRecords()
                 historyRecords = summary.first.toLong()
