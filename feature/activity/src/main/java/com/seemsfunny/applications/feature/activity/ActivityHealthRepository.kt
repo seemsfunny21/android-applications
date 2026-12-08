@@ -433,6 +433,9 @@ class ActivitySyncWorker(
             if (ActivityCloud.hasToken(applicationContext)) {
                 ActivityCloud.syncDailySteps(applicationContext, client, 30)
             }
+            if (ActivityCloud.hasZeldaToken(applicationContext)) {
+                ActivityCloud.syncZeldaDailySteps(applicationContext, client, 30)
+            }
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
