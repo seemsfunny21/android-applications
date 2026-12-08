@@ -478,7 +478,7 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
   }
   }
  } else if(selected=="activity") {
-  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,pairTarget=pairTarget,onPairCodeHandled={ onPairCodeHandled(); if (pairTarget=="zelda") selected="zelda" })
+  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,pairTarget=pairTarget,onPairCodeHandled={ onPairCodeHandled() })
  } else if(selected=="voltes") {
   VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
  } else if(selected=="reminders") {
