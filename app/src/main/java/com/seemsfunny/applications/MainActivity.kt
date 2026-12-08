@@ -53,6 +53,7 @@ import com.seemsfunny.applications.feature.admin.AdminFeatureScreen
 import com.seemsfunny.applications.feature.staff.StaffFeatureScreen
 import com.seemsfunny.applications.feature.adeies.AdeiesFeatureScreen
 import com.seemsfunny.applications.feature.games.GamesFeatureScreen
+import com.seemsfunny.applications.feature.zelda.ZeldaFeatureScreen
 import gr.seemsfunny.activitybridge.NativeAuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ private val appEntries = listOf(
  AppEntry("weather","Καιρός","🌤️"), AppEntry("tvguide","Πρόγραμμα τηλεόρασης","📺"),
  AppEntry("predictions","Προβλέψεις","🎯"), AppEntry("apothiki","Αποθήκη","📦"),
  AppEntry("adeies","Άδειες","📅"), AppEntry("staff","Προσωπικό","👥"),
- AppEntry("games","Παιχνίδια","🎮")
+ AppEntry("games","Παιχνίδια","🎮"), AppEntry("zelda","Zelda Traveler","🗡️")
 )
 
 class MainActivity : ComponentActivity() {
@@ -308,6 +309,11 @@ private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, 
                 path(floatArrayOf(7f,7f),floatArrayOf(17f,7f),floatArrayOf(20f,9f),floatArrayOf(22f,17f),floatArrayOf(20f,20f),floatArrayOf(17f,19f),floatArrayOf(14f,16f),floatArrayOf(10f,16f),floatArrayOf(7f,19f),floatArrayOf(4f,20f),floatArrayOf(2f,17f),floatArrayOf(4f,9f),close=true)
                 line(6f,10f,6f,15f); line(3.5f,12.5f,8.5f,12.5f); circle(16f,11f,0.7f); circle(19f,14f,0.7f)
             }
+            "zelda" -> {
+                path(floatArrayOf(12f,2f),floatArrayOf(6f,11f),floatArrayOf(18f,11f),close=true)
+                path(floatArrayOf(5f,13f),floatArrayOf(1f,21f),floatArrayOf(10f,21f),close=true)
+                path(floatArrayOf(19f,13f),floatArrayOf(14f,21f),floatArrayOf(23f,21f),close=true)
+            }
             else -> {
                 path(floatArrayOf(12f,2f),floatArrayOf(21f,6f),floatArrayOf(21f,12f),floatArrayOf(19f,17f),floatArrayOf(12f,22f),floatArrayOf(5f,17f),floatArrayOf(3f,12f),floatArrayOf(3f,6f),close=true)
                 path(floatArrayOf(8f,12f),floatArrayOf(11f,15f),floatArrayOf(16f,9f))
@@ -496,6 +502,8 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
   AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="games") {
   GamesFeatureScreen(context=context,onBack={selected=null})
+ } else if(selected=="zelda") {
+  ZeldaFeatureScreen(onBack={selected=null})
  } else {
   val entry=appEntries.first { it.id==selected }
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
