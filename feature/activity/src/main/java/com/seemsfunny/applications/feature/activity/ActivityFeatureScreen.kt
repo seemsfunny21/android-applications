@@ -50,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
@@ -75,9 +74,6 @@ import org.json.JSONObject
 
 private val activityPanel = Color(0xFF12223B)
 private val activityAccent = Color(0xFF9BCAFF)
-private const val backgroundReadPermission =
-    "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
-
 @Composable
 fun ActivityFeatureScreen(
     onBack: () -> Unit,
@@ -94,7 +90,6 @@ fun ActivityFeatureScreen(
     var connected by remember { mutableStateOf(false) }
     var zeldaConnected by remember { mutableStateOf(false) }
     var autoSyncStarted by remember { mutableStateOf(false) }
-    var backgroundEnabled by remember { mutableStateOf(false) }
     var historyRecords by remember { mutableLongStateOf(0L) }
     var steps by remember { mutableLongStateOf(0L) }
     var localRecords by remember { mutableStateOf(JSONArray()) }
@@ -112,7 +107,7 @@ fun ActivityFeatureScreen(
     var loading by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf("today") }
     var message by remember {
-        mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
+        mutableStateOf("Σύνδεσε το Health Connect και δώσε άδεια ανάγνωσης βημάτων.")
     }
 
     suspend fun refreshLocalRecords() {
@@ -142,7 +137,7 @@ fun ActivityFeatureScreen(
     fun sumToday(type: String): String {
         val today = LocalDate.now().toString()
         val total = (0 until localRecords.length()).mapNotNull { localRecords.optJSONObject(it) }
-            .filter { it.optString("type") == type && it.optString("start").startsWith(today) && (selectedSource.isBlank() || it.optString("source") == selectedSource) }
+            .filter { it.optString("type") == type && it.optString("start").startsWith(today) && (type == "steps" || selectedSource.isBlank() || it.optString("source") == selectedSource) }
             .sumOf { it.optDouble("value", 0.0) }
         return String.format(java.util.Locale("el", "GR"), "%.1f", total)
     }
@@ -246,20 +241,8 @@ fun ActivityFeatureScreen(
             "${HealthReader.permissions.size} κατηγορίες μετρήσεων."
     }
 
-    val backgroundLauncher = rememberLauncherForActivityResult(
-        contract = PermissionController.createRequestPermissionResultContract()
-    ) { granted ->
-        backgroundEnabled = backgroundReadPermission in granted
-        if (backgroundEnabled) {
-            runCatching { ActivityBackgroundSync.schedule(context) }
-                .onSuccess { message = "Ενεργοποιήθηκε ο ημερήσιος συγχρονισμός περίπου στις 22:00." }
-                .onFailure { message = it.message ?: "Δεν ήταν δυνατός ο προγραμματισμός." }
-        } else {
-            message = "Δεν δόθηκε άδεια αυτόματης ανάγνωσης στο παρασκήνιο."
-        }
-    }
-
     LaunchedEffect(Unit) {
+        runCatching { ActivityBackgroundSync.cancel(context) }
         val status = HealthConnectClient.getSdkStatus(context)
         providerStatus = when (status) {
             HealthConnectClient.SDK_AVAILABLE -> "Το Health Connect είναι διαθέσιμο."
@@ -273,8 +256,6 @@ fun ActivityFeatureScreen(
                 val granted = client.permissionController.getGrantedPermissions()
                 permissionGranted = stepsPermission in granted
                 allPermissionsGranted = HealthReader.permissions.all { it in granted }
-                backgroundEnabled = backgroundReadPermission in granted &&
-                    withContext(Dispatchers.IO) { PrivateStore.enabled(context) }
                 connected = withContext(Dispatchers.IO) { ActivityCloud.hasToken(context) }
                 zeldaConnected = withContext(Dispatchers.IO) { ActivityCloud.hasZeldaToken(context) }
             }.onFailure {
@@ -287,18 +268,18 @@ fun ActivityFeatureScreen(
     LaunchedEffect(pairCode, pairTarget) {
         val code = pairCode ?: return@LaunchedEffect
         loading = true
-        message = if (pairTarget == "zelda") "Ολοκλήρωση ασφαλούς σύνδεσης με το Zelda…" else "Ολοκλήρωση ασφαλούς σύνδεσης με την Ποδηλασία…"
+        message = "Ολοκλήρωση ασφαλούς σύνδεσης…"
         try {
             if (pairTarget == "zelda") {
                 withContext(Dispatchers.IO) { ActivityCloud.exchangeZeldaPairCode(context, code) }
                 zeldaConnected = true
                 autoSyncStarted = false
-                message = "Το Activity συνδέθηκε με τον λογαριασμό Zelda. Τα βήματα θα καταχωρούνται σε αυτόν τον παίκτη."
+                message = "Η σύνδεση ολοκληρώθηκε. Η εφαρμογή είναι έτοιμη για άμεσο συγχρονισμό."
             } else {
                 val name = withContext(Dispatchers.IO) { ActivityCloud.exchangePairCode(context, code) }
                 connected = true
                 autoSyncStarted = false
-                message = if (name.isBlank()) "Το προφίλ της Ποδηλασίας συνδέθηκε επιτυχώς." else "Συνδέθηκε το προφίλ: $name."
+                message = "Η σύνδεση ολοκληρώθηκε. Η εφαρμογή είναι έτοιμη για άμεσο συγχρονισμό."
             }
         } catch (error: Exception) {
             message = error.message ?: if (pairTarget == "zelda") "Η σύνδεση Zelda απέτυχε. Δημιούργησε νέο σύνδεσμο από τις Ρυθμίσεις Zelda." else "Η σύνδεση απέτυχε. Δημιούργησε νέο σύνδεσμο από την Ποδηλασία."
@@ -317,30 +298,29 @@ fun ActivityFeatureScreen(
         if (connected && permissionGranted && !autoSyncStarted) {
             autoSyncStarted = true
             loading = true
-            message = "Αυτόματος συγχρονισμός κατά το άνοιγμα της Δραστηριότητας…"
+            message = "Ενημέρωση δεδομένων κατά το άνοιγμα της Δραστηριότητας…"
             try {
                 val summary = withContext(Dispatchers.IO) {
                     val client = HealthConnectClient.getOrCreate(context)
-                    val generation = PrivateStore.generation(context)
-                    val local = PrivateStore.merge(
-                        context,
-                        HealthReader.collect(client, 7),
-                        generation
-                    )
-                    val cloud = ActivityCloud.syncDailySteps(context, client, 7)
+                    val daily = ActivityCloud.readHealthConnectDailyRows(client, 7)
+                    val incoming = HealthReader.collect(client, 7)
+                    appendAggregatedStepRows(incoming, daily)
+                    val local = PrivateStore.merge(context, incoming, PrivateStore.generation(context))
+                    val cloud = ActivityCloud.syncDailySteps(context, daily)
                     val rewards = cloud.optJSONArray("rewards")
                     val coins = if (rewards == null) 0 else
                         (0 until rewards.length()).sumOf { index ->
                             rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                         }
-                    Triple(local.getJSONArray("records").length(), cloud.optInt("saved"), coins)
+                    val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
+                    intArrayOf(local.getJSONArray("records").length(), cloud.optInt("saved"), coins, todaySteps.toInt())
                 }
                 refreshLocalRecords()
-                historyRecords = summary.first.toLong()
-                message = "Αυτόματος συγχρονισμός ολοκληρώθηκε: " +
-                    "${summary.second} ημερήσια σύνολα, ${summary.third} νέα νομίσματα."
+                historyRecords = summary[0].toLong()
+                steps = summary[3].toLong()
+                message = "Η ενημέρωση ολοκληρώθηκε: ${summary[1]} ημερήσια σύνολα, ${summary[2]} νέα νομίσματα."
             } catch (error: Exception) {
-                message = error.message ?: "Ο αυτόματος συγχρονισμός απέτυχε."
+                message = error.message ?: "Η ενημέρωση απέτυχε."
             } finally {
                 loading = false
             }
@@ -366,90 +346,76 @@ fun ActivityFeatureScreen(
         }
     }
 
-    fun syncHistory(days: Long) {
+    LaunchedEffect(permissionGranted) {
+        if (permissionGranted) readTodaySteps()
+    }
+
+    fun appendAggregatedStepRows(target: JSONArray, daily: JSONArray) {
+        val zone = ZoneId.of("Europe/Athens")
+        for (index in 0 until daily.length()) {
+            val row = daily.optJSONObject(index) ?: continue
+            val date = runCatching { LocalDate.parse(row.optString("date")) }.getOrNull() ?: continue
+            val start = date.atStartOfDay(zone).toInstant()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+            target.put(
+                JSONObject()
+                    .put("source", "Health Connect · Συγκεντρωτικό")
+                    .put("type", "steps")
+                    .put("start", start.toString())
+                    .put("end", end.toString())
+                    .put("value", row.optLong("steps").coerceAtLeast(0L).toDouble())
+                    .put("id", "health-connect-aggregate:$date")
+            )
+        }
+    }
+
+    fun syncImmediately() {
+        if (!connected && !zeldaConnected) {
+            message = "Δεν υπάρχει ακόμη εξουσιοδοτημένη εφαρμογή για συγχρονισμό."
+            return
+        }
         scope.launch {
             loading = true
-            message = "Ανάγνωση και ασφαλής αποθήκευση ιστορικού…"
+            message = "Άμεσος συγχρονισμός από το Health Connect…"
             try {
                 val result = withContext(Dispatchers.IO) {
                     val client = HealthConnectClient.getOrCreate(context)
-                    val generation = PrivateStore.generation(context)
-                    val incoming = HealthReader.collect(client, days)
-                    val local = PrivateStore.merge(context, incoming, generation)
-                    var savedToCloud = 0
-                    if (connected) savedToCloud += ActivityCloud.syncDailySteps(context, client, minOf(days, 60)).optInt("saved")
-                    if (zeldaConnected) savedToCloud += ActivityCloud.syncZeldaDailySteps(context, client, minOf(days, 60)).optInt("saved")
-                    Triple(local.getJSONArray("records").length(), incoming.length(), savedToCloud)
+                    val daily = ActivityCloud.readHealthConnectDailyRows(client, 7)
+                    val incoming = HealthReader.collect(client, 7)
+                    appendAggregatedStepRows(incoming, daily)
+                    val local = PrivateStore.merge(context, incoming, PrivateStore.generation(context))
+                    var sentApps = 0
+                    var failedApps = 0
+                    var savedRows = 0
+                    var coins = 0
+                    if (connected) {
+                        try {
+                            val response = ActivityCloud.syncDailySteps(context, daily)
+                            sentApps++
+                            savedRows += response.optInt("saved")
+                            val rewards = response.optJSONArray("rewards")
+                            if (rewards != null) coins += (0 until rewards.length()).sumOf { index ->
+                                rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
+                            }
+                        } catch (_: Exception) { failedApps++ }
+                    }
+                    if (zeldaConnected) {
+                        try {
+                            val response = ActivityCloud.syncZeldaDailySteps(context, daily)
+                            sentApps++
+                            savedRows += response.optInt("saved")
+                        } catch (_: Exception) { failedApps++ }
+                    }
+                    val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
+                    intArrayOf(local.getJSONArray("records").length(), incoming.length(), sentApps, failedApps, savedRows, coins, todaySteps.toInt())
                 }
                 refreshLocalRecords()
-                historyRecords = result.first.toLong()
-                message = "Τοπικό κρυπτογραφημένο ιστορικό: ${result.first} μετρήσεις. " +
-                    "Νέες μετρήσεις περιόδου: ${result.second}. " +
-                    if (connected || zeldaConnected) "Ημερήσια σύνολα βημάτων που στάλθηκαν στους συνδεδεμένους λογαριασμούς: ${result.third}."
-                    else "Δεν στάλθηκαν δεδομένα σε λογαριασμό."
+                historyRecords = result[0].toLong()
+                steps = result[6].toLong()
+                message = "Άμεσος συγχρονισμός: ${result[2]} συνδεδεμένες εφαρμογές ενημερώθηκαν, " +
+                    "${result[3]} αποτυχίες, ${result[4]} ημερήσια σύνολα. Νέα νομίσματα: ${result[5]}."
             } catch (error: Exception) {
-                message = error.message
-                    ?: "Αποτυχία συγχρονισμού. Έλεγξε τις άδειες Health Connect."
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    fun enableNightlySync() {
-        scope.launch {
-            try {
-                val client = HealthConnectClient.getOrCreate(context)
-                val feature = client.features.getFeatureStatus(
-                    HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
-                )
-                if (feature != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) {
-                    message = "Η συσκευή δεν υποστηρίζει αυτόματη ανάγνωση Health Connect στο παρασκήνιο."
-                    return@launch
-                }
-                val granted = client.permissionController.getGrantedPermissions()
-                if (HealthReader.permissions.intersect(granted).isEmpty()) {
-                    message = "Δώσε πρώτα άδεια σε τουλάχιστον μία κατηγορία μετρήσεων."
-                    permissionsLauncher.launch(HealthReader.permissions)
-                    return@launch
-                }
-                if (backgroundReadPermission in granted) {
-                    ActivityBackgroundSync.schedule(context)
-                    backgroundEnabled = true
-                    message = "Ενεργοποιήθηκε ο ημερήσιος συγχρονισμός περίπου στις 22:00."
-                } else {
-                    backgroundLauncher.launch(setOf(backgroundReadPermission))
-                }
-            } catch (error: Exception) {
-                message = error.message ?: "Δεν ήταν δυνατή η ενεργοποίηση."
-            }
-        }
-    }
-
-    fun stopNightlySync() {
-        runCatching { ActivityBackgroundSync.cancel(context) }
-            .onSuccess {
-                backgroundEnabled = false
-                message = "Ο αυτόματος συγχρονισμός απενεργοποιήθηκε."
-            }
-            .onFailure {
-                message = it.message ?: "Δεν ήταν δυνατή η διακοπή του συγχρονισμού."
-            }
-    }
-
-    fun disconnect() {
-        scope.launch {
-            loading = true
-            try {
-                withContext(Dispatchers.IO) { ActivityCloud.logout(context) }
-                connected = false
-                autoSyncStarted = false
-                message = "Αποσυνδέθηκε το προφίλ της Ποδηλασίας από αυτή τη συσκευή."
-            } catch (error: Exception) {
-                connected = false
-                autoSyncStarted = false
-                withContext(Dispatchers.IO) { ActivityCloud.clearToken(context) }
-                message = error.message ?: "Το τοπικό token διαγράφηκε."
+                message = error.message ?: "Ο άμεσος συγχρονισμός απέτυχε. Έλεγξε τις άδειες Health Connect."
             } finally {
                 loading = false
             }
@@ -499,87 +465,22 @@ fun ActivityFeatureScreen(
             border = BorderStroke(1.dp, Color(0xFF293D5B)),
             colors = CardDefaults.cardColors(containerColor = activityPanel)
         ) {
-            Column(
-                Modifier.padding(15.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Σύνδεση δεδομένων",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
-                )
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Σύνδεση δεδομένων", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text(providerStatus, color = Color(0xFFB8C7D9))
                 Text(
-                    if (connected) "Προφίλ Ποδηλασίας: συνδεδεμένο" else "Προφίλ Ποδηλασίας: δεν έχει συνδεθεί",
-                    color = if (connected) activityAccent else Color(0xFF9FB4CC)
+                    "Συνδεδεμένες εφαρμογές: ${listOf(connected, zeldaConnected).count { it }}",
+                    color = activityAccent
                 )
+                Button(
+                    enabled = providerStatus == "Το Health Connect είναι διαθέσιμο." && !loading,
+                    onClick = { permissionsLauncher.launch(HealthReader.permissions) }
+                ) { Text("Άδειες μετρήσεων") }
                 Text(
-                    if (zeldaConnected) "Προφίλ Zelda: συνδεδεμένο" else "Προφίλ Zelda: δεν έχει συνδεθεί",
-                    color = if (zeldaConnected) Color(0xFF75D6A5) else Color(0xFF9FB4CC)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        enabled = providerStatus == "Το Health Connect είναι διαθέσιμο." && !loading,
-                        onClick = { permissionsLauncher.launch(HealthReader.permissions) }
-                    ) { Text("Άδειες μετρήσεων") }
-                    Button(
-                        enabled = permissionGranted && !loading,
-                        onClick = { readTodaySteps() }
-                    ) { Text("Σημερινά βήματα") }
-                }
-                Text(
-                    "Για σύνδεση λογαριασμού: άνοιξε την Ποδηλασία στο browser, μπες στο προφίλ σου και επίλεξε «Σύνδεση Activity με το προφίλ μου». Ο σύνδεσμος θα ανοίξει αυτόματα αυτή την εφαρμογή.",
+                    "Οι εφαρμογές συνδέονται από τις δικές τους ρυθμίσεις. Η Δραστηριότητα αναγνωρίζει αυτόματα τις εξουσιοδοτήσεις και στέλνει τα ίδια συγκεντρωτικά βήματα σε όλες.",
                     color = Color(0xFFB8C7D9),
                     style = MaterialTheme.typography.bodySmall
                 )
-                if (connected || zeldaConnected) {
-                    Button(enabled = permissionGranted && !loading, onClick = { syncHistory(7) }) {
-                        Text("Συγχρονισμός 7 ημερών + ανταμοιβές")
-                    }
-                    if (connected) Button(enabled = !loading, onClick = { disconnect() }) {
-                        Text("Αποσύνδεση Ποδηλασίας")
-                    }
-                    if (zeldaConnected) Button(enabled = !loading, onClick = {
-                        scope.launch {
-                            loading = true
-                            try {
-                                withContext(Dispatchers.IO) { ActivityCloud.logoutZelda(context) }
-                                zeldaConnected = false
-                                autoSyncStarted = false
-                                message = "Αποσυνδέθηκε ο λογαριασμός Zelda από αυτή τη συσκευή."
-                            } catch (error: Exception) {
-                                withContext(Dispatchers.IO) { ActivityCloud.clearZeldaToken(context) }
-                                zeldaConnected = false
-                                message = error.message ?: "Το token Zelda διαγράφηκε από τη συσκευή."
-                            } finally { loading = false }
-                        }
-                    }) { Text("Αποσύνδεση Zelda") }
-                } else {
-                    Button(
-                        enabled = allPermissionsGranted && !loading,
-                        onClick = { syncHistory(7) }
-                    ) { Text("Αποθήκευση τοπικού ιστορικού 7 ημερών") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(1) }) { Text("1 ημέρα") }
-                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(30) }) { Text("30 ημέρες") }
-                    Button(enabled = allPermissionsGranted && !loading, onClick = { syncHistory(365) }) { Text("365 ημέρες") }
-                }
-                Text(
-                    if (backgroundEnabled) "Αυτόματος συγχρονισμός: ενεργός"
-                    else "Αυτόματος συγχρονισμός: ανενεργός",
-                    color = if (backgroundEnabled) activityAccent else Color(0xFFB8C7D9)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        enabled = allPermissionsGranted && !loading,
-                        onClick = { enableNightlySync() }
-                    ) { Text("Ενεργοποίηση 22:00") }
-                    Button(
-                        enabled = backgroundEnabled && !loading,
-                        onClick = { stopNightlySync() }
-                    ) { Text("Διακοπή") }
-                }
             }
         }
         }
@@ -603,6 +504,15 @@ fun ActivityFeatureScreen(
                     "Τοπικό ιστορικό: $historyRecords μετρήσεις",
                     color = Color(0xFFB8C7D9)
                 )
+                Text(
+                    "Συνδεδεμένες εφαρμογές: ${listOf(connected, zeldaConnected).count { it }}",
+                    color = activityAccent
+                )
+                Button(
+                    enabled = permissionGranted && (connected || zeldaConnected) && !loading,
+                    onClick = { syncImmediately() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Άμεσος συγχρονισμός") }
             }
         }
         Card(
@@ -647,7 +557,7 @@ fun ActivityFeatureScreen(
                     ActivityMetric("Ποδηλατική ισχύς · W", latestValue("cycling_power"), Modifier.weight(1f))
                     ActivityMetric("Ύψος · m", latestValue("height"), Modifier.weight(1f))
                 }
-                Button(onClick = { selectedTab = "settings" }, modifier = Modifier.fillMaxWidth()) { Text("Σύνδεση και συγχρονισμός") }
+                Button(onClick = { selectedTab = "settings" }, modifier = Modifier.fillMaxWidth()) { Text("Ρυθμίσεις σύνδεσης") }
             }
         }
         }
@@ -745,8 +655,7 @@ fun ActivityFeatureScreen(
                                 localRecords = JSONArray()
                                 historyRecords = 0L
                                 steps = 0L
-                                backgroundEnabled = false
-                                message = "Το τοπικό ιστορικό διαγράφηκε."
+                                                message = "Το τοπικό ιστορικό διαγράφηκε."
                             } catch (error: Exception) { message = error.message ?: "Η διαγραφή απέτυχε." }
                             finally { loading = false; confirmClear = false }
                         }
@@ -775,7 +684,7 @@ fun ActivityFeatureScreen(
                         }.getOrDefault(false)
                     }
                     .sortedByDescending { it.optString("end") }.take(40)
-                if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και αποθήκευσε 7 ή 30 ημέρες.", color = Color(0xFFB8C7D9))
+                if (recent.isEmpty()) Text("Δεν υπάρχει ακόμη τοπικό ιστορικό. Δώσε άδειες και πάτησε «Άμεσος συγχρονισμός».", color = Color(0xFFB8C7D9))
                 recent.forEach { row ->
                     val label = when (row.optString("type")) {
                         "steps" -> "Βήματα"
