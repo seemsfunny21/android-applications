@@ -12,8 +12,8 @@ android {
         applicationId = "gr.seemsfunny.applications.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "2.0.9-native"
+        versionCode = 16
+        versionName = "2.1.0-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
