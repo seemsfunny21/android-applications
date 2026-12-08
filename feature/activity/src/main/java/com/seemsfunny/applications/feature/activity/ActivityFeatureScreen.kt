@@ -292,10 +292,12 @@ fun ActivityFeatureScreen(
             if (pairTarget == "zelda") {
                 withContext(Dispatchers.IO) { ActivityCloud.exchangeZeldaPairCode(context, code) }
                 zeldaConnected = true
+                autoSyncStarted = false
                 message = "Το Activity συνδέθηκε με τον λογαριασμό Zelda. Τα βήματα θα καταχωρούνται σε αυτόν τον παίκτη."
             } else {
                 val name = withContext(Dispatchers.IO) { ActivityCloud.exchangePairCode(context, code) }
                 connected = true
+                autoSyncStarted = false
                 message = if (name.isBlank()) "Το προφίλ της Ποδηλασίας συνδέθηκε επιτυχώς." else "Συνδέθηκε το προφίλ: $name."
             }
         } catch (error: Exception) {
