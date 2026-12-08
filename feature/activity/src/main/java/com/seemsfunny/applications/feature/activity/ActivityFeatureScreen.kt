@@ -112,7 +112,7 @@ fun ActivityFeatureScreen(
     var loading by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf("today") }
     var message by remember {
-        mutableStateOf("Σύνδεσε το Health Connect και το προφίλ της Ποδηλασίας.")
+        mutableStateOf("Σύνδεσε το Health Connect και επίλεξε λογαριασμό Ποδηλασίας ή Zelda.")
     }
 
     suspend fun refreshLocalRecords() {
