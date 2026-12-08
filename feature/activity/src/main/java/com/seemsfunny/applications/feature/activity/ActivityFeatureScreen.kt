@@ -639,7 +639,7 @@ fun ActivityFeatureScreen(
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
                 title = { Text("Διαγραφή τοπικού ιστορικού;") },
-                text = { Text("Θα διαγραφούν όλες οι κρυπτογραφημένες μετρήσεις αυτής της συσκευής και θα σταματήσει ο νυχτερινός συγχρονισμός.") },
+                text = { Text("Θα διαγραφούν όλες οι κρυπτογραφημένες μετρήσεις που είναι αποθηκευμένες σε αυτή τη συσκευή.") },
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch {
