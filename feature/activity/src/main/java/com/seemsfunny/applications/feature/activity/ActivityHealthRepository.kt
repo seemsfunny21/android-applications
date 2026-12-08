@@ -412,45 +412,7 @@ class ActivitySyncWorker(
     context: Context,
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        return try {
-            if (HealthConnectClient.getSdkStatus(applicationContext) !=
-                HealthConnectClient.SDK_AVAILABLE
-            ) return Result.failure()
-            if (!PrivateStore.enabled(applicationContext)) return Result.success()
-
-            val client = HealthConnectClient.getOrCreate(applicationContext)
-            val granted = client.permissionController.getGrantedPermissions()
-            if ("android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" !in granted) {
-                return Result.success()
-            }
-            val generation = PrivateStore.generation(applicationContext)
-            val records = HealthReader.collect(client, 30)
-            PrivateStore.merge(applicationContext, records, generation, background = true)
-            if (ActivityCloud.hasToken(applicationContext)) {
-                ActivityCloud.syncDailySteps(applicationContext, client, 30)
-            }
-            if (ActivityCloud.hasZeldaToken(applicationContext)) {
-                ActivityCloud.syncZeldaDailySteps(applicationContext, client, 30)
-            }
-            Result.success()
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (security: SecurityException) {
-            Result.failure()
-        } catch (_: Exception) {
-            Result.retry()
-        }
-    }
-}
-
-object ActivityBackgroundSync {
-    private const val WORK_NAME = "activity-night-sync"
-
-    // Cancel legacy 22:00 work created by older builds. New builds expose
-    // immediate sync only and never schedule periodic/background uploads.
-    fun cancel(context: Context) {
-        PrivateStore.setEnabled(context, false)
-        androidx.work.WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-    }
+    // Kept as a no-op so a WorkManager job persisted by an older APK cannot
+    // upload data in the background after upgrading to the immediate-sync model.
+    override suspend fun doWork(): Result = Result.success()
 }
