@@ -82,6 +82,7 @@ private const val backgroundReadPermission =
 fun ActivityFeatureScreen(
     onBack: () -> Unit,
     pairCode: String? = null,
+    pairTarget: String = "voltes",
     onPairCodeHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -91,6 +92,7 @@ fun ActivityFeatureScreen(
     var permissionGranted by remember { mutableStateOf(false) }
     var allPermissionsGranted by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
+    var zeldaConnected by remember { mutableStateOf(false) }
     var autoSyncStarted by remember { mutableStateOf(false) }
     var backgroundEnabled by remember { mutableStateOf(false) }
     var historyRecords by remember { mutableLongStateOf(0L) }
@@ -274,6 +276,7 @@ fun ActivityFeatureScreen(
                 backgroundEnabled = backgroundReadPermission in granted &&
                     withContext(Dispatchers.IO) { PrivateStore.enabled(context) }
                 connected = withContext(Dispatchers.IO) { ActivityCloud.hasToken(context) }
+                zeldaConnected = withContext(Dispatchers.IO) { ActivityCloud.hasZeldaToken(context) }
             }.onFailure {
                 message = it.message ?: "Δεν ήταν δυνατός ο έλεγχος σύνδεσης."
             }
@@ -281,23 +284,22 @@ fun ActivityFeatureScreen(
         runCatching { refreshLocalRecords() }
     }
 
-    LaunchedEffect(pairCode) {
+    LaunchedEffect(pairCode, pairTarget) {
         val code = pairCode ?: return@LaunchedEffect
         loading = true
-        message = "Ολοκλήρωση ασφαλούς σύνδεσης με την Ποδηλασία…"
+        message = if (pairTarget == "zelda") "Ολοκλήρωση ασφαλούς σύνδεσης με το Zelda…" else "Ολοκλήρωση ασφαλούς σύνδεσης με την Ποδηλασία…"
         try {
-            val name = withContext(Dispatchers.IO) {
-                ActivityCloud.exchangePairCode(context, code)
-            }
-            connected = true
-            message = if (name.isBlank()) {
-                "Το προφίλ της Ποδηλασίας συνδέθηκε επιτυχώς."
+            if (pairTarget == "zelda") {
+                withContext(Dispatchers.IO) { ActivityCloud.exchangeZeldaPairCode(context, code) }
+                zeldaConnected = true
+                message = "Το Activity συνδέθηκε με τον λογαριασμό Zelda. Τα βήματα θα καταχωρούνται σε αυτόν τον παίκτη."
             } else {
-                "Συνδέθηκε το προφίλ: $name."
+                val name = withContext(Dispatchers.IO) { ActivityCloud.exchangePairCode(context, code) }
+                connected = true
+                message = if (name.isBlank()) "Το προφίλ της Ποδηλασίας συνδέθηκε επιτυχώς." else "Συνδέθηκε το προφίλ: $name."
             }
         } catch (error: Exception) {
-            message = error.message
-                ?: "Η σύνδεση απέτυχε. Δημιούργησε νέο σύνδεσμο από την Ποδηλασία."
+            message = error.message ?: if (pairTarget == "zelda") "Η σύνδεση Zelda απέτυχε. Δημιούργησε νέο σύνδεσμο από τις Ρυθμίσεις Zelda." else "Η σύνδεση απέτυχε. Δημιούργησε νέο σύνδεσμο από την Ποδηλασία."
         } finally {
             loading = false
             onPairCodeHandled()
@@ -306,8 +308,8 @@ fun ActivityFeatureScreen(
 
     // Refresh the last seven days whenever the Activity screen opens with
     // both the Health Connect permission and a linked cycling profile.
-    LaunchedEffect(connected, permissionGranted) {
-        if (connected && permissionGranted && !autoSyncStarted) {
+    LaunchedEffect(connected, zeldaConnected, permissionGranted) {
+        if ((connected || zeldaConnected) && permissionGranted && !autoSyncStarted) {
             autoSyncStarted = true
             loading = true
             message = "Αυτόματος συγχρονισμός κατά το άνοιγμα της Δραστηριότητας…"
@@ -320,17 +322,18 @@ fun ActivityFeatureScreen(
                         HealthReader.collect(client, 7),
                         generation
                     )
-                    val cloud = ActivityCloud.syncDailySteps(context, client, 7)
-                    val rewards = cloud.optJSONArray("rewards")
-                    val coins = if (rewards == null) 0 else
-                        (0 until rewards.length()).sumOf { index ->
+                    var saved = 0
+                    var coins = 0
+                    if (connected) {
+                        val cloud = ActivityCloud.syncDailySteps(context, client, 7)
+                        saved += cloud.optInt("saved")
+                        val rewards = cloud.optJSONArray("rewards")
+                        if (rewards != null) coins += (0 until rewards.length()).sumOf { index ->
                             rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                         }
-                    Triple(
-                        local.getJSONArray("records").length(),
-                        cloud.optInt("saved"),
-                        coins
-                    )
+                    }
+                    if (zeldaConnected) saved += ActivityCloud.syncZeldaDailySteps(context, client, 7).optInt("saved")
+                    Triple(local.getJSONArray("records").length(), saved, coins)
                 }
                 refreshLocalRecords()
                 historyRecords = summary.first.toLong()
@@ -381,16 +384,16 @@ fun ActivityFeatureScreen(
                     val generation = PrivateStore.generation(context)
                     val incoming = HealthReader.collect(client, days)
                     val local = PrivateStore.merge(context, incoming, generation)
-                    val savedToCloud = if (connected) {
-                        ActivityCloud.syncDailySteps(context, client, minOf(days, 60)).optInt("saved")
-                    } else 0
+                    var savedToCloud = 0
+                    if (connected) savedToCloud += ActivityCloud.syncDailySteps(context, client, minOf(days, 60)).optInt("saved")
+                    if (zeldaConnected) savedToCloud += ActivityCloud.syncZeldaDailySteps(context, client, minOf(days, 60)).optInt("saved")
                     Triple(local.getJSONArray("records").length(), incoming.length(), savedToCloud)
                 }
                 refreshLocalRecords()
                 historyRecords = result.first.toLong()
                 message = "Τοπικό κρυπτογραφημένο ιστορικό: ${result.first} μετρήσεις. " +
                     "Νέες μετρήσεις περιόδου: ${result.second}. " +
-                    if (connected) "Ημερήσια σύνολα βημάτων που στάλθηκαν: ${result.third}."
+                    if (connected || zeldaConnected) "Ημερήσια σύνολα βημάτων που στάλθηκαν στους συνδεδεμένους λογαριασμούς: ${result.third}."
                     else "Δεν στάλθηκαν δεδομένα σε λογαριασμό."
             } catch (error: Exception) {
                 message = error.message
