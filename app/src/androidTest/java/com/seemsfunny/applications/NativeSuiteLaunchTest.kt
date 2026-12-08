@@ -48,7 +48,8 @@ class NativeSuiteLaunchTest {
             "Αποθήκη",
             "Άδειες",
             "Προσωπικό",
-            "Παιχνίδια"
+            "Παιχνίδια",
+            "Zelda Traveler"
         )
 
         entries.forEach { title ->
