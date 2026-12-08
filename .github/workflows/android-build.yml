@@ -32,12 +32,14 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assembleDebug :activity-app:assembleDebug
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: seemsfunny-applications-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            activity-app/build/outputs/apk/debug/activity-app-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Validate release signing secrets
@@ -67,10 +69,12 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: gradle --no-daemon :app:assembleRelease :activity-app:assembleRelease
       - name: Generate APK SHA-256 checksum
         if: github.event_name != 'pull_request'
-        run: sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
+        run: |
+          sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
+          sha256sum activity-app/build/outputs/apk/release/activity-app-release.apk > activity-app/build/outputs/apk/release/activity-app-release.apk.sha256
 
       - name: Upload signed release APK for publishing
         if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/'))
@@ -80,6 +84,8 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/app-release.apk.sha256
+            activity-app/build/outputs/apk/release/activity-app-release.apk
+            activity-app/build/outputs/apk/release/activity-app-release.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -111,7 +117,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect -no-snapshot -wipe-data
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: gradle --no-daemon :app:connectedDebugAndroidTest :activity-app:connectedDebugAndroidTest
 
   publish-release:
     needs: [assemble, instrumentation-smoke]
@@ -135,7 +141,7 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/app-release.apk release-assets/app-release.apk.sha256 --clobber
+            gh release upload "$TAG" release-assets/app-release.apk release-assets/app-release.apk.sha256 release-assets/activity-app-release.apk release-assets/activity-app-release.apk.sha256 --clobber
           else
-            gh release create "$TAG" release-assets/app-release.apk release-assets/app-release.apk.sha256 --target "$GITHUB_SHA" --title "SeemsFunny Android $TAG" --notes "Signed unified Android release, including Zelda Traveler."
+            gh release create "$TAG" release-assets/app-release.apk release-assets/app-release.apk.sha256 release-assets/activity-app-release.apk release-assets/activity-app-release.apk.sha256 --target "$GITHUB_SHA" --title "SeemsFunny Android $TAG" --notes "Signed Android release: unified SeemsFunny Applications APK with Zelda Traveler, plus standalone Activity companion APK."
           fi
