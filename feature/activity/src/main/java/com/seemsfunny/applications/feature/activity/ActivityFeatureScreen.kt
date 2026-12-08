@@ -278,7 +278,7 @@ fun ActivityFeatureScreen(
                 withContext(Dispatchers.IO) { ActivityCloud.exchangeZeldaPairCode(context, code) }
                 zeldaConnected = true
                 autoSyncStarted = false
-                message = "Η σύνδεση ολοκληρώθηκε. Η εφαρμογή είναι έτοιμη για άμεσο συγχρονισμό."
+                message = "Η σύνδεση ολοκληρώθηκε. Πάτησε «Άμεσος συγχρονισμός» για να σταλούν τα βήματα."
             } else {
                 val name = withContext(Dispatchers.IO) { ActivityCloud.exchangePairCode(context, code) }
                 connected = true
