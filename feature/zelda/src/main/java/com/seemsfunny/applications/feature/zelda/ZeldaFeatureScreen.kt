@@ -1,7 +1,6 @@
 package com.seemsfunny.applications.feature.zelda
 
 import android.content.Intent
-import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
