@@ -518,9 +518,12 @@ fun ActivityFeatureScreen(
                 )
                 Text(providerStatus, color = Color(0xFFB8C7D9))
                 Text(
-                    if (connected) "Προφίλ Ποδηλασίας: συνδεδεμένο"
-                    else "Προφίλ Ποδηλασίας: δεν έχει συνδεθεί",
-                    color = if (connected) activityAccent else Color(0xFFFFC078)
+                    if (connected) "Προφίλ Ποδηλασίας: συνδεδεμένο" else "Προφίλ Ποδηλασίας: δεν έχει συνδεθεί",
+                    color = if (connected) activityAccent else Color(0xFF9FB4CC)
+                )
+                Text(
+                    if (zeldaConnected) "Προφίλ Zelda: συνδεδεμένο" else "Προφίλ Zelda: δεν έχει συνδεθεί",
+                    color = if (zeldaConnected) Color(0xFF75D6A5) else Color(0xFF9FB4CC)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -537,14 +540,28 @@ fun ActivityFeatureScreen(
                     color = Color(0xFFB8C7D9),
                     style = MaterialTheme.typography.bodySmall
                 )
-                if (connected) {
-                    Button(
-                        enabled = permissionGranted && !loading,
-                        onClick = { syncHistory(7) }
-                    ) { Text("Συγχρονισμός 7 ημερών + ανταμοιβές") }
-                    Button(enabled = !loading, onClick = { disconnect() }) {
-                        Text("Αποσύνδεση προφίλ")
+                if (connected || zeldaConnected) {
+                    Button(enabled = permissionGranted && !loading, onClick = { syncHistory(7) }) {
+                        Text("Συγχρονισμός 7 ημερών + ανταμοιβές")
                     }
+                    if (connected) Button(enabled = !loading, onClick = { disconnect() }) {
+                        Text("Αποσύνδεση Ποδηλασίας")
+                    }
+                    if (zeldaConnected) Button(enabled = !loading, onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                withContext(Dispatchers.IO) { ActivityCloud.logoutZelda(context) }
+                                zeldaConnected = false
+                                autoSyncStarted = false
+                                message = "Αποσυνδέθηκε ο λογαριασμός Zelda από αυτή τη συσκευή."
+                            } catch (error: Exception) {
+                                withContext(Dispatchers.IO) { ActivityCloud.clearZeldaToken(context) }
+                                zeldaConnected = false
+                                message = error.message ?: "Το token Zelda διαγράφηκε από τη συσκευή."
+                            } finally { loading = false }
+                        }
+                    }) { Text("Αποσύνδεση Zelda") }
                 } else {
                     Button(
                         enabled = allPermissionsGranted && !loading,
