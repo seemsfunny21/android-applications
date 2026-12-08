@@ -81,6 +81,7 @@ private val appEntries = listOf(
 
 class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
+ private var incomingPairTarget by mutableStateOf("voltes")
  private var incomingModule by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   incomingPairCode = extractPairCode(intent)
+  incomingPairTarget = extractPairTarget(intent)
   incomingModule = extractModule(intent)
   checkForUpdate()
   WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -114,7 +116,7 @@ class MainActivity : ComponentActivity() {
    )) {
     Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode, incomingModule, { incomingPairCode = null }, { incomingModule = null })
+      ApplicationsHome(incomingPairCode, incomingPairTarget, incomingModule, { incomingPairCode = null }, { incomingModule = null })
      }
      val release = availableRelease
      if (release != null) {
@@ -137,16 +139,20 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingModule = extractModule(intent)
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent)
  }
  private fun extractModule(intent: Intent?): String? {
   val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
   val module = when (raw) { "douleia" -> "dromologia"; "reminder" -> "reminders"; else -> raw }
   return module.takeIf { id -> appEntries.any { it.id == id } }
  }
+ private fun extractPairTarget(intent: Intent?): String {
+  val uri = intent?.data ?: return "voltes"
+  return if (uri.scheme == "seemsfunnyactivity" && uri.host == "zelda-connect") "zelda" else "voltes"
+ }
  private fun extractPairCode(intent: Intent?): String? {
   val uri = intent?.data ?: return null
-  if (uri.scheme != "seemsfunnyactivity" || uri.host != "connect") return null
+  if (uri.scheme != "seemsfunnyactivity" || uri.host !in setOf("connect", "zelda-connect")) return null
   return uri.getQueryParameter("code")?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
  }
 
@@ -311,7 +317,7 @@ private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, 
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
+private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit) {
  val context = LocalContext.current
  val configuration = LocalConfiguration.current
  val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenHeightDp <= 500
@@ -465,7 +471,7 @@ private fun ApplicationsHome(pairCode:String?,module:String?,onPairCodeHandled:(
   }
   }
  } else if(selected=="activity") {
-  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,onPairCodeHandled=onPairCodeHandled)
+  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,pairTarget=pairTarget,onPairCodeHandled=onPairCodeHandled)
  } else if(selected=="voltes") {
   VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
  } else if(selected=="reminders") {
