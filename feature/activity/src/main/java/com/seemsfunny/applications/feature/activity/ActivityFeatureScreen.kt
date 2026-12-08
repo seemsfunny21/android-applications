@@ -356,15 +356,7 @@ fun ActivityFeatureScreen(
             try {
                 val total = withContext(Dispatchers.IO) {
                     val client = HealthConnectClient.getOrCreate(context)
-                    val zone = ZoneId.systemDefault()
-                    val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
-                    val result = client.aggregate(
-                        AggregateRequest(
-                            metrics = setOf(StepsRecord.COUNT_TOTAL),
-                            timeRangeFilter = TimeRangeFilter.between(start, Instant.now())
-                        )
-                    )
-                    result[StepsRecord.COUNT_TOTAL] ?: 0L
+                    ActivityCloud.readGloryFitTodaySteps(client)
                 }
                 steps = total.coerceAtLeast(0L)
                 message = "Η σημερινή μέτρηση διαβάστηκε από το Health Connect."
