@@ -12,8 +12,8 @@ android {
         applicationId = "gr.seemsfunny.applications.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "2.0.8-native"
+        versionCode = 15
+        versionName = "2.0.9-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -77,4 +77,5 @@ dependencies {
     implementation(project(":feature:adeies"))
     implementation(project(":feature:staff"))
     implementation(project(":feature:games"))
+    implementation(project(":feature:zelda"))
 }
