@@ -282,7 +282,7 @@ fun ActivityFeatureScreen(
                 message = "Η σύνδεση ολοκληρώθηκε. Η εφαρμογή είναι έτοιμη για άμεσο συγχρονισμό."
             }
         } catch (error: Exception) {
-            message = error.message ?: if (pairTarget == "zelda") "Η σύνδεση Zelda απέτυχε. Δημιούργησε νέο σύνδεσμο από τις Ρυθμίσεις Zelda." else "Η σύνδεση απέτυχε. Δημιούργησε νέο σύνδεσμο από την Ποδηλασία."
+            message = error.message ?: "Η ασφαλής σύνδεση απέτυχε. Δημιούργησε νέο σύνδεσμο από την εφαρμογή που θέλεις να συνδέσεις."
         } finally {
             loading = false
             onPairCodeHandled()
@@ -294,6 +294,25 @@ fun ActivityFeatureScreen(
     // Opening Activity may refresh the ordinary Activity profile once.
     // A Zelda device pairing must never start an automatic step upload:
     // Zelda receives data only after the user explicitly presses Sync.
+    fun appendAggregatedStepRows(target: JSONArray, daily: JSONArray) {
+        val zone = ZoneId.of("Europe/Athens")
+        for (index in 0 until daily.length()) {
+            val row = daily.optJSONObject(index) ?: continue
+            val date = runCatching { LocalDate.parse(row.optString("date")) }.getOrNull() ?: continue
+            val start = date.atStartOfDay(zone).toInstant()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+            target.put(
+                JSONObject()
+                    .put("source", "Health Connect · Συγκεντρωτικό")
+                    .put("type", "steps")
+                    .put("start", start.toString())
+                    .put("end", end.toString())
+                    .put("value", row.optLong("steps").coerceAtLeast(0L).toDouble())
+                    .put("id", "health-connect-aggregate:$date")
+            )
+        }
+    }
+
     LaunchedEffect(connected, permissionGranted) {
         if (connected && permissionGranted && !autoSyncStarted) {
             autoSyncStarted = true
@@ -348,25 +367,6 @@ fun ActivityFeatureScreen(
 
     LaunchedEffect(permissionGranted) {
         if (permissionGranted) readTodaySteps()
-    }
-
-    fun appendAggregatedStepRows(target: JSONArray, daily: JSONArray) {
-        val zone = ZoneId.of("Europe/Athens")
-        for (index in 0 until daily.length()) {
-            val row = daily.optJSONObject(index) ?: continue
-            val date = runCatching { LocalDate.parse(row.optString("date")) }.getOrNull() ?: continue
-            val start = date.atStartOfDay(zone).toInstant()
-            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
-            target.put(
-                JSONObject()
-                    .put("source", "Health Connect · Συγκεντρωτικό")
-                    .put("type", "steps")
-                    .put("start", start.toString())
-                    .put("end", end.toString())
-                    .put("value", row.optLong("steps").coerceAtLeast(0L).toDouble())
-                    .put("id", "health-connect-aggregate:$date")
-            )
-        }
     }
 
     fun syncImmediately() {
