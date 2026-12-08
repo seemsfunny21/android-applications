@@ -447,22 +447,8 @@ class ActivitySyncWorker(
 object ActivityBackgroundSync {
     private const val WORK_NAME = "activity-night-sync"
 
-    fun schedule(context: Context) {
-        val now = ZonedDateTime.now(ZoneId.of("Europe/Athens"))
-        var next = now.toLocalDate().atTime(22, 0).atZone(now.zone)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val delay = Duration.between(now, next).toMillis()
-        val work = androidx.work.PeriodicWorkRequestBuilder<ActivitySyncWorker>(
-            24, java.util.concurrent.TimeUnit.HOURS
-        ).setInitialDelay(delay, java.util.concurrent.TimeUnit.MILLISECONDS).build()
-        PrivateStore.setEnabled(context, true)
-        androidx.work.WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            WORK_NAME,
-            androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
-            work
-        )
-    }
-
+    // Cancel legacy 22:00 work created by older builds. New builds expose
+    // immediate sync only and never schedule periodic/background uploads.
     fun cancel(context: Context) {
         PrivateStore.setEnabled(context, false)
         androidx.work.WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
