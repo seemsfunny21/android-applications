@@ -131,10 +131,27 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect -no-snapshot -wipe-data
           script: |
             set +e
+            mkdir -p app/build/diagnostics
+            adb wait-for-device
+            booted=0
+            for attempt in $(seq 1 180); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell cmd package list packages >/dev/null 2>&1; then
+                booted=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$booted" -ne 1 ]; then
+              adb logcat -d -v time > app/build/diagnostics/emulator-logcat.txt
+              echo "Android emulator did not finish booting or package manager did not become available." >&2
+              exit 1
+            fi
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
             adb logcat -c
             gradle --no-daemon :app:connectedDebugAndroidTest
             result=$?
-            mkdir -p app/build/diagnostics
             adb logcat -d -v time > app/build/diagnostics/emulator-logcat.txt
             exit $result
       - name: Upload emulator diagnostics
