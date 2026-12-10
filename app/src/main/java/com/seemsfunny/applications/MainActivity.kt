@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
  }
 
  internal fun openNativeSyncForTest() { showNativeActivity = true }
+ internal val isNativeSyncVisibleForTest: Boolean get() = showNativeActivity
 
  override fun onNewIntent(intent: Intent) {
   super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent); showNativeActivity = incomingPairCode != null || incomingModule == "activity"; if (incomingModule == "activity") incomingModule = null
