@@ -5,7 +5,6 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,9 +35,8 @@ class NativeSuiteLaunchTest {
             }
             webView != null
         }
-        val loadedWebView = webView
-        assertNotNull("The Applications hub must be hosted in a WebView", loadedWebView)
-        assertTrue(loadedWebView!!.settings.javaScriptEnabled)
+        val loadedWebView = requireNotNull(webView) { "The Applications hub must be hosted in a WebView" }
+        assertTrue(loadedWebView.settings.javaScriptEnabled)
         assertTrue(loadedWebView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
 
         composeRule.runOnUiThread {
