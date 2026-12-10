@@ -139,6 +139,8 @@ jobs:
           path: |
             app/build/diagnostics/
             app/build/test-results/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/outputs/connected_android_test_additional_output/**
             app/build/reports/androidTests/connected/**
           if-no-files-found: ignore
           retention-days: 7
