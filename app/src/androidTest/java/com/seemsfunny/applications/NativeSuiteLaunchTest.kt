@@ -29,7 +29,9 @@ class NativeSuiteLaunchTest {
                 val webView = findWebView(activity.window.decorView)
                 assertNotNull("Applications hub WebView should be present", webView)
                 assertTrue("JavaScript must be enabled for the existing web hub", webView!!.settings.javaScriptEnabled)
+                assertTrue("The existing Applications hub URL must be loaded", webView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
                 activity.openNativeSyncForTest()
+                assertTrue("The native sync screen must become active", activity.isNativeSyncVisibleForTest)
             }
             scenario.onActivity { activity ->
                 assertNotNull(
