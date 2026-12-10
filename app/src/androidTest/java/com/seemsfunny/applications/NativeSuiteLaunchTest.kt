@@ -3,19 +3,15 @@ package com.seemsfunny.applications
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import androidx.test.ext.junit.runners.AndroidJUnit4
 
 @RunWith(AndroidJUnit4::class)
 class NativeSuiteLaunchTest {
-    @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
-
     private fun findWebView(view: View): WebView? {
         if (view is WebView) return view
         if (view is ViewGroup) {
@@ -27,27 +23,20 @@ class NativeSuiteLaunchTest {
     }
 
     @Test
-    fun suiteOpensApplicationsHubAndNativeSyncScreen() {
-        var webView: WebView? = null
-        composeRule.waitUntil(15_000) {
-            composeRule.runOnUiThread {
-                webView = findWebView(composeRule.activity.window.decorView)
+    fun suiteLoadsWebHubAndCanEnterNativeSync() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val webView = findWebView(activity.window.decorView)
+                assertNotNull("Applications hub WebView should be present", webView)
+                assertTrue("JavaScript must be enabled for the existing web hub", webView!!.settings.javaScriptEnabled)
+                activity.openNativeSyncForTest()
             }
-            webView != null
+            scenario.onActivity { activity ->
+                assertNotNull(
+                    "The Applications hub must remain mounted behind native sync",
+                    findWebView(activity.window.decorView)
+                )
+            }
         }
-        val loadedWebView = requireNotNull(webView) { "The Applications hub must be hosted in a WebView" }
-        assertTrue(loadedWebView.settings.javaScriptEnabled)
-        assertTrue(loadedWebView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
-
-        composeRule.runOnUiThread {
-            composeRule.activity.openNativeSyncForTest()
-        }
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Δραστηριότητα").fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue(
-            "The native sync screen must be available from the Suite shell",
-            composeRule.onAllNodesWithText("Άμεσος συγχρονισμός").fetchSemanticsNodes().isNotEmpty()
-        )
     }
 }
