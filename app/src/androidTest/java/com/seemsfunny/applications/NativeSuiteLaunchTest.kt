@@ -29,11 +29,13 @@ class NativeSuiteLaunchTest {
 
     @Test
     fun suiteOpensApplicationsHubAndNativeSyncScreen() {
+        var webView: WebView? = null
         composeRule.waitUntil(15_000) {
-            composeRule.activity.runOnUiThread { }
-            findWebView(composeRule.activity.window.decorView) != null
+            composeRule.runOnUiThread {
+                webView = findWebView(composeRule.activity.window.decorView)
+            }
+            webView != null
         }
-        val webView = findWebView(composeRule.activity.window.decorView)
         assertNotNull("The Applications hub must be hosted in a WebView", webView)
         assertTrue(webView!!.settings.javaScriptEnabled)
         assertTrue(webView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
