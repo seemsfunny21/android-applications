@@ -63,6 +63,11 @@ internal fun SuiteWebViewScreen(
                     return true
                 }
 
+                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                    super.doUpdateVisitedHistory(view, url, isReload)
+                    canGoBack = view.canGoBack()
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
                     canGoBack = view.canGoBack()
