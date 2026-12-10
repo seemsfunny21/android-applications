@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
   incomingPairTarget = extractPairTarget(intent)
   incomingModule = extractModule(intent)
   showNativeActivity = incomingPairCode != null || incomingModule == "activity"
+  if (incomingModule == "activity") incomingModule = null
   checkForUpdate()
   WindowCompat.setDecorFitsSystemWindows(window, false)
   WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -122,7 +123,7 @@ class MainActivity : ComponentActivity() {
     Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
       SuiteWebViewScreen(
-       showNativeActivity = showNativeActivity || incomingPairCode != null || incomingModule == "activity",
+       showNativeActivity = showNativeActivity,
        pairCode = incomingPairCode,
        pairTarget = incomingPairTarget,
        initialModule = incomingModule,
@@ -155,7 +156,7 @@ class MainActivity : ComponentActivity() {
  internal fun openNativeSyncForTest() { showNativeActivity = true }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent); showNativeActivity = incomingPairCode != null || incomingModule == "activity"
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent); showNativeActivity = incomingPairCode != null || incomingModule == "activity"; if (incomingModule == "activity") incomingModule = null
  }
  private fun extractModule(intent: Intent?): String? {
   val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
