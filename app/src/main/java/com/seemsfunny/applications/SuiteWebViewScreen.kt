@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +36,7 @@ internal fun SuiteWebViewScreen(
     onModuleHandled: () -> Unit
 ) {
     val context = LocalContext.current
+    var canGoBack by remember { mutableStateOf(false) }
     val webView = remember {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(7, 20, 38))
@@ -61,6 +65,8 @@ internal fun SuiteWebViewScreen(
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    canGoBack = view.canGoBack()
+
                     view.evaluateJavascript(
                         """
                         (function(){
@@ -112,7 +118,7 @@ internal fun SuiteWebViewScreen(
         }
     }
 
-    BackHandler(enabled = showNativeActivity || webView.canGoBack()) {
+    BackHandler(enabled = showNativeActivity || canGoBack) {
         if (showNativeActivity) onBackFromActivity() else webView.goBack()
     }
 
