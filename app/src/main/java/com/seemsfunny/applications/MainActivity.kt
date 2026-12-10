@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
  private var incomingPairCode by mutableStateOf<String?>(null)
  private var incomingPairTarget by mutableStateOf("voltes")
  private var incomingModule by mutableStateOf<String?>(null)
+ private var showNativeActivity by mutableStateOf(false)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
   incomingPairCode = extractPairCode(intent)
   incomingPairTarget = extractPairTarget(intent)
   incomingModule = extractModule(intent)
+  showNativeActivity = incomingPairCode != null || incomingModule == "activity"
   checkForUpdate()
   WindowCompat.setDecorFitsSystemWindows(window, false)
   WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -119,7 +121,16 @@ class MainActivity : ComponentActivity() {
    )) {
     Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode, incomingPairTarget, incomingModule, { incomingPairCode = null }, { incomingModule = null })
+      SuiteWebViewScreen(
+       showNativeActivity = showNativeActivity || incomingPairCode != null || incomingModule == "activity",
+       pairCode = incomingPairCode,
+       pairTarget = incomingPairTarget,
+       initialModule = incomingModule,
+       onOpenSync = { showNativeActivity = true },
+       onBackFromActivity = { showNativeActivity = false },
+       onPairCodeHandled = { incomingPairCode = null },
+       onModuleHandled = { incomingModule = null }
+      )
      }
      val release = availableRelease
      if (release != null) {
@@ -142,7 +153,7 @@ class MainActivity : ComponentActivity() {
  }
 
  override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent)
+  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent); showNativeActivity = incomingPairCode != null || incomingModule == "activity"
  }
  private fun extractModule(intent: Intent?): String? {
   val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
@@ -174,8 +185,8 @@ class MainActivity : ComponentActivity() {
     var checksumUrl: String? = null
     for (i in 0 until assets.length()) {
      val a=assets.getJSONObject(i)
-     if (a.optString("name")=="app-release.apk") apkUrl=a.optString("browser_download_url")
-     if (a.optString("name")=="app-release.apk.sha256") checksumUrl=a.optString("browser_download_url")
+     if (a.optString("name")=="Σουίτα.apk") apkUrl=a.optString("browser_download_url")
+     if (a.optString("name")=="Σουίτα.apk.sha256") checksumUrl=a.optString("browser_download_url")
     }
     if (apkUrl!=null && checksumUrl!=null &&
      isNewerVersion(tag.removePrefix("v").substringBefore("-"),(packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0").substringBefore("-"))) {
@@ -208,7 +219,7 @@ class MainActivity : ComponentActivity() {
   downloading=true; updateStatus="Λήψη της αναβάθμισης..."
   worker.execute {
    try {
-    val apk=File(File(cacheDir,"updates").apply { mkdirs() },"applications-update.apk")
+    val apk=File(File(cacheDir,"updates").apply { mkdirs() },"suite-update.apk")
     val c=(URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
      connectTimeout=20000; readTimeout=60000; instanceFollowRedirects=true
     }
