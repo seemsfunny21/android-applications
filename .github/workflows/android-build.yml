@@ -36,7 +36,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: seemsfunny-applications-debug
+          name: suite-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -68,18 +68,20 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease
-      - name: Generate APK SHA-256 checksum
+      - name: Name Suite APK and generate SHA-256 checksum
         if: github.event_name != 'pull_request'
-        run: sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/Σουίτα.apk"
+          sha256sum "app/build/outputs/apk/release/Σουίτα.apk" > "app/build/outputs/apk/release/Σουίτα.apk.sha256"
 
       - name: Upload signed release APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: seemsfunny-applications-v2.0.10-release
+          name: suite-v3.0.0-release
           path: |
-            app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/release/app-release.apk.sha256
+            app/build/outputs/apk/release/Σουίτα.apk
+            app/build/outputs/apk/release/Σουίτα.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -94,9 +96,9 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-release.apk.sha256 --clobber
+            gh release upload "$TAG" "app/build/outputs/apk/release/Σουίτα.apk" "app/build/outputs/apk/release/Σουίτα.apk.sha256" --clobber
           else
-            gh release create "$TAG" app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-release.apk.sha256 --target "$GITHUB_SHA" --title "SeemsFunny Android $TAG" --notes "Signed Android release with in-app update support."
+            gh release create "$TAG" "app/build/outputs/apk/release/Σουίτα.apk" "app/build/outputs/apk/release/Σουίτα.apk.sha256" --target "$GITHUB_SHA" --title "Σουίτα Android $TAG" --notes "Signed Σουίτα Android release with in-app update support."
           fi
 
   instrumentation-smoke:
@@ -120,11 +122,25 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect -no-snapshot -wipe-data
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: bash .github/scripts/android-emulator-smoke.sh
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-emulator-diagnostics
+          path: |
+            app/build/diagnostics/
+            app/build/test-results/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/outputs/connected_android_test_additional_output/**
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: ignore
+          retention-days: 7

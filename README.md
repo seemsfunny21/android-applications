@@ -1,49 +1,33 @@
-# SeemsFunny Applications — Native Android
+# Σουίτα — SeemsFunny Android
 
-A single native Android application containing the SeemsFunny app suite.
+Το Android APK λειτουργεί ως native περίβλημα για το υπάρχον Applications hub. Η αρχική οθόνη, τα μενού και όλες οι web εφαρμογές φορτώνονται από την επίσημη σελίδα χωρίς αντιγραφή ή ανασχεδιασμό τους.
 
-## Technology
+## Αρχιτεκτονική
 
-- Kotlin
-- Android SDK
-- Jetpack Compose
-- Gradle Kotlin DSL
-- Minimum Android version: Android 8.0 (API 26)
+- **Κεντρικό περιβάλλον:** https://seemsfunny21.github.io/applications/
+- **Android εφαρμογή:** εμφανίζεται ως «Σουίτα».
+- **Native λειτουργία:** το κουμπί «Συγχρονισμός» προστίθεται μόνο μέσα στο APK και ανοίγει την ενσωματωμένη native οθόνη Δραστηριότητας.
+- **Δικαιώματα:** το APK διαχειρίζεται τα Android / Health Connect permissions και τις λειτουργίες συσκευής που απαιτούνται για τον συγχρονισμό.
+- **Υφιστάμενες εφαρμογές:** παραμένουν στα δικά τους repositories, με τους λογαριασμούς και τα δεδομένα τους. Δεν δημιουργούνται δεύτερες web εκδόσεις.
 
-This repository is native Android only. It does not use HTML, CSS, JavaScript, React, a browser shell, or WebView.
+Το WebView περιορίζεται στο επίσημο seemsfunny21.github.io για κύρια πλοήγηση. Τα εξωτερικά links ανοίγουν εκτός της εφαρμογής. Η γέφυρα προς native λειτουργίες χρησιμοποιεί origin-restricted Web Message Listener και δέχεται μόνο το αίτημα ανοίγματος του συγχρονισμού από την κύρια σελίδα του hub.
 
-## Included application areas
+## Android build
 
-1. Admin
-2. Cycling (Voltes)
-3. Activity
-4. Routes / Timetables (Dromologia)
-5. Reminders
-6. Parking
-7. Weather
-8. TV Guide
-9. Predictions
-10. Warehouse (Apothiki)
-11. Leave management (Adeies)
-12. Staff
-13. Games
+- Kotlin, Jetpack Compose, Android SDK 36, JDK 17 και Gradle 8.13.
+- Minimum Android version: Android 8.0 (API 26).
+- Το applicationId παραμένει gr.seemsfunny.applications.native ώστε να διατηρηθεί η συμβατότητα αναβάθμισης της υπάρχουσας εγκατάστασης.
+- Το εμφανιζόμενο όνομα είναι **Σουίτα**.
+- Το υπογεγραμμένο release δημοσιεύεται ως Σουίτα.apk μαζί με SHA-256 checksum.
+- Το Health Connect και ο συγχρονισμός παραμένουν native.
 
-Each area has its own Gradle feature module. The Activity entry remains available from the home screen and will share the cycling/activity data layer where appropriate.
+## Ασφάλεια και δεδομένα
 
-## Backend and migration principles
+- Δεν ενσωματώνονται Supabase service-role keys ή άλλα προνομιακά μυστικά στο APK.
+- Δεν μεταφέρονται λογαριασμοί ή δεδομένα μεταξύ εφαρμογών.
+- Η native γέφυρα επιτρέπει μόνο την είσοδο στην οθόνη συγχρονισμού και ελέγχει το origin και το main-frame του μηνύματος.
+- Η αλλαγή δεν τροποποιεί το repository seemsfunny21/applications ούτε τα επιμέρους web/PWA repositories.
 
-- Reuse the existing Supabase projects and data.
-- Preserve existing accounts, authorization rules, records, balances, and backend contracts.
-- Never embed Supabase service-role keys or other privileged secrets in the Android client.
-- Keep existing browser/PWA repositories operational.
-- Prefer backward-compatible, additive backend changes only when required.
+## Έλεγχοι
 
-## Build verification
-
-GitHub Actions builds the debug APK on every push to `main` and on pull requests. The artifact is named `seemsfunny-applications-debug` and is retained for 14 days. The project uses JDK 17, Gradle 8.13, and Android SDK 36.
-
-The Android `applicationId` is currently `gr.seemsfunny.applications.native`, distinct from the legacy `gr.seemsfunny.applications` package. This permits side-by-side installation; it will not update the legacy APK in place. A package-identity change should only be made deliberately, with a matching signing key and migration plan.
-
-## Project status
-
-All 14 home-screen entries now route to native feature screens: Admin, Cycling, Activity, Dromologia, Reminders, Parking, Weather, TV Guide, Predictions, Apothiki, Adeies, Staff, Zelda Traveler (embedded from its full web game so story, quests, images and Supabase progress remain shared), and the retained Sudoku/Reversi games. Dromologia, Predictions, Admin, Apothiki, Staff, and Adeies have been ported with their existing Android screens and repository logic; shared authentication, session storage, backend access, work-directory data, and push-card UI are centralized in core/shared. Reminders include local persistence, create/edit/delete, one-time and recurring schedules (daily, weekdays, weekly, monthly), categories, Android notification permission handling, alarm restoration after reboot, and JSON backup import/export. Parking includes GPS capture, map display, reverse-geocoded addresses, navigation links, and a five-position local history. TV Guide includes bundled schedule data, refreshed programme data, and movie metadata. Weather includes saved locations, current conditions, forecast data, and cycling-weather windows. The native feature ports are not yet certified as full browser parity: end-to-end account, role, push, cloud-sync, device-permission, and real-device tests remain. No Firebase configuration file is present in the repository, so Firebase push delivery still requires configuration before it can be validated. The browser/PWA projects remain the production versions during migration.
+Το CI εκτελεί debug build και Android instrumentation smoke test για τη φόρτωση του Applications hub και την πρόσβαση στη native οθόνη συγχρονισμού. Ο τελικός έλεγχος Health Connect, δικαιωμάτων, λογαριασμών και πραγματικού συγχρονισμού απαιτεί δοκιμή σε φυσική συσκευή.
