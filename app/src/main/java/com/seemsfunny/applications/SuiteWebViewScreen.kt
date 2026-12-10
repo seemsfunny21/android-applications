@@ -2,6 +2,8 @@ package com.seemsfunny.applications
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,6 +26,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
 private const val SUITE_URL = "https://seemsfunny21.github.io/applications/"
+private const val MAX_RENDERER_RECOVERIES = 2
 
 @Composable
 internal fun SuiteWebViewScreen(
@@ -37,7 +41,12 @@ internal fun SuiteWebViewScreen(
 ) {
     val context = LocalContext.current
     var canGoBack by remember { mutableStateOf(false) }
-    val webView = remember {
+    var rendererRecoveryCount by remember { mutableIntStateOf(0) }
+
+    // A WebView renderer is a separate Chromium process. Android requires the host
+    // application to handle onRenderProcessGone; otherwise one renderer crash can
+    // terminate the entire app. Recreate the WebView a limited number of times.
+    val webView = remember(context, rendererRecoveryCount) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(7, 20, 38))
             settings.javaScriptEnabled = true
@@ -96,6 +105,27 @@ internal fun SuiteWebViewScreen(
                         null
                     )
                 }
+
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    Log.e(
+                        "SuiteWebView",
+                        "Chromium renderer exited: didCrash=${detail.didCrash()}, priorityAtExit=${detail.rendererPriorityAtExit()}"
+                    )
+                    canGoBack = false
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view.stopLoading()
+                    view.destroy()
+
+                    if (rendererRecoveryCount < MAX_RENDERER_RECOVERIES) {
+                        rendererRecoveryCount += 1
+                        Log.w("SuiteWebView", "Recreating Applications WebView (recovery $rendererRecoveryCount/$MAX_RENDERER_RECOVERIES)")
+                    } else {
+                        Log.e("SuiteWebView", "Renderer recovery limit reached; leaving the app alive instead of crashing")
+                    }
+                    // Returning true tells Android that this WebView's renderer loss
+                    // has been handled and must not crash the host application.
+                    return true
+                }
             }
             webChromeClient = WebChromeClient()
 
@@ -119,7 +149,7 @@ internal fun SuiteWebViewScreen(
         }
     }
 
-    LaunchedEffect(initialModule) {
+    LaunchedEffect(initialModule, webView) {
         val key = initialModule?.let(::webModuleKey)
         if (key != null) {
             webView.loadUrl(SUITE_URL + "?app=" + Uri.encode(key))
