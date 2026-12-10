@@ -48,7 +48,7 @@ internal fun SuiteWebViewScreen(
             settings.setSupportMultipleWindows(false)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            settings.geolocationEnabled = true
+            settings.setGeolocationEnabled(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             webViewClient = object : WebViewClient() {
