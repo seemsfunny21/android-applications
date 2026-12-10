@@ -1,6 +1,7 @@
 package com.seemsfunny.applications
 
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -26,6 +27,39 @@ class NativeSuiteLaunchTest {
         return null
     }
 
+    private data class WebViewState(val url: String?, val progress: Int, val attached: Boolean)
+
+    private fun readWebViewState(scenario: ActivityScenario<MainActivity>): WebViewState {
+        val state = AtomicReference<WebViewState>()
+        scenario.onActivity { activity ->
+            val webView = findWebView(activity.window.decorView)
+            assertNotNull("Applications hub WebView should be present", webView)
+            state.set(WebViewState(webView!!.url, webView.progress, webView.isAttachedToWindow))
+        }
+        return state.get()
+    }
+
+    private fun waitForHubLoad(scenario: ActivityScenario<MainActivity>, timeoutMs: Long = 90_000) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        var state = readWebViewState(scenario)
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (
+                state.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
+                state.progress == 100 &&
+                state.attached
+            ) {
+                Log.i("NativeSuiteLaunchTest", "Hub load completed: $state")
+                return
+            }
+            SystemClock.sleep(300)
+            state = readWebViewState(scenario)
+        }
+        throw AssertionError(
+            "Applications hub did not finish loading within ${timeoutMs}ms; " +
+                "last WebView state: url=${state.url}, progress=${state.progress}, attached=${state.attached}"
+        )
+    }
+
     private fun evaluateOnActivity(
         scenario: ActivityScenario<MainActivity>,
         script: String
@@ -44,7 +78,7 @@ class NativeSuiteLaunchTest {
 
         assertTrue(
             "Timed out waiting for Applications hub JavaScript",
-            completed.await(10, TimeUnit.SECONDS)
+            completed.await(30, TimeUnit.SECONDS)
         )
         return result.get().orEmpty()
     }
@@ -65,16 +99,19 @@ class NativeSuiteLaunchTest {
                 )
             }
 
-            // Wait for the remote hub to finish loading and for the APK-only
-            // native tile to be injected into its real application grid.
-            val tileDeadline = SystemClock.elapsedRealtime() + 30_000
+            // Do not execute DOM checks while the remote page is still loading.
+            // A cold Android emulator can take substantially longer to initialize WebView.
+            waitForHubLoad(scenario)
+
+            // Wait for the APK-only native tile to be injected into the real application grid.
+            val tileDeadline = SystemClock.elapsedRealtime() + 60_000
             var tileReady = false
             while (SystemClock.elapsedRealtime() < tileDeadline && !tileReady) {
                 tileReady = evaluateOnActivity(
                     scenario,
                     "(function(){return document.getElementById('suite-native-sync') ? 'ready' : 'waiting';})()"
                 ) == "\"ready\""
-                if (!tileReady) SystemClock.sleep(250)
+                if (!tileReady) SystemClock.sleep(500)
             }
             assertTrue(
                 "The APK-only Συγχρονισμός tile was not injected into the Applications hub",
