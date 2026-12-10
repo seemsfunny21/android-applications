@@ -112,8 +112,8 @@ internal fun SuiteWebViewScreen(
         }
     }
 
-    BackHandler(enabled = showNativeActivity) {
-        onBackFromActivity()
+    BackHandler(enabled = showNativeActivity || webView.canGoBack()) {
+        if (showNativeActivity) onBackFromActivity() else webView.goBack()
     }
 
     Box(Modifier.fillMaxSize()) {
