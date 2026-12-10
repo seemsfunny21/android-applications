@@ -79,7 +79,9 @@ fun ActivityFeatureScreen(
     onBack: () -> Unit,
     pairCode: String? = null,
     pairTarget: String = "voltes",
-    onPairCodeHandled: () -> Unit = {}
+    onPairCodeHandled: () -> Unit = {},
+    onOpenZelda: () -> Unit = {},
+    onOpenVoltes: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -460,6 +462,33 @@ fun ActivityFeatureScreen(
                     color = Color(0xFFB4C4DB),
                     fontSize = 12.sp
                 )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(
+                modifier = Modifier.weight(1f).clickable(onClick = onOpenZelda),
+                shape = RoundedCornerShape(15.dp),
+                border = BorderStroke(1.dp, Color(0xFF8A6A35)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF302719))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("🗡️  ZELDA TRAVELER", color = Color(0xFFF4D58A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Άνοιγμα περιπέτειας", color = Color(0xFFD8C39A), fontSize = 11.sp)
+                }
+            }
+            Card(
+                modifier = Modifier.weight(1f).clickable(onClick = onOpenVoltes),
+                shape = RoundedCornerShape(15.dp),
+                border = BorderStroke(1.dp, Color(0xFF347B62)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF12352F))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("🚴  VOLTES", color = Color(0xFF9CE2BE), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Άνοιγμα ποδηλασίας", color = Color(0xFFB8DCCB), fontSize = 11.sp)
+                }
             }
         }
         if (selectedTab == "settings") {
