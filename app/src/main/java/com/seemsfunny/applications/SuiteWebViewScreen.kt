@@ -55,6 +55,10 @@ internal fun SuiteWebViewScreen(
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (!request.isForMainFrame) return false
                     val uri = request.url
+                    if (uri.scheme == "seemsfunnyactivity" && uri.host == "open-sync") {
+                        onOpenSync()
+                        return true
+                    }
                     if (uri.scheme == "https" && uri.host == "seemsfunny21.github.io") return false
                     if (uri.scheme == "https" || uri.scheme == "http") {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -84,7 +88,7 @@ internal fun SuiteWebViewScreen(
                           tile.setAttribute('aria-label','Άνοιγμα Συγχρονισμού Android');
                           tile.innerHTML='<span class="app-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg></span><strong>Συγχρονισμός</strong>';
                           tile.addEventListener('click',function(){
-                            if(window.SuiteNative && window.SuiteNative.postMessage) window.SuiteNative.postMessage('open-sync');
+                            if(window.SuiteNative && window.SuiteNative.postMessage) window.SuiteNative.postMessage('open-sync'); else window.location.href='seemsfunnyactivity://open-sync';
                           });
                           grid.appendChild(tile);
                         })();
