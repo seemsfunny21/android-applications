@@ -64,23 +64,34 @@ class NativeSuiteLaunchTest {
         scenario: ActivityScenario<MainActivity>,
         script: String
     ): String {
-        val result = AtomicReference<String?>()
-        val completed = CountDownLatch(1)
+        repeat(3) { attempt ->
+            val result = AtomicReference<String?>()
+            val completed = CountDownLatch(1)
 
-        scenario.onActivity { activity ->
-            val webView = findWebView(activity.window.decorView)
-            assertNotNull("Applications hub WebView should be present", webView)
-            webView!!.evaluateJavascript(script) { value ->
-                result.set(value)
-                completed.countDown()
+            scenario.onActivity { activity ->
+                val webView = findWebView(activity.window.decorView)
+                assertNotNull("Applications hub WebView should be present", webView)
+                if (webView!!.isAttachedToWindow) {
+                    webView.evaluateJavascript(script) { value ->
+                        result.set(value)
+                        completed.countDown()
+                    }
+                }
             }
+
+            if (completed.await(12, TimeUnit.SECONDS)) {
+                return result.get().orEmpty()
+            }
+
+            Log.w(
+                "NativeSuiteLaunchTest",
+                "JavaScript callback timed out on attempt ${attempt + 1}; " +
+                    "current WebView state after renderer recovery: ${readWebViewState(scenario)}"
+            )
+            SystemClock.sleep(1_500)
         }
 
-        assertTrue(
-            "Timed out waiting for Applications hub JavaScript",
-            completed.await(30, TimeUnit.SECONDS)
-        )
-        return result.get().orEmpty()
+        throw AssertionError("Applications hub JavaScript did not respond after renderer recovery retries")
     }
 
     @Test
