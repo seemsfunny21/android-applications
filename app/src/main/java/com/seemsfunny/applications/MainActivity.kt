@@ -331,6 +331,7 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
  val wideLayout = configuration.screenWidthDp >= 761
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
+ var returnToActivity by rememberSaveable { mutableStateOf(false) }
  var editOrder by rememberSaveable { mutableStateOf(false) }
  var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
  var draggedEntryId by remember { mutableStateOf<String?>(null) }
@@ -354,7 +355,7 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
    .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
  }
  fun handleEntryTap(entry: AppEntry) {
-  if (!editOrder) { selected = entry.id; return }
+  if (!editOrder) { returnToActivity = false; selected = entry.id; return }
   val first = firstOrderPick
   if (first == null) { firstOrderPick = entry.id; return }
   if (first == entry.id) { firstOrderPick = null; return }
@@ -478,9 +479,16 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
   }
   }
  } else if(selected=="activity") {
-  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,pairTarget=pairTarget,onPairCodeHandled={ onPairCodeHandled() })
+  ActivityFeatureScreen(
+   onBack={selected=null},
+   pairCode=pairCode,
+   pairTarget=pairTarget,
+   onPairCodeHandled={ onPairCodeHandled() },
+   onOpenZelda={returnToActivity=true;selected="zelda"},
+   onOpenVoltes={returnToActivity=true;selected="voltes"}
+  )
  } else if(selected=="voltes") {
-  VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
+  VoltesFeatureScreen(onBack={if(returnToActivity){returnToActivity=false;selected="activity"}else selected=null},onOpenActivity={selected="activity"})
  } else if(selected=="reminders") {
   RemindersFeatureScreen(onBack={selected=null})
  } else if(selected=="parking") {
@@ -502,7 +510,7 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,o
  } else if(selected=="adeies") {
   AdeiesFeatureScreen(context=context,onBack={selected=null},onLogout={logout()})
  } else if(selected=="zelda") {
-  ZeldaFeatureScreen(onBack={selected=null})
+  ZeldaFeatureScreen(onBack={if(returnToActivity){returnToActivity=false;selected="activity"}else selected=null})
  } else if(selected=="games") {
   GamesFeatureScreen(context=context,onBack={selected=null})
  } else {
