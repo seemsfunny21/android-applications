@@ -36,9 +36,10 @@ class NativeSuiteLaunchTest {
             }
             webView != null
         }
-        assertNotNull("The Applications hub must be hosted in a WebView", webView)
-        assertTrue(webView!!.settings.javaScriptEnabled)
-        assertTrue(webView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
+        val loadedWebView = webView
+        assertNotNull("The Applications hub must be hosted in a WebView", loadedWebView)
+        assertTrue(loadedWebView!!.settings.javaScriptEnabled)
+        assertTrue(loadedWebView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true)
 
         composeRule.runOnUiThread {
             composeRule.activity.openNativeSyncForTest()
