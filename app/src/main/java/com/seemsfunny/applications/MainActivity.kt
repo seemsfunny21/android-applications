@@ -329,7 +329,7 @@ private fun ApplicationsHome() {
  fun openActivityShortcut() {
   val launch = context.packageManager.getLaunchIntentForPackage("gr.seemsfunny.activitybridge")
   if (launch != null) context.startActivity(launch)
-  else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/seemsfunny21/activity/releases/download/latest/activity.apk")))
+  else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/seemsfunny21/applications/releases/download/latest/activity.apk")))
  }
  fun handleEntryTap(entry: AppEntry) {
   if (!editOrder) {
