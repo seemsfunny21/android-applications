@@ -62,6 +62,10 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
+import com.seemsfunny.applications.feature.activity.ActivityCloud
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -340,6 +344,27 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,s
  val wideLayout = configuration.screenWidthDp >= 761
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
+
+ LaunchedEffect(selected) {
+  val target = when (selected) { "voltes" -> "voltes"; "zelda" -> "zelda"; else -> null } ?: return@LaunchedEffect
+  runCatching {
+   val status = HealthConnectClient.getSdkStatus(context)
+   if (status != HealthConnectClient.SDK_AVAILABLE) return@runCatching
+   val client = HealthConnectClient.getOrCreate(context)
+   val permission = HealthPermission.getReadPermission(StepsRecord::class)
+   if (permission !in client.permissionController.getGrantedPermissions()) return@runCatching
+   val linked = withContext(Dispatchers.IO) {
+    if (target == "zelda") ActivityCloud.hasZeldaToken(context) else ActivityCloud.hasToken(context)
+   }
+   if (!linked) return@runCatching
+   withContext(Dispatchers.IO) {
+    val daily = ActivityCloud.readHealthConnectDailyRows(client, 7)
+    if (target == "zelda") ActivityCloud.syncZeldaDailySteps(context, daily)
+    else ActivityCloud.syncDailySteps(context, daily)
+   }
+  }
+ }
+
  var editOrder by rememberSaveable { mutableStateOf(false) }
  var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
  var draggedEntryId by remember { mutableStateOf<String?>(null) }
