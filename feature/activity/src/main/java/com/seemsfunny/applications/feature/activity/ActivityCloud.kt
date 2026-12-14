@@ -167,7 +167,7 @@ object ActivityCloud {
 
     fun exchangeZeldaPairCode(context: Context, code: String): String {
         require(code.matches(Regex("^[0-9a-f]{64}$"))) { "Ο σύνδεσμος Zelda δεν είναι έγκυρος." }
-        val result = request("activity-sync", JSONObject().put("action", "exchangeZeldaDevicePairCode").put("pairCode", code))
+        val result = request("zelda-account", JSONObject().put("action", "exchangeZeldaDevicePairCode").put("pairCode", code))
         val token = result.optString("zeldaDeviceToken")
         require(token.matches(Regex("^[0-9a-f]{64}$"))) { "Η σύνδεση Zelda δεν επέστρεψε έγκυρο token." }
         saveZeldaToken(context, token)
@@ -177,7 +177,7 @@ object ActivityCloud {
     fun logoutZelda(context: Context) {
         val token = readZeldaToken(context)
         try {
-            if (token != null) request("activity-sync", JSONObject().put("action", "zeldaDeviceLogout"), token)
+            if (token != null) request("zelda-account", JSONObject().put("action", "zeldaDeviceLogout"), token)
         } finally { clearZeldaToken(context) }
     }
 
@@ -284,7 +284,7 @@ object ActivityCloud {
         val token = readZeldaToken(context)
             ?: throw IllegalStateException("Δεν υπάρχει εξουσιοδοτημένη εφαρμογή για συγχρονισμό.")
         return request(
-            "activity-sync",
+            "zelda-account",
             JSONObject().put("action", "zeldaDeviceSync").put("days", daily),
             token
         )
