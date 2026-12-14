@@ -392,6 +392,7 @@ fun ActivityFeatureScreen(
                     var failedApps = 0
                     var savedRows = 0
                     var coins = 0
+                    val syncErrors = mutableListOf<String>()
                     if (connected) {
                         try {
                             val response = ActivityCloud.syncDailySteps(context, daily)
@@ -401,14 +402,20 @@ fun ActivityFeatureScreen(
                             if (rewards != null) coins += (0 until rewards.length()).sumOf { index ->
                                 rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                             }
-                        } catch (_: Exception) { failedApps++ }
+                        } catch (error: Exception) {
+                            failedApps++
+                            syncErrors += "Βόλτες: ${error.message ?: "άγνωστο σφάλμα"}"
+                        }
                     }
                     if (zeldaConnected) {
                         try {
                             val response = ActivityCloud.syncZeldaDailySteps(context, daily)
                             sentApps++
                             savedRows += response.optInt("saved")
-                        } catch (_: Exception) { failedApps++ }
+                        } catch (error: Exception) {
+                            failedApps++
+                            syncErrors += "Zelda: ${error.message ?: "άγνωστο σφάλμα"}"
+                        }
                     }
                     val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
                     intArrayOf(local.getJSONArray("records").length(), incoming.length(), sentApps, failedApps, savedRows, coins, todaySteps.toInt())
@@ -417,7 +424,8 @@ fun ActivityFeatureScreen(
                 historyRecords = result[0].toLong()
                 steps = result[6].toLong()
                 message = "Άμεσος συγχρονισμός: ${result[2]} συνδεδεμένες εφαρμογές ενημερώθηκαν, " +
-                    "${result[3]} αποτυχίες, ${result[4]} ημερήσια σύνολα. Νέα νομίσματα: ${result[5]}."
+                    "${result[3]} αποτυχίες, ${result[4]} ημερήσια σύνολα. Νέα νομίσματα: ${result[5]}." +
+                    if (syncErrors.isEmpty()) "" else " Λεπτομέρειες: ${syncErrors.joinToString(" · ")}"
             } catch (error: Exception) {
                 message = error.message ?: "Ο άμεσος συγχρονισμός απέτυχε. Έλεγξε τις άδειες Health Connect."
             } finally {
