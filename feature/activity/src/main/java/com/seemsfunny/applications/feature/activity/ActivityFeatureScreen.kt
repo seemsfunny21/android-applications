@@ -336,6 +336,7 @@ fun ActivityFeatureScreen(
                             rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                         }
                     syncErrorText = syncErrors.joinToString(" · ")
+                    syncErrorText = syncErrors.joinToString(" · ")
                     val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
                     intArrayOf(local.getJSONArray("records").length(), cloud.optInt("saved"), coins, todaySteps.toInt())
                 }
