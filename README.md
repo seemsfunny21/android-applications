@@ -53,3 +53,5 @@ All 14 home-screen entries now route to native feature screens: Admin, Cycling, 
 
 - Android suite: **2.0.11**
 - Zelda Activity sync uses the isolated `zelda-account` endpoint; Voltes sync remains on `activity-sync`.
+
+- Build validation: fixed sync diagnostics variable scope.
