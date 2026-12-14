@@ -8,7 +8,7 @@ const checks = [
   ['Suite app module has no Health Connect SDK dependency', !/health\.connect|connect-client/.test(gradle)],
   ['Activity feature is not included in the Suite Gradle project', !settings.includes('include(":feature:activity")')],
   ['Suite opens the independent Activity package as an external APK', main.includes('getLaunchIntentForPackage("gr.seemsfunny.activitybridge")')],
-  ['Suite keeps the independent Activity APK download fallback', main.includes('https://github.com/seemsfunny21/activity/releases/download/latest/activity.apk')]
+  ['Suite keeps the independent Activity APK download fallback', main.includes('https://github.com/seemsfunny21/applications/releases/download/latest/activity.apk')]
 ];
 let failed = 0;
 for (const [name, ok] of checks) { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (!ok) failed++; }
