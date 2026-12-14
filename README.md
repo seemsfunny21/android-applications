@@ -55,3 +55,5 @@ All 14 home-screen entries now route to native feature screens: Admin, Cycling, 
 - Zelda Activity sync uses the isolated `zelda-account` endpoint; Voltes sync remains on `activity-sync`.
 
 - Build validation: fixed sync diagnostics variable scope.
+
+- Activity sync diagnostics now retain the individual service error text.
