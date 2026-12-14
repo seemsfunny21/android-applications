@@ -79,6 +79,7 @@ fun ActivityFeatureScreen(
     onBack: () -> Unit,
     pairCode: String? = null,
     pairTarget: String = "voltes",
+    requestedSyncTarget: String? = null,
     onPairCodeHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -348,6 +349,38 @@ fun ActivityFeatureScreen(
                 loading = false
             }
         }
+    }
+
+
+    // External web apps can request a one-shot handoff to this native host.
+    // Read authorized Health Connect data and upload only to the requested app.
+    var externalRequestHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(requestedSyncTarget, permissionGranted, connected, zeldaConnected) {
+        val target = requestedSyncTarget ?: return@LaunchedEffect
+        if (externalRequestHandled || !permissionGranted) return@LaunchedEffect
+        val linked = if (target == "zelda") zeldaConnected else connected
+        if (!linked) {
+            message = if (target == "zelda") "Δεν υπάρχει σύνδεση Activity με τον λογαριασμό Zelda. Άνοιξε πρώτα το Zelda και σύνδεσε τη Σουίτα." else "Δεν υπάρχει σύνδεση Activity με τον λογαριασμό Βόλτες. Άνοιξε πρώτα την Ποδηλασία και σύνδεσε τη Σουίτα."
+            externalRequestHandled = true
+            return@LaunchedEffect
+        }
+        externalRequestHandled = true
+        loading = true
+        message = "Έναρξη συγχρονισμού εξωτερικής εφαρμογής…"
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val client = HealthConnectClient.getOrCreate(context)
+                val daily = ActivityCloud.readHealthConnectDailyRows(client, 7)
+                if (target == "zelda") ActivityCloud.syncZeldaDailySteps(context, daily)
+                else ActivityCloud.syncDailySteps(context, daily)
+            }
+            val today = withContext(Dispatchers.IO) { ActivityCloud.readHealthConnectTodaySteps(HealthConnectClient.getOrCreate(context)) }
+            steps = today.coerceAtLeast(0L)
+            message = "Ο συγχρονισμός ολοκληρώθηκε. Αποθηκεύτηκαν " + result.optInt("saved") + " ημερήσια σύνολα."
+            refreshLocalRecords()
+        } catch (error: Exception) {
+            message = error.message ?: "Ο συγχρονισμός από την εξωτερική εφαρμογή απέτυχε."
+        } finally { loading = false }
     }
 
     fun readTodaySteps() {
