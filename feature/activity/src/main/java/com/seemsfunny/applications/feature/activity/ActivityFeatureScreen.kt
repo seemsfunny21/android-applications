@@ -425,7 +425,7 @@ fun ActivityFeatureScreen(
                 steps = result[6].toLong()
                 message = "Άμεσος συγχρονισμός: ${result[2]} συνδεδεμένες εφαρμογές ενημερώθηκαν, " +
                     "${result[3]} αποτυχίες, ${result[4]} ημερήσια σύνολα. Νέα νομίσματα: ${result[5]}." +
-                    if (syncErrors.isEmpty()) "" else " Λεπτομέρειες: ${syncErrors.joinToString(" · ")}"
+                    if (syncErrorText.isBlank()) "" else " Λεπτομέρειες: $syncErrorText"
             } catch (error: Exception) {
                 message = error.message ?: "Ο άμεσος συγχρονισμός απέτυχε. Έλεγξε τις άδειες Health Connect."
             } finally {
