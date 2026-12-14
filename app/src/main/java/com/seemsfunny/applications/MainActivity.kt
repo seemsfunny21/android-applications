@@ -344,6 +344,7 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,s
  val wideLayout = configuration.screenWidthDp >= 761
  val scope = rememberCoroutineScope()
  var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
+ LaunchedEffect(module) { if (module != null) { selected = module; onModuleHandled() } }
 
  LaunchedEffect(selected) {
   val target = when (selected) { "voltes" -> "voltes"; "zelda" -> "zelda"; else -> null } ?: return@LaunchedEffect
