@@ -41,8 +41,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.seemsfunny.applications.feature.activity.ActivityFeatureScreen
-import com.seemsfunny.applications.feature.activity.ActivityBackgroundSync
 import com.seemsfunny.applications.feature.reminders.RemindersFeatureScreen
 import com.seemsfunny.applications.feature.parking.ParkingFeatureScreen
 import com.seemsfunny.applications.feature.tvguide.TVGuideFeatureScreen
@@ -62,10 +60,6 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import com.seemsfunny.applications.feature.voltes.VoltesFeatureScreen
-import com.seemsfunny.applications.feature.activity.ActivityCloud
-import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.StepsRecord
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -86,10 +80,6 @@ private val appEntries = listOf(
 )
 
 class MainActivity : ComponentActivity() {
- private var incomingPairCode by mutableStateOf<String?>(null)
- private var incomingPairTarget by mutableStateOf("voltes")
- private var incomingModule by mutableStateOf<String?>(null)
- private var incomingStepTarget by mutableStateOf<String?>(null)
  private var availableRelease by mutableStateOf<ReleaseInfo?>(null)
  private var updateStatus by mutableStateOf("")
  private var downloading by mutableStateOf(false)
@@ -98,11 +88,6 @@ class MainActivity : ComponentActivity() {
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  runCatching { ActivityBackgroundSync.cancel(applicationContext) }
-  incomingPairCode = extractPairCode(intent)
-  incomingPairTarget = extractPairTarget(intent)
-  incomingModule = extractModule(intent)
-  incomingStepTarget = extractStepTarget(intent)
   checkForUpdate()
   WindowCompat.setDecorFitsSystemWindows(window, false)
   WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -125,7 +110,7 @@ class MainActivity : ComponentActivity() {
    )) {
     Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome(incomingPairCode, incomingPairTarget, incomingModule, incomingStepTarget, { incomingPairCode = null }, { incomingModule = null }, { incomingStepTarget = null })
+      ApplicationsHome()
      }
      val release = availableRelease
      if (release != null) {
@@ -145,31 +130,6 @@ class MainActivity : ComponentActivity() {
     }
    }
   }
- }
-
- override fun onNewIntent(intent: Intent) {
-  super.onNewIntent(intent); setIntent(intent); incomingPairCode = extractPairCode(intent); incomingPairTarget = extractPairTarget(intent); incomingModule = extractModule(intent); incomingStepTarget = extractStepTarget(intent)
- }
- private fun extractModule(intent: Intent?): String? {
-  val uri = intent?.data
-  if (uri?.scheme == "seemsfunnyactivity" && uri.host == "steps") return "activity"
-  val raw = intent?.getStringExtra("open_module")?.lowercase() ?: return null
-  val module = when (raw) { "douleia" -> "dromologia"; "reminder" -> "reminders"; else -> raw }
-  return module.takeIf { id -> appEntries.any { it.id == id } }
- }
- private fun extractStepTarget(intent: Intent?): String? {
-  val uri = intent?.data ?: return null
-  if (uri.scheme != "seemsfunnyactivity" || uri.host != "steps") return null
-  return uri.getQueryParameter("module")?.lowercase()?.takeIf { it == "voltes" || it == "zelda" }
- }
- private fun extractPairTarget(intent: Intent?): String {
-  val uri = intent?.data ?: return "voltes"
-  return if (uri.scheme == "seemsfunnyactivity" && uri.host == "zelda-connect") "zelda" else "voltes"
- }
- private fun extractPairCode(intent: Intent?): String? {
-  val uri = intent?.data ?: return null
-  if (uri.scheme != "seemsfunnyactivity" || uri.host !in setOf("connect", "zelda-connect")) return null
-  return uri.getQueryParameter("code")?.takeIf { it.matches(Regex("^[0-9a-f]{64}$")) }
  }
 
  private fun checkForUpdate() {
@@ -337,35 +297,13 @@ private fun AppGlyph(id: String, iconSize: androidx.compose.ui.unit.Dp = 27.dp, 
 }
 
 @Composable
-private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,stepTarget:String?,onPairCodeHandled:()->Unit,onModuleHandled:()->Unit,onStepTargetHandled:()->Unit) {
+private fun ApplicationsHome() {
  val context = LocalContext.current
  val configuration = LocalConfiguration.current
  val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenHeightDp <= 500
  val wideLayout = configuration.screenWidthDp >= 761
  val scope = rememberCoroutineScope()
- var selected by rememberSaveable { mutableStateOf(module ?: if(pairCode!=null) "activity" else null) }
- LaunchedEffect(module) { if (module != null) { selected = module; onModuleHandled() } }
-
- LaunchedEffect(selected) {
-  val target = when (selected) { "voltes" -> "voltes"; "zelda" -> "zelda"; else -> null } ?: return@LaunchedEffect
-  runCatching {
-   val status = HealthConnectClient.getSdkStatus(context)
-   if (status != HealthConnectClient.SDK_AVAILABLE) return@runCatching
-   val client = HealthConnectClient.getOrCreate(context)
-   val permission = HealthPermission.getReadPermission(StepsRecord::class)
-   if (permission !in client.permissionController.getGrantedPermissions()) return@runCatching
-   val linked = withContext(Dispatchers.IO) {
-    if (target == "zelda") ActivityCloud.hasZeldaToken(context) else ActivityCloud.hasToken(context)
-   }
-   if (!linked) return@runCatching
-   withContext(Dispatchers.IO) {
-    val daily = ActivityCloud.readHealthConnectDailyRows(client, 7)
-    if (target == "zelda") ActivityCloud.syncZeldaDailySteps(context, daily)
-    else ActivityCloud.syncDailySteps(context, daily)
-   }
-  }
- }
-
+ var selected by rememberSaveable { mutableStateOf<String?>(null) }
  var editOrder by rememberSaveable { mutableStateOf(false) }
  var firstOrderPick by rememberSaveable { mutableStateOf<String?>(null) }
  var draggedEntryId by remember { mutableStateOf<String?>(null) }
@@ -388,17 +326,22 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,s
   context.getSharedPreferences("native-launcher", android.content.Context.MODE_PRIVATE)
    .edit().putString("app_order", next.joinToString(",") { it.id }).apply()
  }
+ fun openActivityShortcut() {
+  val launch = context.packageManager.getLaunchIntentForPackage("gr.seemsfunny.activitybridge")
+  if (launch != null) context.startActivity(launch)
+  else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/seemsfunny21/activity/releases/download/latest/activity.apk")))
+ }
  fun handleEntryTap(entry: AppEntry) {
-  if (!editOrder) { selected = entry.id; return }
+  if (!editOrder) {
+   if (entry.id == "activity") { openActivityShortcut(); return }
+   selected = entry.id
+   return
+  }
   val first = firstOrderPick
   if (first == null) { firstOrderPick = entry.id; return }
   if (first == entry.id) { firstOrderPick = null; return }
   moveEntry(first, entry.id)
   firstOrderPick = null
- }
- LaunchedEffect(pairCode,module) {
-  if(module!=null) selected=module else if(pairCode!=null) selected="activity"
-  if(module!=null) onModuleHandled()
  }
  fun logout() {
   scope.launch(Dispatchers.IO) {
@@ -512,10 +455,8 @@ private fun ApplicationsHome(pairCode:String?,pairTarget:String,module:String?,s
    Text("© 2026  seemsfunny",color=Color(0xFF91AAC4),fontSize=12.sp,modifier=Modifier.padding(top=if (compactLandscape) 5.dp else 10.dp))
   }
   }
- } else if(selected=="activity") {
-  ActivityFeatureScreen(onBack={selected=null},pairCode=pairCode,pairTarget=pairTarget,requestedSyncTarget=stepTarget,onPairCodeHandled={ onPairCodeHandled(); onStepTargetHandled() })
  } else if(selected=="voltes") {
-  VoltesFeatureScreen(onBack={selected=null},onOpenActivity={selected="activity"})
+  VoltesFeatureScreen(onBack={selected=null},onOpenActivity={openActivityShortcut()})
  } else if(selected=="reminders") {
   RemindersFeatureScreen(onBack={selected=null})
  } else if(selected=="parking") {
