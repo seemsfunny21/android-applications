@@ -319,7 +319,7 @@ fun ActivityFeatureScreen(
     }
 
     LaunchedEffect(connected, permissionGranted) {
-        if (connected && permissionGranted && !autoSyncStarted) {
+        if (connected && permissionGranted && !autoSyncStarted && requestedSyncTarget != "voltes") {
             autoSyncStarted = true
             loading = true
             message = "Ενημέρωση δεδομένων κατά το άνοιγμα της Δραστηριότητας…"
