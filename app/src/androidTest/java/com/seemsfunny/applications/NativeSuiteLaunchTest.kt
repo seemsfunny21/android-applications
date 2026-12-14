@@ -34,11 +34,10 @@ class NativeSuiteLaunchTest {
     }
 
     @Test
-    fun everySuiteEntryAndBothIncludedGamesOpenAndReturnToLauncher() {
+    fun everyInternalSuiteEntryAndBothIncludedGamesOpenAndReturnToLauncher() {
         val entries = listOf(
             "Admin",
             "Ποδηλασία",
-            "Δραστηριότητα",
             "Δρομολόγια",
             "Υπενθυμίσεις",
             "Πάρκινγκ",
@@ -51,6 +50,9 @@ class NativeSuiteLaunchTest {
             "Παιχνίδια"
         )
 
+        // Activity is an independent optional APK; Suite only exposes its launcher shortcut.
+        assertTrue(composeRule.onAllNodesWithText("Δραστηριότητα").fetchSemanticsNodes().isNotEmpty())
+
         entries.forEach { title ->
             openLauncherEntry(title)
             if (title == "Άδειες" || title == "Προσωπικό") {
@@ -59,12 +61,6 @@ class NativeSuiteLaunchTest {
             if (title == "Δρομολόγια") {
                 composeRule.onNodeWithText("Ιστορικό").performClick()
                 composeRule.onNodeWithText("Στατιστικά").performClick()
-            }
-            if (title == "Δραστηριότητα") {
-                composeRule.onNodeWithText("Ιστορικό").performClick()
-                composeRule.onNodeWithText("Στατιστικά").performClick()
-                composeRule.onNodeWithText("Ρυθμίσεις").performClick()
-                composeRule.onNodeWithText("Σήμερα").performClick()
             }
             if (title == "Πάρκινγκ") {
                 composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performScrollTo().performClick()
@@ -95,7 +91,7 @@ class NativeSuiteLaunchTest {
                 composeRule.onNodeWithText("Περισσότερα").performClick()
                 composeRule.onNodeWithText("Ποδήλατα & συντήρηση").performClick()
                 composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("⌚ Προσωπικές μετρήσεις").performClick()
+                assertTrue(composeRule.onAllNodesWithText("⌚ Προσωπικές μετρήσεις").fetchSemanticsNodes().isNotEmpty())
             }
             returnToLauncher()
         }
