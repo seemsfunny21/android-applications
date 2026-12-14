@@ -335,8 +335,6 @@ fun ActivityFeatureScreen(
                         (0 until rewards.length()).sumOf { index ->
                             rewards.optJSONObject(index)?.optInt("additional_reward") ?: 0
                         }
-                    syncErrorText = syncErrors.joinToString(" · ")
-                    syncErrorText = syncErrors.joinToString(" · ")
                     val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
                     intArrayOf(local.getJSONArray("records").length(), cloud.optInt("saved"), coins, todaySteps.toInt())
                 }
@@ -420,6 +418,7 @@ fun ActivityFeatureScreen(
                             syncErrors += "Zelda: ${error.message ?: "άγνωστο σφάλμα"}"
                         }
                     }
+                    syncErrorText = syncErrors.joinToString(" · ")
                     val todaySteps = daily.optJSONObject(daily.length() - 1)?.optLong("steps") ?: 0L
                     intArrayOf(local.getJSONArray("records").length(), incoming.length(), sentApps, failedApps, savedRows, coins, todaySteps.toInt())
                 }
