@@ -362,6 +362,7 @@ fun ActivityFeatureScreen(
         if (!linked) {
             message = if (target == "zelda") "Δεν υπάρχει σύνδεση Activity με τον λογαριασμό Zelda. Άνοιξε πρώτα το Zelda και σύνδεσε τη Σουίτα." else "Δεν υπάρχει σύνδεση Activity με τον λογαριασμό Βόλτες. Άνοιξε πρώτα την Ποδηλασία και σύνδεσε τη Σουίτα."
             externalRequestHandled = true
+            onPairCodeHandled()
             return@LaunchedEffect
         }
         externalRequestHandled = true
@@ -380,7 +381,10 @@ fun ActivityFeatureScreen(
             refreshLocalRecords()
         } catch (error: Exception) {
             message = error.message ?: "Ο συγχρονισμός από την εξωτερική εφαρμογή απέτυχε."
-        } finally { loading = false }
+        } finally {
+            loading = false
+            onPairCodeHandled()
+        }
     }
 
     fun readTodaySteps() {
