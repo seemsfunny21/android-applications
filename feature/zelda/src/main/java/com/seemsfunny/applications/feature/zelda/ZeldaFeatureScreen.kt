@@ -52,6 +52,19 @@ fun ZeldaFeatureScreen(onBack: () -> Unit) {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
+                    if (uri.scheme == "intent") {
+                        return try {
+                            val nativeIntent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                            val target = nativeIntent.data
+                            if (nativeIntent.getPackage() != null && nativeIntent.getPackage() != "gr.seemsfunny.activitybridge") return true
+                            if (target?.scheme != "seemsfunnyactivity" || target.host !in setOf("connect", "zelda-connect", "steps")) return true
+                            nativeIntent.setPackage("gr.seemsfunny.activitybridge")
+                            context.startActivity(nativeIntent)
+                            true
+                        } catch (_: Exception) {
+                            true
+                        }
+                    }
                     if (uri.scheme == "seemsfunnyactivity") {
                         return try {
                             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
