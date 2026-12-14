@@ -57,3 +57,5 @@ All 14 home-screen entries now route to native feature screens: Admin, Cycling, 
 - Build validation: fixed sync diagnostics variable scope.
 
 - Activity sync diagnostics now retain the individual service error text.
+
+- Corrected the sync diagnostic scope after the first compile check.
