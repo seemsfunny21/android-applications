@@ -47,7 +47,8 @@ class NativeSuiteLaunchTest {
         while (SystemClock.elapsedRealtime() < deadline) {
             state = readWebViewState(scenario)
             if (
-                state?.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
+                state != null &&
+                state.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
                 state.progress == 100 &&
                 state.attached
             ) {
