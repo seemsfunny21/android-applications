@@ -147,8 +147,8 @@ class MainActivity : ComponentActivity() {
     var checksumUrl: String? = null
     for (i in 0 until assets.length()) {
      val a=assets.getJSONObject(i)
-     if (a.optString("name")=="app-release.apk") apkUrl=a.optString("browser_download_url")
-     if (a.optString("name")=="app-release.apk.sha256") checksumUrl=a.optString("browser_download_url")
+     if (a.optString("name")=="Σουίτα.apk") apkUrl=a.optString("browser_download_url")
+     if (a.optString("name")=="Σουίτα.apk.sha256") checksumUrl=a.optString("browser_download_url")
     }
     if (apkUrl!=null && checksumUrl!=null &&
      isNewerVersion(tag.removePrefix("v").substringBefore("-"),(packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0").substringBefore("-"))) {
