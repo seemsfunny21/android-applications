@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
    )) {
     Box(Modifier.fillMaxSize().background(Color(0xFF071426)).safeDrawingPadding()) {
      Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
-      ApplicationsHome()
+      SuiteHubWebView()
      }
      val release = availableRelease
      if (release != null) {
