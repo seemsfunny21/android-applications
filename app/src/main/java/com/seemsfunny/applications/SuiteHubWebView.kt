@@ -2,6 +2,7 @@ package com.seemsfunny.applications
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -63,6 +64,7 @@ internal fun SuiteHubWebView() {
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 setBackgroundColor(android.graphics.Color.rgb(7, 20, 38))
+                webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
