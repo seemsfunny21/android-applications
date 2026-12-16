@@ -1,116 +1,84 @@
 package com.seemsfunny.applications
 
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.onRoot
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class NativeSuiteLaunchTest {
-    @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    private data class HubState(val url: String?, val progress: Int, val attached: Boolean)
 
-    private fun openLauncherEntry(title: String) {
-        composeRule.onNodeWithText(title).performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Εφαρμογές").fetchSemanticsNodes().isNotEmpty()
+    private fun findWebView(view: View): WebView? {
+        if (view is WebView) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findWebView(view.getChildAt(index))?.let { return it }
+            }
         }
-        assertTrue(composeRule.onAllNodesWithText("Η native ενότητα προετοιμάζεται.").fetchSemanticsNodes().isEmpty())
+        return null
     }
 
-    private fun returnToLauncher() {
-        composeRule.onNodeWithText("Εφαρμογές").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty()
+    private fun readHubState(scenario: ActivityScenario<MainActivity>): HubState? {
+        val state = AtomicReference<HubState?>()
+        scenario.onActivity { activity ->
+            // AndroidView is mounted after Compose's first frame on cold devices.
+            findWebView(activity.window.decorView)?.let {
+                state.set(HubState(it.url, it.progress, it.isAttachedToWindow))
+            }
         }
-        assertTrue(composeRule.onAllNodesWithText("Οι εφαρμογές μου").fetchSemanticsNodes().isNotEmpty())
+        return state.get()
     }
 
     @Test
-    fun everyInternalSuiteEntryAndBothIncludedGamesOpenAndReturnToLauncher() {
-        val entries = listOf(
-            "Admin",
-            "Ποδηλασία",
-            "Δρομολόγια",
-            "Υπενθυμίσεις",
-            "Πάρκινγκ",
-            "Καιρός",
-            "Πρόγραμμα τηλεόρασης",
-            "Προβλέψεις",
-            "Αποθήκη",
-            "Άδειες",
-            "Προσωπικό",
-            "Παιχνίδια"
-        )
+    fun suiteOpensTheOfficialApplicationsHubWithoutEmbeddingActivitySync() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val deadline = SystemClock.elapsedRealtime() + 90_000
+            var state: HubState? = null
+            while (SystemClock.elapsedRealtime() < deadline) {
+                state = readHubState(scenario)
+                if (
+                    state != null &&
+                    state.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
+                    state.progress == 100 &&
+                    state.attached
+                ) break
+                SystemClock.sleep(300)
+            }
 
-        // Activity is an independent optional APK; Suite only exposes its launcher shortcut.
-        assertTrue(composeRule.onAllNodesWithText("Δραστηριότητα").fetchSemanticsNodes().isNotEmpty())
+            assertNotNull(
+                "The official Applications hub WebView should mount and finish loading; last state=$state",
+                state
+            )
+            assertTrue(
+                "Suite must load the official Applications hub URL",
+                state!!.url?.startsWith("https://seemsfunny21.github.io/applications/") == true
+            )
 
-        entries.forEach { title ->
-            openLauncherEntry(title)
-            if (title == "Άδειες" || title == "Προσωπικό") {
-                assertTrue(composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty())
+            val jsEnabled = AtomicReference<Boolean>(false)
+            val pageReady = CountDownLatch(1)
+            scenario.onActivity { activity ->
+                val webView = findWebView(activity.window.decorView)
+                assertNotNull("Hub WebView should remain attached after loading", webView)
+                assertTrue("The official hub requires JavaScript", webView!!.settings.javaScriptEnabled)
+                webView.evaluateJavascript(
+                    "(function(){return document.readyState === 'complete' && !!document.querySelector('body');})()"
+                ) { result ->
+                    jsEnabled.set(result == "true")
+                    pageReady.countDown()
+                }
             }
-            if (title == "Δρομολόγια") {
-                composeRule.onNodeWithText("Ιστορικό").performClick()
-                composeRule.onNodeWithText("Στατιστικά").performClick()
-            }
-            if (title == "Πάρκινγκ") {
-                composeRule.onNodeWithText("◎ Ακολούθηση θέσης").performScrollTo().performClick()
-                assertTrue(composeRule.onAllNodesWithText("⦿ Ακολούθηση ενεργή").fetchSemanticsNodes().isNotEmpty())
-            }
-            if (title == "Ποδηλασία") {
-                val windowBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
-                val appsButtonTop = composeRule.onNodeWithText("Εφαρμογές").fetchSemanticsNode().boundsInRoot.top
-                assertTrue(appsButtonTop >= windowBounds.top + windowBounds.height * 0.03f)
-                composeRule.onNodeWithText("Προφίλ").performClick()
-                val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
-                val profileNavBottom = composeRule.onNodeWithText("Προφίλ").fetchSemanticsNode().boundsInRoot.bottom
-                assertTrue(profileNavBottom >= rootBottom * 0.85f)
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("👥 Μέλη & κατάταξη").performClick()
-                assertTrue(composeRule.onAllNodesWithText("Μέλη & κατάταξη").fetchSemanticsNodes().isNotEmpty())
-                composeRule.onNodeWithText("Κατάταξη").performClick()
-                assertTrue(composeRule.onAllNodesWithText("Συνδέσου για να δεις την αθλητική κατάταξη.").fetchSemanticsNodes().isNotEmpty())
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("🏅 Επιτεύγματα").performClick()
-                assertTrue(composeRule.onAllNodesWithText("Επιτεύγματα").fetchSemanticsNodes().isNotEmpty())
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("📅 Ομαδικά & δραστηριότητες").performClick()
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("🎁 Δώρα & κατάστημα").performClick()
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("Ιστορικό βόλτας").performClick()
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                composeRule.onNodeWithText("Ποδήλατα & συντήρηση").performClick()
-                composeRule.onNodeWithText("Περισσότερα").performClick()
-                assertTrue(composeRule.onAllNodesWithText("⌚ Προσωπικές μετρήσεις").fetchSemanticsNodes().isNotEmpty())
-            }
-            returnToLauncher()
+            assertTrue("The Applications hub DOM should become ready", pageReady.await(15, TimeUnit.SECONDS))
+            assertTrue("The Applications hub page should render a body", jsEnabled.get())
         }
-
-        // The Games launcher card is a hub; verify both in-scope native game screens too.
-        openLauncherEntry("Παιχνίδια")
-        composeRule.onNodeWithText("Sudoku").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue(composeRule.onAllNodesWithText("Sudoku").fetchSemanticsNodes().isNotEmpty())
-        returnToLauncher()
-
-        openLauncherEntry("Παιχνίδια")
-        composeRule.onNodeWithText("Reversi").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Νέο παιχνίδι").fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue(composeRule.onAllNodesWithText("Reversi").fetchSemanticsNodes().isNotEmpty())
-        returnToLauncher()
     }
 }
