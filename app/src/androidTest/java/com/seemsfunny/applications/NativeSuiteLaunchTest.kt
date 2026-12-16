@@ -29,22 +29,25 @@ class NativeSuiteLaunchTest {
 
     private data class WebViewState(val url: String?, val progress: Int, val attached: Boolean)
 
-    private fun readWebViewState(scenario: ActivityScenario<MainActivity>): WebViewState {
-        val state = AtomicReference<WebViewState>()
+    private fun readWebViewState(scenario: ActivityScenario<MainActivity>): WebViewState? {
+        val state = AtomicReference<WebViewState?>()
         scenario.onActivity { activity ->
-            val webView = findWebView(activity.window.decorView)
-            assertNotNull("Applications hub WebView should be present", webView)
-            state.set(WebViewState(webView!!.url, webView.progress, webView.isAttachedToWindow))
+            // Compose creates AndroidView after the first composition frame. On a
+            // cold emulator the Activity can be resumed before WebView is mounted.
+            findWebView(activity.window.decorView)?.let { webView ->
+                state.set(WebViewState(webView.url, webView.progress, webView.isAttachedToWindow))
+            }
         }
         return state.get()
     }
 
     private fun waitForHubLoad(scenario: ActivityScenario<MainActivity>, timeoutMs: Long = 90_000) {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        var state = readWebViewState(scenario)
+        var state: WebViewState? = null
         while (SystemClock.elapsedRealtime() < deadline) {
+            state = readWebViewState(scenario)
             if (
-                state.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
+                state?.url?.startsWith("https://seemsfunny21.github.io/applications/") == true &&
                 state.progress == 100 &&
                 state.attached
             ) {
@@ -52,12 +55,9 @@ class NativeSuiteLaunchTest {
                 return
             }
             SystemClock.sleep(300)
-            state = readWebViewState(scenario)
         }
-        throw AssertionError(
-            "Applications hub did not finish loading within ${timeoutMs}ms; " +
-                "last WebView state: url=${state.url}, progress=${state.progress}, attached=${state.attached}"
-        )
+        val lastState = state?.let { "url=${it.url}, progress=${it.progress}, attached=${it.attached}" } ?: "WebView not mounted"
+        throw AssertionError("Applications hub did not finish loading within ${timeoutMs}ms; last WebView state: $lastState")
     }
 
     private fun evaluateOnActivity(
@@ -70,8 +70,7 @@ class NativeSuiteLaunchTest {
 
             scenario.onActivity { activity ->
                 val webView = findWebView(activity.window.decorView)
-                assertNotNull("Applications hub WebView should be present", webView)
-                if (webView!!.isAttachedToWindow) {
+                if (webView != null && webView.isAttachedToWindow) {
                     webView.evaluateJavascript(script) { value ->
                         result.set(value)
                         completed.countDown()
@@ -86,7 +85,7 @@ class NativeSuiteLaunchTest {
             Log.w(
                 "NativeSuiteLaunchTest",
                 "JavaScript callback timed out on attempt ${attempt + 1}; " +
-                    "current WebView state after renderer recovery: ${readWebViewState(scenario)}"
+                    "current WebView state after renderer recovery: ${readWebViewState(scenario) ?: "WebView not mounted"}"
             )
             SystemClock.sleep(1_500)
         }
@@ -97,9 +96,12 @@ class NativeSuiteLaunchTest {
     @Test
     fun suiteLoadsHubAndTheRealSyncTileOpensNativeScreen() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // Wait for Compose to mount the AndroidView and for the remote hub to load.
+            // A cold Android emulator can take longer to create WebView than ActivityScenario.launch().
+            waitForHubLoad(scenario)
             scenario.onActivity { activity ->
                 val webView = findWebView(activity.window.decorView)
-                assertNotNull("Applications hub WebView should be present", webView)
+                assertNotNull("Applications hub WebView should be present after hub load", webView)
                 assertTrue(
                     "JavaScript must be enabled for the existing web hub",
                     webView!!.settings.javaScriptEnabled
@@ -109,10 +111,6 @@ class NativeSuiteLaunchTest {
                     webView.url?.startsWith("https://seemsfunny21.github.io/applications/") == true
                 )
             }
-
-            // Do not execute DOM checks while the remote page is still loading.
-            // A cold Android emulator can take substantially longer to initialize WebView.
-            waitForHubLoad(scenario)
 
             // Wait for the APK-only native tile to be injected into the real application grid.
             val tileDeadline = SystemClock.elapsedRealtime() + 60_000
